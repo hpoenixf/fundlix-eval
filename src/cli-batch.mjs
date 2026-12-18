@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { collect, prepare } from './prepare-cli-smoke.mjs';
 import { scoreFundlix } from './score-fundlix.mjs';
+import { freezeSelection, pairFrozen, selectionJson } from './frozen-selection.mjs';
+import { readJson } from './native-report-adapter.mjs';
 
 const path = name => fileURLToPath(new URL(name, import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -47,28 +49,30 @@ async function persistReports(directory, files) {
 }
 
 async function score(directory) {
-  const { manifest, reportHashes, casebookSha256, version } = await collect(directory);
+  const { manifest, reportHashes, casebookSha256, version, selectionFile } = await collect(directory);
   const nativeBook = '../examples/native/v1.4-cli-cases' + (version==='2'?'-v2':'') + '.json';
-  const fingerprint = hash(json({manifest,casebookSha256,reportHashes}));
+  const selection = selectionFile===undefined?undefined:(await readJson(selectionFile)).sha256;
+  const fingerprint = hash(json({manifest,casebookSha256,reportHashes,...(selection?{selection}:{})}));
   const manifestFile = join(directory,'manifest.'+fingerprint.slice(0,40)+'.json');
   await exactFile(manifestFile,json(manifest));
-  const result = await scoreFundlix(path(nativeBook),manifestFile);
+  const result = await scoreFundlix(path(nativeBook),manifestFile,undefined,selectionFile);
   const p = JSON.parse(result.provenanceJson);
   if (p.casebookSha256 !== casebookSha256 || p.manifestSha256 !== hash(json(manifest)) ||
-    p.records.some((r,i)=>r.reportSha256!==reportHashes[i])) throw Error('REPORT_CHANGED_DURING_SCORING');
+    p.selection?.sha256!==selection || p.records.some((r,i)=>r.reportSha256!==reportHashes[i])) throw Error('REPORT_CHANGED_DURING_SCORING');
   return save(directory,result,p,fingerprint,version,'score');
 }
 
 async function regrade(directory, filename='manifest.ready.json') {
   if (!/^manifest(?:\.[a-z0-9][a-z0-9-]{0,59})?\.json$/.test(filename)) throw Error('INVALID_MANIFEST_NAME');
   // Use the original sealed bytes, not a reconstructed or re-versioned manifest.
+  const selection = join(directory,'selection.json');
   const result = await scoreFundlix(path('../examples/native/v1.4-cli-cases.json'),join(directory,filename),
-    path('../examples/native/v1.4-cli-cases-v2.json'));
+    path('../examples/native/v1.4-cli-cases-v2.json'),await exists(selection)?selection:undefined);
   const p = JSON.parse(result.provenanceJson);
-  if (p.records.length!==10) throw Error('BATCH_MUST_CONTAIN_TEN_CASES');
+  if (!p.selection && p.records.length!==10) throw Error('BATCH_MUST_CONTAIN_TEN_CASES');
   const fingerprint = hash(json({operation:'regrade',manifestSha256:p.manifestSha256,
     originals:p.records.map(r=>r.reportSha256),originalCasebookSha256:p.regrade.originalCasebookSha256,
-    appliedCasebookSha256:p.casebookSha256}));
+    appliedCasebookSha256:p.casebookSha256,...(p.selection?{selection:p.selection.sha256}:{})}));
   return save(directory,result,p,fingerprint,'2','regrade');
 }
 
@@ -123,7 +127,22 @@ async function demo(directory) {
 }
 
 async function main(args) {
-  const [mode,base,manifestName] = args;
+  const [mode,base,manifestName,seed] = args;
+  if (mode==='freeze' && args.length===4) {
+    const [book,plan] = await Promise.all([readJson(base),readJson(manifestName)]);
+    process.stdout.write(selectionJson(freezeSelection(book.doc,plan.doc,seed)));
+    return;
+  }
+  if (mode==='pair' && args.length===3) {
+    const readScore=async dir=>{
+      const [{doc:result,sha256:resultSha256},{doc:provenance}]=await Promise.all(
+        ['result.json','provenance.json'].map(name=>readJson(join(dir,name))));
+      return {result,resultSha256,provenance};
+    };
+    const [left,right] = await Promise.all([readScore(base),readScore(manifestName)]);
+    process.stdout.write(json(pairFrozen(left,right)));
+    return;
+  }
   if (!base || !(['demo','score'].includes(mode) && args.length===2 ||
     mode==='regrade' && [2,3].includes(args.length))) throw Error('USAGE');
   const dir = resolve(base);
@@ -136,7 +155,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
     const code=/^[A-Z_]+$/.test(error?.message)?error.message:'INVALID_BATCH_OR_FILES';
     process.stderr.write('Fundlix CLI batch: '+code+(code==='USAGE'
       ? '\n  node src/cli-batch.mjs demo NEW_PRIVATE_DIR\n  node src/cli-batch.mjs score EXISTING_PRIVATE_BATCH'
-        + '\n  node src/cli-batch.mjs regrade EXISTING_V1_BATCH [ORIGINAL_MANIFEST.json]' : '')+'\n');
+        + '\n  node src/cli-batch.mjs regrade EXISTING_V1_BATCH [ORIGINAL_MANIFEST.json]'
+        + '\n  node src/cli-batch.mjs freeze CASEBOOK.json STRATA.json SEED'
+        + '\n  node src/cli-batch.mjs pair LEFT_SCORE_DIR RIGHT_SCORE_DIR' : '')+'\n');
     process.exitCode=1;
   });
 }

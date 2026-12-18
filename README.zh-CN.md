@@ -31,6 +31,23 @@ node src/cli-batch.mjs score "$batch"
 
 已有封存的 v1 批次，可用 `node src/cli-batch.mjs regrade "$batch"` 根据原 `manifest.ready.json` 和原报告另存 v2 分数。如果最初的文件名不同，最后追加原文件名（如 `manifest.frozen.json`）。它不扫描其他报告，不改清单，也不覆盖 v1 原结果。
 
+## 冻结分层对照题
+
+[公开分层样例](examples/native/frozen-strata.json)从三组虚构题里抽五题。先定种子再收答案：同一种子下，即使题库、分组或候选列表换顺序，也生成一模一样的清单。任何一组没凑足就报错，不向别组借题。
+
+```sh
+node src/cli-batch.mjs freeze examples/native/v1.4-cli-cases-v2.json \
+  examples/native/frozen-strata.json dexter-preview > selection.json
+node src/prepare-cli-smoke.mjs prepare-frozen "$leftBatch" left-test selection.json
+node src/prepare-cli-smoke.mjs prepare-frozen "$rightBatch" right-test selection.json
+# 各自保存原始 CLI 报告后，仍用原来的评分命令。
+node src/cli-batch.mjs score "$leftBatch"
+node src/cli-batch.mjs score "$rightBatch"
+node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
+```
+
+只有两边的冻结选题和实际评分规则摘要一致才能配对。两边的 Run ID 可以不同，但各自清单都必须匹配相同的冻结题。若两个 v1 批次均用 `regrade` 升级，只比较两个 v2 结果，不混比 v1 和 v2，也不混比合成与操作者回读。输出有两边各自计数及双方均有分数的题数，不含原答或模型用量。这不是模型调度、显著性检验或十题发版验收。
+
 ## 怎么看结果
 
 - [题库](examples/cases.json)记录题目版本、评分规则版本、各项分值和通过线。每一项须匹配一条完整的参考行；匹配前统一 Unicode、空格和大小写。

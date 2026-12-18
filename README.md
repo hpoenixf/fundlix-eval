@@ -31,6 +31,23 @@ It attaches the available reports and writes `summary.json`, `result.json`, `res
 
 For an already sealed v1 batch, `node src/cli-batch.mjs regrade "$batch"` creates a separate v2 score from the exact original `manifest.ready.json` and its reports. If the original manifest has a different basename, pass it as the last argument (for example `manifest.frozen.json`). It does not discover new captures, change the manifest, or overwrite v1 results.
 
+## Freeze a stratified comparison sample
+
+[This public plan](examples/native/frozen-strata.json) chooses five fictional questions across three required groups. Freeze it before collecting answers. The same seed gives the same manifest bytes even if case, group or candidate order changes. An underfilled group fails instead of borrowing cases from another group.
+
+```sh
+node src/cli-batch.mjs freeze examples/native/v1.4-cli-cases-v2.json \
+  examples/native/frozen-strata.json dexter-preview > selection.json
+node src/prepare-cli-smoke.mjs prepare-frozen "$leftBatch" left-test selection.json
+node src/prepare-cli-smoke.mjs prepare-frozen "$rightBatch" right-test selection.json
+# After saving each side's original CLI reports, use the normal scoring command.
+node src/cli-batch.mjs score "$leftBatch"
+node src/cli-batch.mjs score "$rightBatch"
+node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
+```
+
+Pairing requires identical frozen selection and applied-rubric hashes. Different runs have different submission manifests; those must still independently verify against the frozen selection. If using `regrade` on two originally frozen v1 batches, compare only their v2 results; don't mix v1 and v2. The summary gives counts and how many cases were scored on both sides, never raw replies or usage. Do not mix synthetic and operator captures. This is sampling and offline comparison, not model dispatch, a significance test, or the ten-case release smoke.
+
 ## What the result means
 
 - [Casebook](examples/cases.json): give each case and rubric a version, list weighted criteria, and set a passing score. A criterion matches one of its accepted **whole lines** after Unicode, whitespace and case normalization.

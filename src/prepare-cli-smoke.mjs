@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readJson } from './native-report-adapter.mjs';
+import { selectionJson, verifySelection } from './frozen-selection.mjs';
 
 const bookFiles = {
   '1': new URL('../examples/native/v1.4-cli-cases.json', import.meta.url),
@@ -27,15 +28,17 @@ function paths(id) {
 async function loadBook(rubricVersion) {
   require(typeof rubricVersion === 'string' && Object.hasOwn(bookFiles, rubricVersion), 'INVALID_SUBMISSION_MANIFEST');
   const { doc, sha256 } = await readJson(bookFiles[rubricVersion]);
-  return { cases: doc.cases, sha256 };
+  return { doc, sha256 };
 }
 
-export async function prepare(directory, prefix, originalRunId, rubricVersion = '1', sourceType = 'operator-capture') {
+export async function prepare(directory, prefix, originalRunId, rubricVersion = '1', sourceType = 'operator-capture', selection) {
   require(['operator-capture', 'synthetic-fixture'].includes(sourceType), 'INVALID_SOURCE_TYPE');
   require(validPrefix(prefix) && (originalRunId === undefined || validRunId(originalRunId)), 'INVALID_RUN_ID');
   require(rubricVersion === '1' || originalRunId === undefined, 'V2_REQUIRES_NEW_RUNS');
   const book = await loadBook(rubricVersion);
-  const rows = book.cases.map((c, i) => ({
+  require(!selection || originalRunId===undefined, 'FROZEN_SELECTION_REQUIRES_NEW_RUNS');
+  const cases=selection?verifySelection(selection,book.doc):book.doc.cases;
+  const rows = cases.map((c, i) => ({
     caseId: c.id, caseVersion: c.version, rubricVersion: c.rubric.version, promptSha256: hash(c.prompt),
     runId: i === 0 && originalRunId ? originalRunId : prefix + '-' + c.id, report: null
   }));
@@ -46,7 +49,8 @@ export async function prepare(directory, prefix, originalRunId, rubricVersion = 
   await mkdir(directory, { mode: 0o700 });
   await mkdir(join(directory, 'questions'), { mode: 0o700 });
   await mkdir(join(directory, 'reports'), { mode: 0o700 });
-  for (const [i, task] of tasks.entries()) await writeNew(join(directory, task.questionFile), book.cases[i].prompt);
+  for (const [i, task] of tasks.entries()) await writeNew(join(directory, task.questionFile), cases[i].prompt);
+  if (selection) await writeNew(join(directory,'selection.json'),selectionJson(selection));
   await writeNew(join(directory, 'tasks.json'), json({ casebookSha256: book.sha256, tasks }));
   await writeNew(join(directory, 'manifest.json'), json({ schema, sourceType, cases: rows }));
   return { tasks, casebookSha256: book.sha256 };
@@ -57,7 +61,12 @@ export async function collect(directory) {
   require(doc?.schema === schema && ['operator-capture', 'synthetic-fixture'].includes(doc.sourceType) && Array.isArray(doc.cases),
     'INVALID_SUBMISSION_MANIFEST');
   const version = doc.cases[0]?.rubricVersion;
-  const { cases, sha256: casebookSha256 } = await loadBook(version);
+  const { doc:book, sha256: casebookSha256 } = await loadBook(version);
+  const selectionFile=join(directory,'selection.json');
+  let selection;
+  try { selection=(await readJson(selectionFile)).doc; }
+  catch(e) { if (e?.code!=='ENOENT') throw e; }
+  const cases=selection===undefined?book.cases:verifySelection(selection,book);
   require(doc.cases.length === cases.length, 'INVALID_SUBMISSION_MANIFEST');
   const unique = new Set();
   let captures = 0;
@@ -83,7 +92,7 @@ export async function collect(directory) {
     }
   }
   return { manifest: { schema, sourceType: doc.sourceType, cases: rows }, captures, reportHashes,
-    casebookSha256, version, total: rows.length };
+    casebookSha256, version, total: rows.length, selectionFile:selection===undefined?undefined:selectionFile };
 }
 
 export async function seal(directory, outputName = 'manifest.ready.json') {
@@ -96,7 +105,12 @@ export async function seal(directory, outputName = 'manifest.ready.json') {
 
 async function main([command, directory, ...rest]) {
   require(directory, 'USAGE');
-  if ((command === 'prepare' && [1, 2].includes(rest.length)) || (command === 'prepare-v2' && rest.length === 1)) {
+  if (command==='prepare-frozen' && rest.length===2) {
+    const selection=(await readJson(rest[1])).doc;
+    require(['1','2'].includes(selection?.rubricVersion),'INVALID_FROZEN_SELECTION');
+    const {tasks,casebookSha256}=await prepare(directory,rest[0],undefined,selection.rubricVersion,'operator-capture',selection);
+    console.log('Prepared '+tasks.length+' frozen selections. casebook SHA-256: '+casebookSha256+'. No model was called.');
+  } else if ((command === 'prepare' && [1, 2].includes(rest.length)) || (command === 'prepare-v2' && rest.length === 1)) {
     const version = command === 'prepare-v2' ? '2' : '1';
     const { tasks, casebookSha256 } = await prepare(directory, rest[0], rest[1], version);
     console.log('Prepared ' + tasks.length + ' frozen questions. casebook SHA-256: ' + casebookSha256);
@@ -115,6 +129,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error('CLI smoke: ' + code + (code === 'USAGE'
       ? '\n  node src/prepare-cli-smoke.mjs prepare NEW_PRIVATE_DIR RUN_PREFIX [EXISTING_LANTERN_RUN_ID]\n'
         + '  node src/prepare-cli-smoke.mjs prepare-v2 NEW_PRIVATE_DIR RUN_PREFIX\n'
+        + '  node src/prepare-cli-smoke.mjs prepare-frozen NEW_PRIVATE_DIR RUN_PREFIX SELECTION.json\n'
         + '  node src/prepare-cli-smoke.mjs seal PRIVATE_DIR [manifest.NAME.json]' : ''));
     process.exitCode = 1;
   });

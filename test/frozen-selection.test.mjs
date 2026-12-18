@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { freezeSelection, selectionJson, verifySelection } from '../src/frozen-selection.mjs';
+
+const path=n=>fileURLToPath(new URL(n,import.meta.url));
+const old=path('../examples/native/v1.4-cli-cases.json'), v2=path('../examples/native/v1.4-cli-cases-v2.json');
+const strata=path('../examples/native/frozen-strata.json'), cli=path('../src/cli-batch.mjs');
+const prep=path('../src/prepare-cli-smoke.mjs');
+const load=async f=>JSON.parse(await readFile(f));
+const book=await load(old), plan=await load(strata);
+const fixture=await load(path('../examples/native/lantern.report.json'));
+const exec=promisify(execFile);
+const node=(script,...args)=>exec(process.execPath,[script,...args],{env:{}});
+const output=async(...args)=>JSON.parse((await node(cli,...args)).stdout);
+const hash=x=>createHash('sha256').update(x).digest('hex');
+async function workspace(t){
+  const d=await mkdtemp(join(dirname(path('./frozen-selection.test.mjs')),'.selection-'));
+  t.after(()=>rm(d,{recursive:true,force:true}));return d;
+}
+async function put(dir,task,text) {
+  const r=structuredClone(fixture);r.runId=task.runId;
+  Object.assign(r.publication.receipt,{runId:task.runId,rootId:task.runId});
+  r.publication.content.text=text;
+  Object.assign(r.answer,{text,bytes:Buffer.byteLength(text),sha256:hash(text)});
+  await writeFile(join(dir,task.reportFile),JSON.stringify(r)+'\n');
+}
+async function create(d,seed,bookPath=old){
+  const out=join(d,seed+'-selection.json');
+  const {stdout}=await node(cli,'freeze',bookPath,strata,seed);
+  await writeFile(out,stdout);return out;
+}
+async function lane(d,name,selection,prefix) {
+  const batch=join(d,name);
+  await node(prep,'prepare-frozen',batch,prefix,selection);
+  return {batch,tasks:(await load(join(batch,'tasks.json'))).tasks};
+}
+
+test('permuted casebook, strata and candidate order yields exactly the same frozen bytes and hash', async t=>{
+  const d=await workspace(t), permuted=structuredClone(book), flipped=structuredClone(plan);
+  permuted.cases.reverse(); flipped.strata.reverse();
+  for (const x of flipped.strata) x.candidates.reverse();
+  const b=join(d,'book.json'), p=join(d,'plan.json');
+  await writeFile(b,JSON.stringify(permuted));await writeFile(p,JSON.stringify(flipped));
+  const a=(await node(cli,'freeze',old,strata,'preview-1')).stdout;
+  const z=(await node(cli,'freeze',b,p,'preview-1')).stdout;
+  assert.equal(a,z); assert.equal(hash(a),hash(z));
+  const chosen=JSON.parse(a);
+  assert.deepEqual(chosen.strata.map(s=>s.selected.length),[2,2,1]);
+  assert.equal(verifySelection(chosen,book).length,5);
+});
+test('a missing candidate or underfilled required stratum fails, as do overrides of frozen choices', ()=>{
+  const missing=structuredClone(plan);missing.strata[2].candidates=[];
+  assert.throws(()=>freezeSelection(book,missing,'seed'),/MISSING_STRATUM_COVERAGE/);
+  const incomplete=structuredClone(book);
+  incomplete.cases=incomplete.cases.filter(c=>c.id!=='missing-holdings');
+  assert.throws(()=>freezeSelection(incomplete,plan,'seed'),/STRATUM_CASE_UNAVAILABLE/);
+  const duplicate=structuredClone(plan);duplicate.strata[1].candidates.push(duplicate.strata[0].candidates[0]);
+  assert.throws(()=>freezeSelection(book,duplicate,'seed'),/DUPLICATE_STRATUM_CASE/);
+  const altered=freezeSelection(book,plan,'seed');altered.strata[0].selected.reverse();
+  assert.throws(()=>verifySelection(JSON.parse(selectionJson(altered)),book),/FROZEN_SELECTION_MISMATCH/);
+});
+test('same frozen manifest pairs scored native reports and similarly rebound v2 regrades; other seeds/rubrics fail', async t=>{
+  const d=await workspace(t), selection=await create(d,'preview-1');
+  const a=await lane(d,'left',selection,'one'), b=await lane(d,'right',selection,'two');
+  assert.deepEqual(a.tasks.map(t=>t.caseId),b.tasks.map(t=>t.caseId));
+  assert.notEqual(a.tasks[0].runId,b.tasks[0].runId);
+  for (const x of [a,b]) {
+    const task=x.tasks[0], c=book.cases.find(c=>c.id===task.caseId);
+    await put(x.batch,task,c.rubric.criteria[0].acceptedLines[0]+(x===a?'。':''));
+    await node(prep,'seal',x.batch);
+  }
+  const l=await output('score',a.batch), r=await output('score',b.batch);
+  const paired=await output('pair',l.outputDirectory,r.outputDirectory);
+  assert.equal(paired.total,5); assert.equal(paired.scoredOnBoth,1);
+  assert.deepEqual([paired.left.pass,paired.right.pass],[0,1]);
+  assert.doesNotMatch(JSON.stringify(paired),/reportSha256|answerSha256|published-answer|prompt|runId/i);
+  assert.notEqual((await load(join(l.outputDirectory,'provenance.json'))).manifestSha256,
+    (await load(join(r.outputDirectory,'provenance.json'))).manifestSha256);
+  const lr=await output('regrade',a.batch), rr=await output('regrade',b.batch);
+  const replay=await output('pair',lr.outputDirectory,rr.outputDirectory);
+  assert.deepEqual([replay.left.pass,replay.right.pass],[1,1]);
+  assert.notEqual(replay.appliedRubricSha256,paired.appliedRubricSha256);
+  await assert.rejects(node(cli,'pair',l.outputDirectory,rr.outputDirectory),e=>e.stderr.includes('PAIR_RUBRIC_MISMATCH'));
+  const c=await lane(d,'other',await create(d,'another-seed'),'three');
+  const different=await output('score',c.batch);
+  await assert.rejects(node(cli,'pair',l.outputDirectory,different.outputDirectory),
+    e=>e.stderr.includes('PAIR_SELECTION_MISMATCH'));
+  const provenanceFile=join(r.outputDirectory,'provenance.json');
+  const original=await readFile(provenanceFile);
+  await writeFile(provenanceFile,JSON.stringify({...JSON.parse(original),sourceType:'synthetic-fixture'}));
+  await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),
+    e=>e.stderr.includes('PAIR_SOURCE_TYPE_MISMATCH'));
+  await writeFile(provenanceFile,original);
+  await writeFile(join(r.outputDirectory,'result.json'),'{}');
+  await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),
+    e=>e.stderr.includes('INVALID_OR_UNBOUND_SCORE'));
+});
+test('a directly prepared v2 selection uses v2 and a five-case denominator', async t=>{
+  const d=await workspace(t), x=await lane(d,'v2',await create(d,'v2-preview',v2),'v2-demo');
+  assert.equal(x.tasks.length,5);
+  const result=await output('score',x.batch);
+  assert.equal(result.rubricVersion,'2');
+  assert.equal(result.scoring.unscored,5);
+  assert.equal(result.provider.realRequests,null);
+  const bad=join(d,'invalid.json'); await writeFile(bad,'null');
+  await assert.rejects(node(prep,'prepare-frozen',join(d,'refused'),'v2-demo',bad),
+    e=>e.stderr.includes('INVALID_FROZEN_SELECTION'));
+});

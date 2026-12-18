@@ -1,0 +1,8 @@
+{
+  "schema": "fundlix-eval-strata@1",
+  "strata": [
+    {"id":"cash-and-allocation","count":2,"candidates":["lantern-envelope","career-buffer","allocation-drift","holding-overlap","cashflow-vs-profit"]},
+    {"id":"evidence-and-constraints","count":2,"candidates":["near-term-goal","return-basis","asof-stale","corrected-source"]},
+    {"id":"memory-boundaries","count":1,"candidates":["missing-holdings"]}
+  ]
+}

@@ -6,11 +6,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { adaptManifest, readJson } from './native-report-adapter.mjs';
 import { evaluate, terminalZhPeriodMode, toMarkdown } from './evaluate.mjs';
+import { selectionProof } from './frozen-selection.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const builtIn = file => fileURLToPath(new URL('../examples/' + file, import.meta.url));
 
-export async function scoreFundlix(casesFile, manifestFile, v2CasesFile) {
+export async function scoreFundlix(casesFile, manifestFile, v2CasesFile, selectionFile) {
   const { doc: book, sha256: casebookSha256 } = await readJson(casesFile);
   const { answerJson, provenanceJson } = await adaptManifest(manifestFile);
   const source = JSON.parse(provenanceJson);
@@ -24,7 +25,7 @@ export async function scoreFundlix(casesFile, manifestFile, v2CasesFile) {
   }
 
   const originalResultJson = scoredBatch(original, selectedIds);
-  let resultJson = originalResultJson, appliedBookHash = casebookSha256, regrade;
+  let resultJson = originalResultJson, appliedBookHash = casebookSha256, appliedBook=book, regrade;
   if (v2CasesFile !== undefined) {
     const { doc: v2, sha256: v2Hash } = await readJson(v2CasesFile);
     // This operation changes only the declared punctuation policy; the cases,
@@ -38,14 +39,17 @@ export async function scoreFundlix(casesFile, manifestFile, v2CasesFile) {
     const report = evaluate(v2, reassigned);
     resultJson = scoredBatch(report, selectedIds);
     appliedBookHash = v2Hash;
+    appliedBook = v2;
     regrade = {
       mode: terminalZhPeriodMode, originalRubricVersion: '1', appliedRubricVersion: '2',
       originalCasebookSha256: casebookSha256, originalResultSha256: hash(originalResultJson)
     };
   }
 
+  const selection = selectionFile===undefined ? undefined
+    : selectionProof((await readJson(selectionFile)).doc,book,appliedBook,source.records);
   const provenance = { ...source, casebookSha256: appliedBookHash, resultSha256: hash(resultJson),
-    promptBinding: 'operator-manifest', ...(regrade ? { regrade } : {}) };
+    promptBinding: 'operator-manifest', ...(regrade ? { regrade } : {}), ...(selection?{selection}:{}) };
   const explanation = source.sourceType === 'synthetic-fixture'
     ? 'Synthetic CLI report fixture. No model was called.'
     : 'Operator-declared CLI capture. The manifest supplies the submitted prompt identity; this offline score does not attest to a provider call.';
