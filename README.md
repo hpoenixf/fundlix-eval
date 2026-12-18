@@ -117,3 +117,7 @@ node src/score-fundlix.mjs --regrade \
 Use the unchanged v1 submission manifest and original report files. The tool verifies that original binding first, then allows only the punctuation-rule and version change. Give it a new output directory: v2 provenance records the original casebook and recomputed v1 score hashes, plus the retained report and answer hashes. The original files and previous score directories stay unchanged. This is rescoring, not a new model run.
 
 [MIT](LICENSE)
+
+## Contributing
+
+[Pick a starter, claim it, and submit verifiable results](CONTRIBUTING.md).

@@ -1,0 +1,41 @@
+name: Starter claim intake
+on:
+  issue_comment:
+    types: [created]
+  pull_request:
+    paths:
+      - '.github/workflows/starter-claims.yml'
+      - 'scripts/community/claim.mjs'
+      - 'test/starter-claim.test.mjs'
+permissions: {}
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: node --test test/starter-claim.test.mjs
+  claim:
+    if: github.event_name == 'issue_comment' && !github.event.issue.pull_request && github.event.comment.user.type == 'User' && github.event.comment.body == '/claim'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    concurrency:
+      group: fundlix-eval-starter-claims
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }} # issue_comment: trusted default-branch SHA, never a contributor ref
+          persist-credentials: false
+      - run: node scripts/community/claim.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
