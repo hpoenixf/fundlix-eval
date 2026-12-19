@@ -1,3 +1,4 @@
+import { retain } from './npm-release.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,6 +49,7 @@ try {
     assert.equal(JSON.parse(native.resultJson).summary.pass, 1);
   `);
   console.log(pack.id, pack.integrity, 'CLI and ESM passed');
+  retain(pack, cwd);
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }
