@@ -8,22 +8,25 @@
 
 ## Try it offline
 
-Install the standalone version and run `npx fundlix-eval`. In the checkout examples below, you can replace `node bin/fundlix-eval.mjs` with `npx fundlix-eval`.
+Install in an empty directory; no checkout is needed. The first command downloads the package. The second prints a six-case scorecard without contacting a model.
 
 ```sh
-npm install @fundlix/eval@0.5.0
+npm install --save-exact @fundlix/eval@0.5.0
 npx fundlix-eval
 ```
 
+To keep the per-case report, run these commands in that same directory:
+
 ```sh
-node bin/fundlix-eval.mjs
-node bin/fundlix-eval.mjs --example cases > cases.json
-node bin/fundlix-eval.mjs --example answers > answers.json
-node bin/fundlix-eval.mjs questions cases.json > questions.json
-node bin/fundlix-eval.mjs evaluate cases.json answers.json reports
+npx fundlix-eval --example cases > cases.json
+npx fundlix-eval --example answers > answers.json
+npx fundlix-eval questions cases.json > questions.json
+npx fundlix-eval evaluate cases.json answers.json reports
 ```
 
 The six synthetic cases include one pass, one failure to meet the rubric, one veto and three unscored cases (failed, pending, missing). Open `reports/result.md` for details. After editing the casebook, regenerate `questions.json` and share only that file with the respondent. Keep the original text and version fields as in the answers example, then score into a fresh directory.
+
+Looking for the input rather than the grader? [Fundlix](https://github.com/hpoenixf/fundlix) can export a saved answer; [Fundlix Data](https://github.com/hpoenixf/fundlix-data) provides dated observations. To check whether a code change has supporting files, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is required for this example.
 
 ## Compare agents on the same model
 

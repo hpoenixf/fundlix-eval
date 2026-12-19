@@ -8,22 +8,25 @@
 
 ## 先离线跑一次
 
-安装独立版本后，运行 `npx fundlix-eval` 即可体验。下方仓库示例中的 `node bin/fundlix-eval.mjs` 也可以换成 `npx fundlix-eval`。
+在空目录执行，无需克隆仓库。第一行下载包，第二行在终端打印六道合成题的成绩，不会请求模型。
 
 ```sh
-npm install @fundlix/eval@0.5.0
+npm install --save-exact @fundlix/eval@0.5.0
 npx fundlix-eval
 ```
 
+想逐题查看分数和原因，接着在同一目录运行：
+
 ```sh
-node bin/fundlix-eval.mjs
-node bin/fundlix-eval.mjs --example cases > cases.json
-node bin/fundlix-eval.mjs --example answers > answers.json
-node bin/fundlix-eval.mjs questions cases.json > questions.json
-node bin/fundlix-eval.mjs evaluate cases.json answers.json reports
+npx fundlix-eval --example cases > cases.json
+npx fundlix-eval --example answers > answers.json
+npx fundlix-eval questions cases.json > questions.json
+npx fundlix-eval evaluate cases.json answers.json reports
 ```
 
 六道合成题中，1 道通过，1 道答错，1 道触发红线，另有失败、待处理、缺失各 1 道。打开 `reports/result.md` 查看原因。换成自己的题库后，重新导出 `questions.json`，只把这份文件交给答题方。按样例保存原答和版本号，再用新目录评分。
+
+已有研究原答，可以从 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md) 导出后再评，不必重发问题；想取带来源和日期的数据，用 [Fundlix Data](https://github.com/hpoenixf/fundlix-data/blob/main/README.zh-CN.md)；要核对研发工单有没有验收文件，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。以上离线样例只需 Eval。
 
 ## 同一模型换不同 Agent
 
