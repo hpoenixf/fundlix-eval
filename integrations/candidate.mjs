@@ -1,7 +1,7 @@
 // Operator-only adapter. No imports from Fundlix or provider SDKs in the offline core.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -108,10 +108,17 @@ export async function main([mode, checkout, example, ...flags]) {
       (!flags.length || (mode === 'status' && flags.length === 1 && flags[0] === '--gate')),
     'USAGE'
   );
+  if (example === '--example') example = join(root, 'examples/release');
   const repo = realpathSync(checkout),
     request = resolve(example, 'request.json');
   const { candidateSha, version } = json(request);
-  check(/^\d+\.\d+\.\d+$/.test(version) && /^[a-f0-9]{40}$/.test(candidateSha), 'INVALID_REQUEST');
+  check(
+    typeof version === 'string' &&
+      /^\d+\.\d+\.\d+$/.test(version) &&
+      typeof candidateSha === 'string' &&
+      /^[a-f0-9]{40}$/.test(candidateSha),
+    'INVALID_REQUEST'
+  );
   const parent = join(homedir(), '.fundlix-eval');
   mkdirSync(parent, { recursive: true, mode: 0o700 });
   const dir = join(realpathSync(parent), version),
@@ -145,32 +152,38 @@ export async function main([mode, checkout, example, ...flags]) {
     const book = join(dir, 'bank.json'),
       plan = join(dir, 'plan.json');
     mkdirSync(dir, { mode: 0o700 });
-    save(book, bank);
-    const runPlan = (action, ...tail) =>
-      command(process.execPath, [
-        'scripts/release-preflight-plan.mjs',
-        action,
-        repo,
-        root,
-        request,
-        book,
-        ...tail
-      ]);
-    writeFileSync(plan, runPlan('build'), { flag: 'wx', mode: 0o600 });
-    runPlan('prepare-native', plan, batch, 'eval-' + randomUUID());
-    const config = 'fixtures/research-cli-live-astra.json';
-    const init = cli(['project', 'init', '--project', project, '--config', config]);
-    check(
-      init.config.gateway.model === 'gpt-6.3-astra' &&
-        init.config.limits.model === 1 &&
-        init.config.limits.maxRounds === 1,
-      'INVALID_PROFILE'
-    );
-    save(join(dir, 'freeze.json'), {
-      candidateSha,
-      request: hash(readFileSync(request)),
-      frozen: fingerprint(dir)
-    });
+    try {
+      save(book, bank);
+      const runPlan = (action, ...tail) =>
+        command(process.execPath, [
+          'scripts/release-preflight-plan.mjs',
+          action,
+          repo,
+          root,
+          request,
+          book,
+          ...tail
+        ]);
+      writeFileSync(plan, runPlan('build'), { flag: 'wx', mode: 0o600 });
+      runPlan('prepare-native', plan, batch, 'eval-' + randomUUID());
+      const config = 'fixtures/research-cli-live-astra.json';
+      const init = cli(['project', 'init', '--project', project, '--config', config]);
+      check(
+        init.config.gateway.model === 'gpt-6.3-astra' &&
+          init.config.limits.model === 1 &&
+          init.config.limits.maxRounds === 1,
+        'INVALID_PROFILE'
+      );
+      save(join(dir, 'freeze.json'), {
+        candidateSha,
+        request: hash(readFileSync(request)),
+        frozen: fingerprint(dir)
+      });
+    } catch (error) {
+      // A fresh directory cannot dispatch without freeze.json. Preserve failed inputs for diagnosis.
+      if (!existsSync(join(dir, 'freeze.json'))) renameSync(dir, dir + '.incomplete-' + randomUUID());
+      throw error;
+    }
   }
   const pin = json(join(dir, 'freeze.json'));
   const verify = () =>

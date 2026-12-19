@@ -8,14 +8,23 @@ const cwd = mkdtempSync(join(tmpdir(), 'fundlix consumer '));
 const run = (file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
 try {
   const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd]));
-  const fixtures = ['answers', 'cases', 'native/frozen-strata', 'native/lantern.report',
+  const fixtures = ['release/request', 'release/changes', 'answers', 'cases', 'native/frozen-strata', 'native/lantern.report',
     'native/manifest', 'native/v1.4-cli-cases', 'native/v1.4-cli-cases-v2'];
   const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'index.mjs',
+    'integrations/candidate.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
+  for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
   run('npm', 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + pack.filename);
   const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
+  assert.match(cli('--help'), /candidate first\|next\|all/);
+  assert.throws(() => cli('candidate', 'first', '.', '--example', '--gate'),
+    error => error.status === 2 && error.stderr.trim() === 'USAGE');
+  run('git', 'init', '-q');
+  run('git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'fixture');
+  assert.throws(() => cli('candidate', 'status', '.', '--example'),
+    error => error.status === 2 && error.stderr.trim() === 'CANDIDATE_CHANGED');
   assert.match(cli('demo'), /Cases: 1 · Pass: 1/);
   assert.throws(() => cli('unknown'), error => error.status === 2);
   assert.throws(() => cli('score', 'missing.json', 'missing.json'), error => error.status === 1);

@@ -70,4 +70,4 @@ Try `npm run demo:batch` for the ten-case synthetic flow, or `npm test` for the 
 
 ### Optional live candidate check
 
-[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) from a source checkout. Only explicit execution commands use an authorized provider. The local release check is opt-in.
+[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) with the installed CLI (Node 24+ for Fundlix). Run `npx fundlix-eval candidate status "$repo" --example` for an existing example batch. Only `first`, `next` and `all` can send prompts to the configured provider. The local release check is opt-in.

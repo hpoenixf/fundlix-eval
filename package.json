@@ -1,6 +1,6 @@
 {
   "name": "@fundlix/eval",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -13,7 +13,7 @@
     "verify:package": "node scripts/verify-package.mjs"
   },
   "license": "MIT",
-  "description": "Offline rubric scoring for Fundlix CLI reports and saved financial research answers.",
+  "description": "Zero-dependency offline scoring for Fundlix reports, with optional candidate CLI execution and release checks.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hpoenixf/fundlix-eval.git"
@@ -54,6 +54,12 @@
     "src/frozen-selection.mjs",
     "src/native-report-adapter.mjs",
     "src/prepare-cli-smoke.mjs",
-    "src/score-fundlix.mjs"
+    "src/score-fundlix.mjs",
+    "integrations/candidate.mjs",
+    "examples/release/request.json",
+    "examples/release/changes.json",
+    "docs/candidate.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md"
   ]
 }

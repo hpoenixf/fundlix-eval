@@ -1,10 +1,10 @@
 # Score one Fundlix candidate, then continue the frozen ten
 
-Run from a source checkout of public Fundlix Eval. This operator adapter stays outside the offline npm package. Only use a reviewed, clean Fundlix checkout with the native release planner and CLI handoff. The example uses the first-parent range from v1.4.2 to b79f836. The proposed version 1.4.3 is a local batch label, with no tag or release implied.
+Install with `npm install @fundlix/eval`. The optional candidate command runs in a separate process. The scoring library remains offline. Only use a reviewed, clean Fundlix checkout with the native release planner and CLI handoff. The example uses the first-parent range from v1.4.2 to b79f836. The proposed version 1.4.3 is a local batch label, with no tag or release implied.
 
 ## Freeze without a key
 
-Use Node 24+ with native TypeScript support and Git. From Eval, once per version on one designated operator machine:
+Use Node 24+ with native TypeScript support and Git. From the directory where you installed Eval, once per version on one designated operator machine:
 
 ```sh
 repo="$HOME/.fundlix-eval/checkouts/b79f836"
@@ -12,19 +12,19 @@ mkdir -p -m 700 "$HOME/.fundlix-eval/checkouts"
 git clone https://github.com/hpoenixf/fundlix.git "$repo"
 git -C "$repo" checkout --detach b79f83621e6dda98efd80ed03fa561c54dc478d8
 (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund)
-node integrations/candidate.mjs freeze "$repo" examples/release
-node integrations/candidate.mjs status "$repo" examples/release
+npx --no-install fundlix-eval candidate freeze "$repo" --example
+npx --no-install fundlix-eval candidate status "$repo" --example
 ```
 
-Fundlix verifies the previous tag, candidate tree, four changed paths and pinned public selector. It prepares three fixed basics, three draws from seven public cases with seed `fundlix-b79f836`, and four new cases about FX gaps, disclosure timing, period matching and comparative revisions. These are text reasoning checks. They do not exercise data connectors. For a new release, author a new request and four cases before dispatch. Review the generated plan and questions under `~/.fundlix-eval/<version>/`. Keep that directory private, including all originals.
+Fundlix verifies the previous tag, candidate tree, four changed paths and pinned public selector. It prepares three fixed basics, three draws from seven public cases with seed `fundlix-b79f836`, and four new cases about FX gaps, disclosure timing, period matching and comparative revisions. These are text reasoning checks. They do not exercise data connectors. For a new release, copy `node_modules/@fundlix/eval/examples/release` to a separate directory, update request.json and changes.json before dispatch, and pass that directory in place of `--example`. The planner and CLI execute code from the selected Git checkout. Verify the full SHA independently before allowing provider access. Review the generated plan and questions under `~/.fundlix-eval/<version>/`. Keep that directory private, including all originals.
 
 ## Authorized dispatch only
 
 Supply ETF_OPENAI_API_KEY through the operator's existing secret manager. Use the same repo and account for all steps. The following two commands authorize transmitting the frozen fictional prompts and spending up to one direct Astra request per case.
 
 ```sh
-node integrations/candidate.mjs first "$repo" examples/release
-node integrations/candidate.mjs all "$repo" examples/release
+npx --no-install fundlix-eval candidate first "$repo" --example
+npx --no-install fundlix-eval candidate all "$repo" --example
 ```
 
 The first command submits one Run and immediately works it. The 45-second deadline starts at submission. Each completed Run is read back by ID through `run report --eval-batch`. The CLI verifies question identity. Eval compares the emitted and saved reports, checks the original text and hashes, then applies rubric v2 before submitting the next question. A single terminal Chinese full stop on a single line is tolerated. The adapter rechecks the frozen plan, project, tasks, manifest, projected rubric and all question bytes before dispatch and grading. No watcher is required.
@@ -34,10 +34,10 @@ The first command submits one Run and immediately works it. The 45-second deadli
 ## Optional local release check
 
 ```sh
-node integrations/candidate.mjs status "$repo" examples/release
-node integrations/candidate.mjs status "$repo" examples/release --gate
+npx --no-install fundlix-eval candidate status "$repo" --example
+npx --no-install fundlix-eval candidate status "$repo" --example --gate
 ```
 
 Both are provider-free. Counts use all ten planned rows. Sent requires confirmed completed work or a verified original. Unknown sends are excluded from that numerator. Missing or invalid reports cannot pass. Default status exits 0 for a valid incomplete batch. The optional gate requires 10/10 on all three counts, exits 1 on a shortfall and 2 for setup or binding errors. No GitHub protection, release workflow, private Eval, usage lookup or Judge is involved. Local hashes detect drift and do not independently attest execution.
 
-Run `node --test test/candidate.test.mjs` and `npm test` without credentials.
+From the Eval source checkout, run `node --test test/candidate.test.mjs` and `npm test` without credentials.
