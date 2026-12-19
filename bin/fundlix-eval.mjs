@@ -4,12 +4,17 @@ import { fileURLToPath } from 'node:url';
 
 const [command, ...args] = process.argv.slice(2);
 const routes = new Map([
-  ['candidate', 'candidate'],
+  ['candidate', 'candidate'], ['pilot', 'pilot'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'],
   ...['prepare', 'prepare-v2', 'prepare-frozen', 'seal'].map(name => [name, 'prepare-cli-smoke'])
 ]);
 const usage = `fundlix-eval demo
+fundlix-eval pilot demo|freeze
+fundlix-eval pilot plan CANDIDATE.json
+fundlix-eval pilot questions PLAN.json
+fundlix-eval pilot report PLAN.json EVIDENCE.json
+fundlix-eval pilot pair LEFT_PLAN.json LEFT_EVIDENCE.json RIGHT_PLAN.json RIGHT_EVIDENCE.json
 fundlix-eval evaluate CASES.json ANSWERS.json OUTPUT_DIR
 fundlix-eval score CASES.json MANIFEST.json [NEW_DIR]
 fundlix-eval score --regrade V1.json V2.json MANIFEST.json NEW_DIR
@@ -33,7 +38,8 @@ if (!command || ['help', '-h', '--help'].includes(command)) {
 } else {
   const script = routes.get(command);
   if (script === 'prepare-cli-smoke') args.unshift(command);
-  const entry = script === 'candidate' ? '../integrations/candidate.mjs' : '../src/' + script + '.mjs';
+  const entry = script === 'pilot' ? '../pilot/cli.mjs'
+    : script === 'candidate' ? '../integrations/candidate.mjs' : '../src/' + script + '.mjs';
   const path = fileURLToPath(new URL(entry, import.meta.url));
   const child = spawnSync(process.execPath, [path, ...args], { stdio: 'inherit' });
   if (child.error) throw child.error;

@@ -15,6 +15,8 @@ npx fundlix-eval batch demo demo-cli-batch
 npx fundlix-eval --help
 ```
 
+Run `npx fundlix-eval pilot demo` to compare two synthetic candidates on 30 finance tasks offline. Both score 23/30 on different tasks. [Inspect the pilot](pilot/README.md).
+
 ```js
 import { readFileSync } from 'node:fs';
 import { evaluate, toMarkdown } from '@fundlix/eval';

@@ -2,7 +2,7 @@
 
 [Roadmap #14](https://github.com/hpoenixf/fundlix-eval/issues/14) · [30 tasks #4](https://github.com/hpoenixf/fundlix-eval/issues/4) · [Evidence #8](https://github.com/hpoenixf/fundlix-eval/issues/8) · [Checks #9](https://github.com/hpoenixf/fundlix-eval/issues/9)
 
-Experimental source-only tools. Node 22+, no install, network, model, credentials, or release decision. The existing npm entry points and stored v1/v2 reports remain unchanged. All [records and tasks](../examples/pilot/finance-v1.json) were written for this repository and are fictional, under its MIT license. No issuer or investor records were imported.
+Experimental offline tools for Node 22+. With @fundlix/eval 0.3.0 or newer, replace `node pilot/cli.mjs` below with `npx fundlix-eval pilot`. The demo uses no network, model or credentials. The existing npm entry points and stored v1/v2 reports remain unchanged. All [records and tasks](../examples/pilot/finance-v1.json) were written for this repository and are fictional, under its MIT license. No issuer or investor records were imported.
 
 ## Reproduce from the repository root
 

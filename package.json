@@ -1,6 +1,6 @@
 {
   "name": "@fundlix/eval",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -60,6 +60,12 @@
     "examples/release/changes.json",
     "docs/candidate.md",
     "docs/cli.md",
-    "docs/cli.zh-CN.md"
+    "docs/cli.zh-CN.md",
+    "examples/pilot/finance-v1.json",
+    "pilot/README.md",
+    "pilot/cli.mjs",
+    "pilot/freeze.mjs",
+    "pilot/evidence.mjs",
+    "pilot/report.mjs"
   ]
 }

@@ -15,6 +15,8 @@ npx fundlix-eval batch demo demo-cli-batch
 npx fundlix-eval --help
 ```
 
+运行 `npx fundlix-eval pilot demo`，离线比较两组虚构答复。各自答对 30 道金融题中的 23 道，错题却不同。[查看试评方法](pilot/README.md)。
+
 ```js
 import { readFileSync } from 'node:fs';
 import { evaluate, toMarkdown } from '@fundlix/eval';
