@@ -4,6 +4,25 @@
 
 **金融研究 Agent 给出一个听起来靠谱的答案，怎么查它答对了什么、漏了什么、用了哪份证据？** Fundlix Eval 现在可以按明确规则给 [Fundlix](https://github.com/hpoenixf/fundlix) 的原始 CLI 报告或文本答复评分。下一步，在同一份原答上接入真实模型评判，再请人复核。
 
+## 从 npm 安装
+
+需要 Node.js 22 或以上版本。先离线试跑合成样例，再用自己的题库和答复评分。每次请使用新的输出目录。
+
+```sh
+npm install @fundlix/eval
+npx fundlix-eval demo
+npx fundlix-eval batch demo demo-cli-batch
+npx fundlix-eval --help
+```
+
+```js
+import { readFileSync } from 'node:fs';
+import { evaluate, toMarkdown } from '@fundlix/eval';
+
+const read = file => JSON.parse(readFileSync(file, 'utf8'));
+console.log(toMarkdown(evaluate(read('cases.json'), read('answers.json'))));
+```
+
 ## 60 秒跑起来
 
 在仓库目录运行。需要 Node.js 22 或以上版本，不用安装依赖：

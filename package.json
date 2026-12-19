@@ -1,7 +1,6 @@
 {
-  "name": "fundlix-eval",
+  "name": "@fundlix/eval",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -10,7 +9,51 @@
     "demo": "node src/cli.mjs examples/cases.json examples/answers.json demo-output",
     "test": "node --test",
     "demo:fundlix": "node src/score-fundlix.mjs",
-    "demo:batch": "node src/cli-batch.mjs demo demo-cli-batch"
+    "demo:batch": "node src/cli-batch.mjs demo demo-cli-batch",
+    "verify:package": "node scripts/verify-package.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "description": "Offline rubric scoring for Fundlix CLI reports and saved financial research answers.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hpoenixf/fundlix-eval.git"
+  },
+  "homepage": "https://github.com/hpoenixf/fundlix-eval#readme",
+  "bugs": {
+    "url": "https://github.com/hpoenixf/fundlix-eval/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "fundlix-eval": "bin/fundlix-eval.mjs"
+  },
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "bin/fundlix-eval.mjs",
+    "README.zh-CN.md",
+    "examples/answers.json",
+    "examples/cases.json",
+    "examples/native/frozen-strata.json",
+    "examples/native/lantern.report.json",
+    "examples/native/manifest.json",
+    "examples/native/v1.4-cli-cases-v2.json",
+    "examples/native/v1.4-cli-cases.json",
+    "src/cli-batch.mjs",
+    "src/cli.mjs",
+    "src/demo-fundlix-cli.mjs",
+    "src/evaluate.mjs",
+    "src/frozen-selection.mjs",
+    "src/native-report-adapter.mjs",
+    "src/prepare-cli-smoke.mjs",
+    "src/score-fundlix.mjs"
+  ]
 }

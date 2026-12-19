@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const cwd = mkdtempSync(join(tmpdir(), 'fundlix consumer '));
+const run = (file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+try {
+  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd]));
+  const fixtures = ['answers', 'cases', 'native/frozen-strata', 'native/lantern.report',
+    'native/manifest', 'native/v1.4-cli-cases', 'native/v1.4-cli-cases-v2'];
+  const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'index.mjs',
+    'package.json', 'bin/fundlix-eval.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
+  for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
+  writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
+  run('npm', 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + pack.filename);
+  const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
+  assert.match(cli('demo'), /Cases: 1 · Pass: 1/);
+  assert.throws(() => cli('unknown'), error => error.status === 2);
+  assert.throws(() => cli('score', 'missing.json', 'missing.json'), error => error.status === 1);
+  const batch = JSON.parse(cli('batch', 'demo', 'demo output'));
+  assert.equal(batch.scoring.pass, 10);
+  assert.equal(batch.total, 10);
+  assert.equal(batch.provider.realRequests, 0);
+  const base = 'node_modules/@fundlix/eval/examples/';
+  cli('evaluate', base + 'cases.json', base + 'answers.json', 'plain');
+  run(process.execPath, '--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    import {evaluate, toMarkdown, scoreFundlix} from '@fundlix/eval';
+    const read = file => JSON.parse(readFileSync(file));
+    const base = '${base}';
+    const report = evaluate(read(base+'cases.json'), read(base+'answers.json'));
+    assert.deepEqual(report, read('plain/result.json'));
+    assert.equal(toMarkdown(report), readFileSync('plain/result.md', 'utf8'));
+    assert.throws(() => evaluate({}, {}), TypeError);
+    const native = await scoreFundlix(base+'cases.json', base+'native/manifest.json');
+    assert.equal(JSON.parse(native.resultJson).summary.pass, 1);
+  `);
+  console.log(pack.id, pack.integrity, 'CLI and ESM passed');
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
+}

@@ -5,3 +5,4 @@ node_modules/
 fundlix-results/
 my-fundlix-answers.json
 demo-cli-batch/
+*.tgz

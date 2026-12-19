@@ -4,6 +4,25 @@
 
 **Fundlix Eval helps you answer a practical question: when a financial research agent gives a plausible answer, can you check what it got right, what it missed, and which evidence it used?** Today it scores saved [Fundlix](https://github.com/hpoenixf/fundlix) CLI reports or plain answers with explicit rules. The next layer adds a real model judge and human review over those same originals.
 
+## Install from npm
+
+Requires Node.js 22 or later. Run the fictional examples offline, then score your own saved answers. Use a fresh output directory for each run.
+
+```sh
+npm install @fundlix/eval
+npx fundlix-eval demo
+npx fundlix-eval batch demo demo-cli-batch
+npx fundlix-eval --help
+```
+
+```js
+import { readFileSync } from 'node:fs';
+import { evaluate, toMarkdown } from '@fundlix/eval';
+
+const read = file => JSON.parse(readFileSync(file, 'utf8'));
+console.log(toMarkdown(evaluate(read('cases.json'), read('answers.json'))));
+```
+
 ## Try it in 60 seconds
 
 From this checkout, with Node.js 22 or newer. Nothing to install:
