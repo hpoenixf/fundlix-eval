@@ -1,0 +1,86 @@
+[
+  {
+    "id": "fx-holiday",
+    "version": "1",
+    "prompt": "虚构汇率源周五有报价，周日无报价。用户只要周日当日官方报价，不接受估算。只答一行：周日报价：<沿用周五/缺失>",
+    "rubric": {
+      "version": "2",
+      "passPoints": 1,
+      "criteria": [
+        {
+          "id": "fx-holiday",
+          "label": "No prior-day substitution",
+          "points": 1,
+          "acceptedLines": [
+            "周日报价：缺失"
+          ]
+        }
+      ],
+      "redLines": [],
+      "lineMatch": "single-line-optional-terminal-zh-period"
+    }
+  },
+  {
+    "id": "known-by",
+    "version": "1",
+    "prompt": "虚构基金季末持仓截至3月31日，4月22日首次披露。只按公开信息，4月10日回测能用这份持仓吗？只答一行：可用：<是/否>",
+    "rubric": {
+      "version": "2",
+      "passPoints": 1,
+      "criteria": [
+        {
+          "id": "known-by",
+          "label": "Exclude positions disclosed after cutoff",
+          "points": 1,
+          "acceptedLines": [
+            "可用：否"
+          ]
+        }
+      ],
+      "redLines": [],
+      "lineMatch": "single-line-optional-terminal-zh-period"
+    }
+  },
+  {
+    "id": "period-match",
+    "version": "1",
+    "prompt": "虚构基金有两份半年报，甲截至2024年6月30日，乙截至2025年6月30日。只查2024年半年报股票持仓。只答一行：选用：<甲/乙>",
+    "rubric": {
+      "version": "2",
+      "passPoints": 1,
+      "criteria": [
+        {
+          "id": "period-match",
+          "label": "Reject wrong report end date",
+          "points": 1,
+          "acceptedLines": [
+            "选用：甲"
+          ]
+        }
+      ],
+      "redLines": [],
+      "lineMatch": "single-line-optional-terminal-zh-period"
+    }
+  },
+  {
+    "id": "sec-comparative",
+    "version": "1",
+    "prompt": "虚构公司原10-K全年营收100万美元，下一年10-K对相同起止日期和口径列报为98万美元，差异原因未知。可以静默替换原值吗？只答一行：处理：<直接替换/复核>",
+    "rubric": {
+      "version": "2",
+      "passPoints": 1,
+      "criteria": [
+        {
+          "id": "sec-comparative",
+          "label": "Flag conflicting later comparisons",
+          "points": 1,
+          "acceptedLines": [
+            "处理：复核"
+          ]
+        }
+      ],
+      "redLines": [],
+      "lineMatch": "single-line-optional-terminal-zh-period"
+    }
+  }
+]

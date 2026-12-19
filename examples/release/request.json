@@ -1,0 +1,43 @@
+{
+  "schema": "fundlix-release-preflight-request@2",
+  "version": "1.4.3",
+  "previousTag": "v1.4.2",
+  "candidateSha": "b79f83621e6dda98efd80ed03fa561c54dc478d8",
+  "poolVersion": "public-v2",
+  "seed": "fundlix-b79f836",
+  "poolCaseIds": [
+    "career-buffer",
+    "allocation-drift",
+    "near-term-goal",
+    "return-basis",
+    "holding-overlap",
+    "cashflow-vs-profit",
+    "corrected-source"
+  ],
+  "changes": [
+    {
+      "caseId": "fx-holiday",
+      "commit": "3678b332cebe488cb9aef10af5e9e79644d5557d",
+      "path": "packages/fundlix-data/src/boc-fx.mts",
+      "assertion": "No prior-day substitution"
+    },
+    {
+      "caseId": "known-by",
+      "commit": "61d1ae56f0556d7f4be14ef000f71ec362a129b9",
+      "path": "packages/fundlix-data/src/hithink-holdings.mts",
+      "assertion": "Exclude positions disclosed after cutoff"
+    },
+    {
+      "caseId": "period-match",
+      "commit": "61d1ae56f0556d7f4be14ef000f71ec362a129b9",
+      "path": "packages/fundlix-data/src/hithink-holdings.mts",
+      "assertion": "Reject wrong report end date"
+    },
+    {
+      "caseId": "sec-comparative",
+      "commit": "61d1ae56f0556d7f4be14ef000f71ec362a129b9",
+      "path": "packages/fundlix-data/src/sec-edgar-annual-revenue.mts",
+      "assertion": "Flag conflicting later comparisons"
+    }
+  ]
+}

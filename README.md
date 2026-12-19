@@ -67,3 +67,7 @@ Try `npm run demo:batch` for the ten-case synthetic flow, or `npm test` for the 
 **Can I share a report?** Share synthetic fixtures or approved, redacted aggregates. Keep original captures, credentials and private data out of GitHub.
 
 [MIT License](LICENSE)
+
+### Optional live candidate check
+
+[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) from a source checkout. Only explicit execution commands use an authorized provider. The local release check is opt-in.

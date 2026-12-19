@@ -67,3 +67,7 @@ Source: Synthetic CLI report fixture. No model was called. Usage: unknown.
 **可以公开报告吗？** 可以分享合成样例或经授权、脱敏的汇总。真实原答、私有资料和凭据不要提交到 GitHub。
 
 [MIT 许可证](LICENSE)
+
+### 可选的候选版本真测
+
+在源码目录按[候选版本操作指南](docs/candidate.md)冻结十题，先跑一题，再逐题取回同一 Run 的原答并评分。只有显式执行答题命令才会调用模型。发布门禁默认关闭。
