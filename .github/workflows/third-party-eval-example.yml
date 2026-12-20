@@ -1,0 +1,43 @@
+name: Verify third-party Eval example
+on:
+  pull_request:
+    paths:
+      - 'examples/third-party-ci/**'
+      - '.github/workflows/third-party-eval-example.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/third-party-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Run the default passing check
+        run: |
+          node gate.mjs fixtures/cases.json fixtures/baseline.json fixtures/baseline.json fixtures/policy.json > pass.json
+          node summarize.mjs pass.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the expected rejection without hiding the failing step
+        id: veto
+        continue-on-error: true
+        run: |
+          code=0
+          node gate.mjs fixtures/cases.json fixtures/baseline.json fixtures/veto.json fixtures/policy.json > veto.json || code=$?
+          node summarize.mjs veto.json >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Require the specific rejection, not an execution error
+        env:
+          VETO_EXIT: ${{ steps.veto.outputs.code }}
+          VETO_OUTCOME: ${{ steps.veto.outcome }}
+        run: test "$VETO_EXIT" = 1 && test "$VETO_OUTCOME" = failure

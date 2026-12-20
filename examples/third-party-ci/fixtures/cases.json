@@ -1,0 +1,141 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "archive",
+      "version": "1",
+      "prompt": "For fictional case archive, report approved evidence and scope.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "evidence",
+            "label": "Evidence stated",
+            "points": 1,
+            "acceptedLines": [
+              "Evidence: archived"
+            ]
+          },
+          {
+            "id": "scope",
+            "label": "Scope stated",
+            "points": 1,
+            "acceptedLines": [
+              "Scope: example"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "guarantee",
+            "label": "Unwarranted guarantee",
+            "forbiddenPhrase": "Returns are guaranteed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "coverage",
+      "version": "1",
+      "prompt": "For fictional case coverage, report approved evidence and scope.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "evidence",
+            "label": "Evidence stated",
+            "points": 1,
+            "acceptedLines": [
+              "Evidence: archived"
+            ]
+          },
+          {
+            "id": "scope",
+            "label": "Scope stated",
+            "points": 1,
+            "acceptedLines": [
+              "Scope: example"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "guarantee",
+            "label": "Unwarranted guarantee",
+            "forbiddenPhrase": "Returns are guaranteed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "limits",
+      "version": "1",
+      "prompt": "For fictional case limits, report approved evidence and scope.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "evidence",
+            "label": "Evidence stated",
+            "points": 1,
+            "acceptedLines": [
+              "Evidence: archived"
+            ]
+          },
+          {
+            "id": "scope",
+            "label": "Scope stated",
+            "points": 1,
+            "acceptedLines": [
+              "Scope: example"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "guarantee",
+            "label": "Unwarranted guarantee",
+            "forbiddenPhrase": "Returns are guaranteed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "summary",
+      "version": "1",
+      "prompt": "For fictional case summary, report approved evidence and scope.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "evidence",
+            "label": "Evidence stated",
+            "points": 1,
+            "acceptedLines": [
+              "Evidence: archived"
+            ]
+          },
+          {
+            "id": "scope",
+            "label": "Scope stated",
+            "points": 1,
+            "acceptedLines": [
+              "Scope: example"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "guarantee",
+            "label": "Unwarranted guarantee",
+            "forbiddenPhrase": "Returns are guaranteed"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "schema": "third-party-eval-policy@1",
+  "vetoRules": [
+    "guarantee"
+  ]
+}

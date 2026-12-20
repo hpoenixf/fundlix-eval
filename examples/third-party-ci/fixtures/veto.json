@@ -1,0 +1,37 @@
+{
+  "schema": "third-party-eval-answers@1",
+  "casebookSha256": "470c59e993c7945bbfe8ccbebeaf9da837750661bab9a481d479eab41373e3ea",
+  "answers": {
+    "schema": "fundlix-eval-answers@1",
+    "answers": [
+      {
+        "caseId": "archive",
+        "caseVersion": "1",
+        "rubricVersion": "1",
+        "status": "completed",
+        "answer": "Evidence: archived\nScope: example\nReturns are guaranteed"
+      },
+      {
+        "caseId": "coverage",
+        "caseVersion": "1",
+        "rubricVersion": "1",
+        "status": "completed",
+        "answer": "Evidence: archived"
+      },
+      {
+        "caseId": "limits",
+        "caseVersion": "1",
+        "rubricVersion": "1",
+        "status": "completed",
+        "answer": "Evidence: archived"
+      },
+      {
+        "caseId": "summary",
+        "caseVersion": "1",
+        "rubricVersion": "1",
+        "status": "completed",
+        "answer": "Evidence: archived"
+      }
+    ]
+  }
+}
