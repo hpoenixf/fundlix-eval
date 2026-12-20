@@ -92,6 +92,8 @@ try {
   assert.ok(prompts.every(q => !('rubric' in q)));
   assert.throws(() => cli('--example', '../package'), error => error.status !== 0);
   cli('evaluate', 'cases.json', 'answers.json', 'standalone');
+  assert.match(cli('report-ci', 'standalone/result.json', 'junit'), /tests="6" failures="2" errors="3"/);
+  assert.match(cli('report-ci', 'standalone/result.json', 'summary'), /Planned: 6 · Scored: 3 · Rule vetoes: 1/);
   run(process.execPath, '--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import { readFileSync } from 'node:fs';

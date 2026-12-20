@@ -215,3 +215,25 @@ fundlix-eval agents compare --live book.json selection.json matrix.json adapters
 
 返回型号不匹配（包括别名被解析为其他版本）、截断、调用失败或缺少已确认回执均计为未评分。
 报告记录 provider、protocol 和 upstreamCalls，不保存原答，候选身份按声明记录。
+
+## 用已有评测结果生成 CI 报告
+
+`report-ci` 读取 `evaluate` 或 `score` 生成的 `fundlix-eval-result@1`。
+它不调用模型，不重新评分，也不修改原来的 JSON、Markdown 或门禁规则。
+
+```sh
+fundlix-eval report-ci output/result.json junit > junit.xml
+fundlix-eval report-ci output/result.json summary > summary.md
+# 仅在 GitHub Actions 内：
+fundlix-eval report-ci output/result.json summary >> "$GITHUB_STEP_SUMMARY"
+```
+
+每个计划题目在 JUnit 中保留一条。通过题没有 `failure` 或 `error`；
+量表不合格和规则否决分别是 `rubric-fail` 和 `rule-veto` 类型的
+`failure`；执行失败、挂起和缺答则是不同类型的 `error`，所以全未评分不
+会显示全绿。未评分的分数仍是 `null`。JUnit 的 `system-out` 和 Markdown
+保留版本、状态、判定、分数以及规则 ID，不输出题干、原答、匹配内容、诊断
+正文或机器路径。
+
+退出码 0 只代表报告已导出，不代表评测通过。无效输入返回 1 且不输出报告；
+参数用错返回 2。该用何种门禁仍由现有流程决定。

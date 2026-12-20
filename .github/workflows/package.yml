@@ -20,3 +20,39 @@ jobs:
           package-manager-cache: false
       - run: npm test
       - run: npm run verify:package
+
+      - name: Parse JUnit and write the Actions summary for the six-case fixture
+        if: matrix.node == '24.24.0'
+        shell: bash
+        run: |
+          report_dir="$RUNNER_TEMP/fundlix-ci-report"
+          node bin/fundlix-eval.mjs evaluate examples/cases.json examples/answers.json "$report_dir"
+          node bin/fundlix-eval.mjs report-ci "$report_dir/result.json" junit > "$report_dir/junit.xml"
+          python3 - "$report_dir/result.json" "$report_dir/junit.xml" <<'PY'
+          import json, sys, xml.etree.ElementTree as ET
+          with open(sys.argv[1], encoding='utf-8') as source:
+              rows = json.load(source)['results']
+          suite = ET.parse(sys.argv[2]).getroot()
+          assert suite.tag == 'testsuite'
+          assert suite.attrib == dict(name='Fundlix Eval', tests='6', failures='2', errors='3', skipped='0')
+          cases = suite.findall('testcase')
+          assert [case.attrib['name'] for case in cases] == [row['caseId'] for row in rows]
+          mapping = {'completed/pass': None, 'completed/fail': ('failure', 'rubric-fail'),
+                     'completed/blocked': ('failure', 'rule-veto'), 'failed/unscored': ('error', 'execution-failed'),
+                     'pending/unscored': ('error', 'pending'), 'missing/unscored': ('error', 'missing')}
+          for case, row in zip(cases, rows, strict=True):
+              result = mapping[row['status'] + '/' + row['verdict']]
+              if result is None:
+                  assert case.find('failure') is None and case.find('error') is None
+              else:
+                  tag, reason = result
+                  assert case.find(tag).attrib['type'] == reason
+              detail = case.findtext('system-out')
+              assert 'execution=' + row['status'] in detail and 'verdict=' + row['verdict'] in detail
+              points = 'null' if row['points'] is None else str(row['points'])
+              assert 'points=' + points + ';' in detail
+              assert all(rule['id'] + ':' + rule['status'] in detail for rule in row['redLines'])
+              if row['verdict'] == 'blocked':
+                  assert row['points'] == row['maximum'] and result == ('failure', 'rule-veto')
+          PY
+          node bin/fundlix-eval.mjs report-ci "$report_dir/result.json" summary >> "$GITHUB_STEP_SUMMARY"

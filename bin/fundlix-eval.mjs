@@ -7,7 +7,7 @@ const routes = new Map([
   ['offline', 'cli'], ['--example', 'cli'], ['questions', 'cli'],
   ['agents', 'agents'], ['candidate', 'candidate'], ['pilot', 'pilot'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
-  ['evaluate', 'cli'], ['batch', 'cli-batch'],
+  ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
   ...['prepare', 'prepare-v2', 'prepare-frozen', 'seal'].map(name => [name, 'prepare-cli-smoke'])
 ]);
 const usage = `Standalone (offline):
@@ -15,6 +15,7 @@ fundlix-eval                         Run the six-case example
 fundlix-eval --example cases|answers
 fundlix-eval questions CASES.json
 fundlix-eval evaluate CASES.json ANSWERS.json OUTPUT_DIR
+fundlix-eval report-ci RESULT.json junit|summary
 
 Finance pilot:
 fundlix-eval pilot demo|freeze

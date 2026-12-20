@@ -1,0 +1,102 @@
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
+import { isMain } from './is-main.mjs';
+
+const validId = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value);
+const validVersion = value => typeof value === 'string' && /^[1-9][0-9]*$/.test(value);
+const invalid = () => { throw new Error('INVALID_RESULT'); };
+const disposition = new Map([
+  ['completed/pass', 'pass'], ['completed/fail', 'rubric-fail'],
+  ['completed/blocked', 'rule-veto'], ['failed/unscored', 'execution-failed'],
+  ['pending/unscored', 'pending'], ['missing/unscored', 'missing']
+]);
+
+function project(report) {
+  if (report?.schema !== 'fundlix-eval-result@1' || !Array.isArray(report.results) ||
+      report.results.length < 1 || report.results.length > 200) invalid();
+  const count = { total: report.results.length, pass: 0, fail: 0, blocked: 0, unscored: 0 };
+  const reasons = { 'execution-failed': 0, pending: 0, missing: 0 };
+  const ids = new Set();
+  const rows = report.results.map(row => {
+    if (!validId(row?.caseId) || ids.has(row.caseId) || !validVersion(row.caseVersion) ||
+        !validVersion(row.rubricVersion) || typeof row.status !== 'string' ||
+        typeof row.verdict !== 'string') invalid();
+    const kind = disposition.get(row.status + '/' + row.verdict);
+    if (!kind || !Array.isArray(row.redLines) || row.redLines.length > 200 ||
+        !Number.isSafeInteger(row.maximum) || row.maximum < 1 ||
+        !Number.isSafeInteger(row.passPoints) || row.passPoints < 1 ||
+        row.passPoints > row.maximum) invalid();
+    const completed = row.status === 'completed';
+    if (completed ? !Number.isSafeInteger(row.points) || row.points < 0 ||
+      row.points > row.maximum : row.points !== null) invalid();
+    const rules = new Set(), redLines = [];
+    for (const rule of row.redLines) {
+      if (!validId(rule?.id) || rules.has(rule.id) ||
+          !(completed ? ['triggered', 'clear'].includes(rule.status) : rule.status === 'unassessed'))
+        invalid();
+      rules.add(rule.id);
+      redLines.push({ id: rule.id, status: rule.status });
+    }
+    const veto = redLines.some(rule => rule.status === 'triggered');
+    if (completed && row.verdict !== (veto ? 'blocked' : row.points >= row.passPoints ? 'pass' : 'fail'))
+      invalid();
+    ids.add(row.caseId);
+    count[row.verdict]++;
+    if (Object.hasOwn(reasons, kind)) reasons[kind]++;
+    return { caseId: row.caseId, caseVersion: row.caseVersion, rubricVersion: row.rubricVersion,
+      status: row.status, verdict: row.verdict, points: row.points, kind, redLines };
+  });
+  if (!Object.entries(count).every(([key, value]) => report.summary?.[key] === value)) invalid();
+  return { rows, count, reasons };
+}
+
+export function toCiReport(report, format) {
+  const { rows, count, reasons } = project(report);
+  // Only allowlisted identifiers, fixed status labels and numbers enter either format.
+  const rulesFor = row => row.redLines.map(rule => rule.id + ':' + rule.status).join(', ');
+  if (format === 'summary') return [
+    '# Fundlix Eval · CI summary', '',
+    `Planned: ${count.total} · Scored: ${count.total - count.unscored} · Rule vetoes: ${count.blocked}`,
+    `Unscored: ${count.unscored} (execution-failed: ${reasons['execution-failed']}; pending: ${reasons.pending}; missing: ${reasons.missing})`, '',
+    '| Case | Version | Rubric | Execution | Verdict | Points | Rule IDs and status |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    ...rows.map(row => `| ${row.caseId} | ${row.caseVersion} | ${row.rubricVersion} | ${row.status} | ${row.verdict} | ${row.points ?? 'null'} | ${rulesFor(row) || '—'} |`), ''
+  ].join('\n');
+  if (format !== 'junit') throw new Error('USAGE');
+  return ['<?xml version="1.0" encoding="UTF-8"?>',
+    `<testsuite name="Fundlix Eval" tests="${count.total}" failures="${count.fail + count.blocked}" errors="${count.unscored}" skipped="0">`,
+    ...rows.flatMap(row => {
+      const node = row.verdict === 'unscored' ? 'error' : 'failure';
+      const detail = `case-version=${row.caseVersion}; rubric-version=${row.rubricVersion}; execution=${row.status}; verdict=${row.verdict}; points=${row.points ?? 'null'}; rules=${rulesFor(row)}`;
+      return [`  <testcase classname="fundlix-eval" name="${row.caseId}">`,
+        ...(row.kind === 'pass' ? [] : [`    <${node} type="${row.kind}" message="${row.kind}"/>`]),
+        `    <system-out>${detail}</system-out>`, '  </testcase>'];
+    }), '</testsuite>', ''].join('\n');
+}
+
+async function main([path, format, extra]) {
+  if (!path || !['junit', 'summary'].includes(format) || extra !== undefined) {
+    process.stderr.write('Usage: fundlix-eval report-ci RESULT.json junit|summary\n');
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    let report;
+    try {
+      const limit = 16 * 1024 * 1024;
+      const info = await file.stat();
+      if (!info.isFile() || info.size > limit) invalid();
+      const bytes = await file.readFile();
+      if (bytes.length > limit) invalid();
+      report = JSON.parse(bytes.toString('utf8'));
+    } finally {
+      await file.close();
+    }
+    process.stdout.write(toCiReport(report, format));
+  } catch {
+    process.stderr.write('Fundlix Eval: INVALID_RESULT_OR_INPUT\n');
+    process.exitCode = 1;
+  }
+}
+if (isMain(import.meta)) await main(process.argv.slice(2));

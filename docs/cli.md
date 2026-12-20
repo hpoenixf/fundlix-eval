@@ -220,3 +220,29 @@ upstreamVerified set to false. All upstream replies are simulated.
 Failures, truncation, unconfirmed calls and model mismatches including resolved aliases
 remain unscored. Reports include provider, protocol and upstreamCalls, use declared
 agent identities and omit raw answers.
+
+## Export CI reports from an existing result
+
+`report-ci` reads the existing `fundlix-eval-result@1` JSON from `evaluate` or
+`score`. It does not call a model, rescore answers, or change the original
+JSON/Markdown or the existing gate behavior.
+
+```sh
+fundlix-eval report-ci output/result.json junit > junit.xml
+fundlix-eval report-ci output/result.json summary > summary.md
+# In GitHub Actions only:
+fundlix-eval report-ci output/result.json summary >> "$GITHUB_STEP_SUMMARY"
+```
+
+Each planned case remains one JUnit test case. A scored pass has neither a
+`failure` nor an `error`; a rubric fail and a rule veto use `failure` with
+types `rubric-fail` and `rule-veto`. Execution failed, pending and missing use
+`error` with distinct types. An entirely unscored batch therefore cannot appear
+green as a JUnit suite, and unscored points remain `null`. The `system-out`
+field and Markdown retain execution status, verdict, points, versions and
+rule IDs/statuses, but omit prompts, original answers, labels, matched text,
+execution details and local file paths.
+
+Exit 0 means the report was exported, **not** that any case passed. Invalid
+input produces no report and exits 1; invalid arguments exit 2. A CI gate
+should still run separately against its established criteria.
