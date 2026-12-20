@@ -1,0 +1,7 @@
+{
+  "name": "fundlix-independent-agent-eval-example",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {"@fundlix/eval": "0.5.0"}
+}

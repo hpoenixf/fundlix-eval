@@ -1,0 +1,25 @@
+# Connect two independent CLI agents to Eval
+
+This is a transport exercise, not a comparison of model quality. OpenCode and Aider are real, separately installed upstream programs. A disposable localhost service deliberately sends a correct and an incorrect answer through them. An installed copy of `@fundlix/eval@0.5.0` scores the answer **captured from each program**, not a string substituted by the scorer. Both native processes can exit zero even when Eval correctly rejects the wrong NAV.
+
+- [OpenCode](https://github.com/anomalyco/opencode) 1.19.6 (MIT), published as `opencode-ai`. The adapter extracts the assistant text event and checks the stop event from machine-readable output.
+- [Aider](https://github.com/Aider-AI/aider) 0.86.0 (Apache-2.0), published as `aider-chat`. The adapter captures the unique complete answer line in plain, noninteractive ask output. This deliberately narrow parser is specific to the fixture, not a general Aider transcript parser.
+
+## From an empty workspace
+
+Copy this directory from the Eval checkout. Use Linux x86-64, Node 24 and Python 3.12 with uv. The preparation step downloads pinned public software; the exercise sends no live model calls and uses no business credentials. Use a disposable network environment that allows loopback but blocks public egress for the replay phase. The script also supplies a fresh home, a loopback-only provider config, disabled update/analytics flags and an unreachable external proxy. Proxy variables are a backstop, not an OS egress guarantee.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+mkdir -p .replay-work/opencode
+npm install --prefix .replay-work/opencode --ignore-scripts --no-audit --no-fund --save-exact opencode-ai@1.19.6
+uv venv .replay-work/aider --python 3.12
+uv pip install --python .replay-work/aider/bin/python --index-url https://pypi.org/simple aider-chat==0.86.0
+python3 replay.py \
+  --opencode .replay-work/opencode/node_modules/opencode-linux-x64/bin/opencode \
+  --aider .replay-work/aider/bin/aider --work-dir .replay-work
+```
+
+The output shows the native exit, loopback POST count, elapsed process time, an answer digest and the Eval verdict, but not the full native transcript. Different time or incidental CLI setup is not a quality or latency comparison. If a distro requires the baseline OpenCode binary, point the script at the corresponding pinned binary. If PyPI reports no wheel for `pyperclip==1.9.0`, install from the pinned source distribution in the isolated dependency-preparation step; do not skip dependency validation. On a version or output-contract error, check the installed versions and rerun in a clean workspace. No success row is emitted for an incomplete replay.
+
+See the [observed maintainer replay](OBSERVED.md) for the four concrete CLI outcomes. The historical [OpenCode agent comparison](../../pilot/results/AGENTS-COMPARISON.md) is a separate corpus with a different OpenCode version. Do not pool historical model answers with these transport fixtures. This replay does not imply independent maintainer adoption, a paid-provider run or a new historical benchmark.
