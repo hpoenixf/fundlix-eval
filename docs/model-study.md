@@ -143,3 +143,29 @@ node --test test/routes.test.mjs
 ```
 
 按冻结配置相同的序列化方法，分别计算实际运行器版本和生效的预算限制摘要。两项齐全时 unknownReason 为 null，有空值时填 unavailable 或 not-recorded。runtimeUnknownReasons 列出逐次记录的缺失原因，unknownReason 单列原有模型观测的缺失原因。每次配置相符只能证明提交的记录相互一致，实际执行和支付金额仍需独立证据。
+
+### Inspect what differs at each question
+
+```sh
+node analysis/routes.mjs differences "$out/plan.json" "$out/captures.json" > "$out/differences.json"
+node --test test/route-differences.test.mjs
+```
+
+The command works on a source checkout and uses the same validated captures
+and pair totals as `diagnose`. It does not run a model or change the grade.
+Every pair has 30 positions in frozen order. Each position identifies the case
+and group and lists the two execution states and strict verdicts separately
+from the value, basis/reasoning, and citation check flags.
+
+`differences.value`, `basis` and `references` are true when flags differ,
+false when assessed flags agree (even if both are wrong), and null if either
+flag is unassessed or the pair is not comparable. `unpaired` covers missing
+or incomplete evidence; `incomparable` marks a mismatched or unverified
+route. A route planned but not captured is not the same as a route that
+was never configured. Existing denominator and disclosure rules still apply.
+
+The synthetic regression uses two routes with 20/30 each: 10 left wins, 10
+right wins and 10 joint passes. For `sales`, both value and citations pass;
+only basis differs. The report does not expose the original answer, prompt,
+credentials, per-attempt telemetry or local file paths. Equal field flags
+do not establish semantic equivalence.

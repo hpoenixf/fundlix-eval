@@ -52,6 +52,38 @@ export function diagnoseRoutes(frozen, captures) {
   return analyze(frozen, captures, true);
 }
 
+// Only project frozen case identities and evaluated flags. Never include
+// the full route report, the provider envelope, or original answer text.
+export function compareRouteDifferences(frozen, captures) {
+  const view = diagnoseRoutes(frozen, captures);
+  const incompatible = status => status === 'INCOMPARABLE' || status === 'UNVERIFIED';
+  const project = row => ({
+    status: row?.status ?? null, verdict: row?.verdict ?? null, value: row?.value ?? null,
+    basis: row?.basis ?? null, references: row?.references ?? null
+  });
+  return {
+    schema: 'fundlix-route-differences@1', population: view.population,
+    planSha256: view.planSha256, evidenceSha256: view.evidenceSha256,
+    suiteSha256: view.suiteSha256, declaredOnly: view.declaredOnly,
+    planned: view.planned,
+    pairs: view.pairs.map(pair => {
+      const a = view.reports[pair.left], b = view.reports[pair.right];
+      const invalid = incompatible(a.status) || incompatible(b.status);
+      const rows = frozen.order.map(({ caseId }, i) => {
+        const left = project(a.report?.rows[i]), right = project(b.report?.rows[i]);
+        const outcome = invalid ? 'incomparable'
+          : left.status !== 'completed' || right.status !== 'completed' ? 'unpaired'
+          : left.verdict === right.verdict ? (left.verdict === 'pass' ? 'bothPass' : 'bothFail')
+          : left.verdict === 'pass' ? 'leftWins' : 'rightWins';
+        const differences = Object.fromEntries(['value', 'basis', 'references'].map(key =>
+          [key, invalid || left[key] === null || right[key] === null ? null : left[key] !== right[key]]));
+        return { caseId, group: suite.evidence[i].group, left, right, outcome, differences };
+      });
+      return { ...pair, leftRouteStatus: a.status, rightRouteStatus: b.status, rows };
+    })
+  };
+}
+
 // Version 2 adds one observation for every attempted Run, including failures.
 // A null fingerprint means the operator could not observe that control.
 function runtimeFindings(frozen, captures) {
@@ -157,9 +189,10 @@ if (isMain(import.meta)) {
   try {
     const [cmd, ...paths] = process.argv.slice(2);
     check((cmd === 'freeze' && paths.length === 1) ||
-      (['compare', 'diagnose'].includes(cmd) && paths.length === 2), 'USAGE');
+      (['compare', 'diagnose', 'differences'].includes(cmd) && paths.length === 2), 'USAGE');
     const args = await Promise.all(paths.map(async p => (await readJson(p)).doc));
-    const run = cmd === 'freeze' ? freezeRoutes : cmd === 'diagnose' ? diagnoseRoutes : compareRoutes;
+    const run = { freeze: freezeRoutes, diagnose: diagnoseRoutes, compare: compareRoutes,
+      differences: compareRouteDifferences }[cmd];
     process.stdout.write(selectionJson(run(...args)));
   } catch (error) {
     console.error(/^[A-Z_]+$/.test(error.message) ? error.message : 'INVALID_INPUT');
