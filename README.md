@@ -6,6 +6,8 @@
 
 [Fundlix 2.0 regression bank](docs/roadmap-2.0.md) · 64 Chinese exact-answer cases, 8 human-review scenarios and a reproducible ten-case selection. Find the installed fixtures under `node_modules/@fundlix/eval/examples/roadmap/`.
 
+[Replay four evaluation mistakes offline](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.md)
+
 ## Try it offline
 
 Install in an empty directory; no checkout is needed. The first command downloads the package. The second prints a six-case scorecard without contacting a model.

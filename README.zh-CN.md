@@ -6,6 +6,8 @@
 
 [Fundlix 2.0 题库](docs/roadmap-2.0.md)含 64 道可自动判分题和 8 道开放复核题。安装后可从 `node_modules/@fundlix/eval/examples/roadmap/` 离线导出全量问题，或按 3 + 3 + 4 冻结十题。
 
+[离线复现四种评测错误](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.zh-CN.md)
+
 ## 先离线跑一次
 
 在空目录执行，无需克隆仓库。第一行下载包，第二行在终端打印六道合成题的成绩，不会请求模型。
