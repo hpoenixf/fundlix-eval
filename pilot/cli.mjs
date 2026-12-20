@@ -3,6 +3,7 @@ import { selectionJson } from '../src/frozen-selection.mjs';
 import { check, digest, hash, plan, suite } from './freeze.mjs';
 import { unknown } from './evidence.mjs';
 import { grade, compare } from './report.mjs';
+import { replayLunaHistory } from './luna-history.mjs';
 import { isMain } from '../src/is-main.mjs';
 
 export function demo(side) {
@@ -51,6 +52,8 @@ export function demo(side) {
 
 async function run([command, ...args]) {
   if (!args.length && command === 'freeze') return suite;
+  if (command === 'history' && args[0] === 'luna' && args.length <= 2)
+    return replayLunaHistory(args[1]);
   if (!args.length && command === 'demo') return compare(...demo('single'), ...demo('multi'));
   if (args.length === 1 && command === 'plan') return plan((await readJson(args[0])).doc);
   if (args.length === 1 && command === 'questions') {

@@ -93,3 +93,29 @@ node --test test/pilot-readback.test.mjs
 ```
 
 The verifier rebuilds the entire projection before returning a canonical digest. Every planned ticket remains visible. The source page and half-open byte span identify the frozen snippet. Only recognized reference IDs in the structured reply are listed. Null means the citation list could not be established. Counts describe the supplied fixture, with truncation unknown when the upstream total is unknown. They cannot prove an agent performed retrieval. Cost uses millionths of USD with an explicit evidence type. The reserved attestation stays null. Local consistency cannot certify execution, permissions, or numerical accuracy. Keep private inputs local and review even redacted digests for disclosure risk before sharing.
+
+### 从安装包复算 Luna 的历史对照
+
+使用**包含此命令**的固定安装包。把从对应提交生成的 tarball 安装到空目录，
+无需仓库源码或模型凭据。下面的安装和运行只读取本地包：
+
+```sh
+npm install --offline --ignore-scripts --no-audit --no-fund /path/to/pinned-fundlix-eval.tgz
+./node_modules/.bin/fundlix-eval pilot history luna
+```
+
+也可在 npm 缓存已有同一个**已发布**版本时，一条命令离线执行：
+
+```sh
+npm exec --offline --package="@fundlix/eval@${EVAL_VERSION:?set the exact published version containing history luna}" -- fundlix-eval pilot history luna
+```
+
+这里不声称旧版 npm 包已包含新命令。报告从随包发布的 30 对脱敏判定复算：
+双方都通过 13、都未通过 9；仅 Fundlix 通过 2、仅 OpenCode 通过 6。
+`shares` 保留 OpenCode 的通过判定，但其实际返回型号和延时未知；实付费用
+未知。可传入一份精确快照副本，目录和文件名不限；错版或改动的快照、重复题号
+会被拒绝，不得当成另一版合法历史。报告附来源版本、题集和判据指纹。
+
+这是[公开历史汇总](https://github.com/hpoenixf/fundlix-eval/blob/38844c888fe6137bc05db1657c99638744cb729d/pilot/results/AGENTS-COMPARISON.md)复算，不是 `pilot demo` 的
+合成展示，不会重新评分原答、重跑模型或独立证明上游执行。两组当时的运行
+环境和计时边界不同，不用这份报告作发版证明。

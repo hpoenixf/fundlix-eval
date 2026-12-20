@@ -11,10 +11,11 @@ const run = (file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8',
 try {
   const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd]));
   const fixtures = ['roadmap/fundlix-2.0-v1', 'roadmap/review-2.0-v1',
-    'pilot/finance-v1', 'release/request', 'release/changes', 'answers', 'cases', 'native/agent-model-matrix', 'native/frozen-strata', 'native/lantern.report',
+    'pilot/finance-v1', 'pilot/luna-history-v1', 'release/request', 'release/changes', 'answers', 'cases', 'native/agent-model-matrix', 'native/frozen-strata', 'native/lantern.report',
     'native/manifest', 'native/v1.4-cli-cases', 'native/v1.4-cli-cases-v2'];
   const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs',
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs',
+    'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
@@ -29,6 +30,11 @@ try {
   const doctor = JSON.parse(cli('agents', 'doctor', '--provider-env'));
   assert.ok(doctor.providers.some(p => p.selectedEnv === 'ANTHROPIC_API_KEY'));
   assert.equal(doctor.upstreamVerified, false);
+  const replay = JSON.parse(cli('pilot', 'history', 'luna'));
+  assert.equal(replay.evidenceType, 'public-historical-summary');
+  assert.equal(replay.pairs.length, 30);
+  assert.deepEqual([replay.overall.left.passed, replay.overall.right.passed], [15, 19]);
+  assert.equal(replay.pairs.find(row => row.caseId === 'shares').opencode.returnedModelVerified, false);
   const comparison = JSON.parse(cli('pilot', 'demo'));
   for (const side of [comparison.left, comparison.right]) {
     assert.equal(side.sourceType, 'synthetic-fixture');

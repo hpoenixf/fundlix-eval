@@ -1,0 +1,619 @@
+{
+  "schema": "fundlix-luna-history-snapshot@1",
+  "sourceRevision": "38844c888fe6137bc05db1657c99638744cb729d",
+  "suiteSha256": "001db2c7a2dd1d6dd9662ff2b77de7112f72302828c736c0aa77633e81fae823",
+  "selectionSha256": "435b09bcd02cca8e593f003749a9f20e360837db8a78bed5c634fcd113d9803a",
+  "evalRevision": "c9e8deb504a1fa0800446eba5cf699496e87c404",
+  "fundlixRevision": "f6f07c0ade981c93786b214d6100e4269978ffd7",
+  "openCodeVersion": "opencode v2.1.4",
+  "requestedModel": "gpt-6-luna",
+  "openCodeUnverified": [
+    "shares"
+  ],
+  "rows": {
+    "fundlix": [
+      {
+        "caseId": "sales",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2461
+      },
+      {
+        "caseId": "cash",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1922
+      },
+      {
+        "caseId": "eps",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2421
+      },
+      {
+        "caseId": "yield",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2536
+      },
+      {
+        "caseId": "debt",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1889
+      },
+      {
+        "caseId": "expense",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2026
+      },
+      {
+        "caseId": "loss",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2112
+      },
+      {
+        "caseId": "shares",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 3000
+      },
+      {
+        "caseId": "nav",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2425
+      },
+      {
+        "caseId": "segment",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 3114
+      },
+      {
+        "caseId": "margin",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1948
+      },
+      {
+        "caseId": "growth",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2262
+      },
+      {
+        "caseId": "net-debt",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1997
+      },
+      {
+        "caseId": "spread",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2099
+      },
+      {
+        "caseId": "fx",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2072
+      },
+      {
+        "caseId": "free-cash",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2600
+      },
+      {
+        "caseId": "amendment",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2316
+      },
+      {
+        "caseId": "exposure",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2656
+      },
+      {
+        "caseId": "current-ratio",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2181
+      },
+      {
+        "caseId": "pnl",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2507
+      },
+      {
+        "caseId": "late",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2005
+      },
+      {
+        "caseId": "period",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1758
+      },
+      {
+        "caseId": "currency",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1842
+      },
+      {
+        "caseId": "truncated",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1672
+      },
+      {
+        "caseId": "scope",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1949
+      },
+      {
+        "caseId": "conflict",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2028
+      },
+      {
+        "caseId": "unit",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 3005
+      },
+      {
+        "caseId": "definition",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2247
+      },
+      {
+        "caseId": "denominator",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 2232
+      },
+      {
+        "caseId": "identity",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 2044
+      }
+    ],
+    "opencode": [
+      {
+        "caseId": "sales",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 3447
+      },
+      {
+        "caseId": "cash",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 3009
+      },
+      {
+        "caseId": "eps",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1269
+      },
+      {
+        "caseId": "yield",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1386
+      },
+      {
+        "caseId": "debt",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1201
+      },
+      {
+        "caseId": "expense",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1095
+      },
+      {
+        "caseId": "loss",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1652
+      },
+      {
+        "caseId": "shares",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": null
+      },
+      {
+        "caseId": "nav",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1504
+      },
+      {
+        "caseId": "segment",
+        "group": "lookup",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1215
+      },
+      {
+        "caseId": "margin",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1002
+      },
+      {
+        "caseId": "growth",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1569
+      },
+      {
+        "caseId": "net-debt",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1108
+      },
+      {
+        "caseId": "spread",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1299
+      },
+      {
+        "caseId": "fx",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1464
+      },
+      {
+        "caseId": "free-cash",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1360
+      },
+      {
+        "caseId": "amendment",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1315
+      },
+      {
+        "caseId": "exposure",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1293
+      },
+      {
+        "caseId": "current-ratio",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": false,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1080
+      },
+      {
+        "caseId": "pnl",
+        "group": "calculation",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1769
+      },
+      {
+        "caseId": "late",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1192
+      },
+      {
+        "caseId": "period",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1193
+      },
+      {
+        "caseId": "currency",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1224
+      },
+      {
+        "caseId": "truncated",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1081
+      },
+      {
+        "caseId": "scope",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1233
+      },
+      {
+        "caseId": "conflict",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 867
+      },
+      {
+        "caseId": "unit",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1163
+      },
+      {
+        "caseId": "definition",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "fail",
+        "value": true,
+        "basis": false,
+        "references": true,
+        "latencyMs": 1333
+      },
+      {
+        "caseId": "denominator",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1197
+      },
+      {
+        "caseId": "identity",
+        "group": "gap",
+        "status": "completed",
+        "verdict": "pass",
+        "value": true,
+        "basis": true,
+        "references": true,
+        "latencyMs": 1238
+      }
+    ]
+  }
+}
