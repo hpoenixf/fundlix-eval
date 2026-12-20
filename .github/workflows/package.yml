@@ -14,9 +14,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: npm test
       - run: npm run verify:package
+      - name: Replay a documented historical false rejection
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/period-before" 5d5c7f2f83ba06f8aa537e71c360c398e110284a
+          git worktree add --detach "$RUNNER_TEMP/period-after" 8af5f76fcdb2b9887cc21d6a92d7eef27543be5c
+          node examples/regressions/terminal-period.mjs \
+            "$RUNNER_TEMP/period-before" "$RUNNER_TEMP/period-after" "$RUNNER_TEMP"
