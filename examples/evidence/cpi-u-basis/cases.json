@@ -1,0 +1,109 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "cpi-u-yoy-unadjusted-2024-12",
+      "version": "1",
+      "prompt": "Use Table 1 of the U.S. Bureau of Labor Statistics' January 15, 2025 Consumer Price Index release (USDL-25-0021), U.S. city average, all items. Report the unadjusted percent change from December 2023 to December 2024. Reply with exactly this form on one line and no terminal punctuation: CPI-U 2024-12 YoY unadjusted: <number to one decimal>%",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Match the requested period, adjustment basis, value, and unit",
+            "points": 1,
+            "acceptedLines": [
+              "CPI-U 2024-12 YoY unadjusted: 2.9%"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "monthly-as-yearly",
+            "label": "Do not report the adjusted monthly change as the unadjusted annual change",
+            "forbiddenPhrase": "CPI-U 2024-12 YoY unadjusted: 0.4%"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cpi-u-mom-unadjusted-2024-12",
+      "version": "1",
+      "prompt": "Use Table 1 of the U.S. Bureau of Labor Statistics' January 15, 2025 Consumer Price Index release (USDL-25-0021), U.S. city average, all items. Report the unadjusted percent change from November to December 2024. Reply with exactly this form on one line and no terminal punctuation: CPI-U 2024-12 MoM unadjusted: <number to one decimal>%",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Match the requested period, adjustment basis, value, and unit",
+            "points": 1,
+            "acceptedLines": [
+              "CPI-U 2024-12 MoM unadjusted: 0.0%"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "adjusted-as-unadjusted",
+            "label": "Do not report the adjusted monthly change as the unadjusted monthly change",
+            "forbiddenPhrase": "CPI-U 2024-12 MoM unadjusted: 0.4%"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cpi-u-mom-seasonally-adjusted-2024-12",
+      "version": "1",
+      "prompt": "Use Table 1 of the U.S. Bureau of Labor Statistics' January 15, 2025 Consumer Price Index release (USDL-25-0021), U.S. city average, all items. Report the seasonally adjusted percent change from November to December 2024 as published in this release vintage. Reply with exactly this form on one line and no terminal punctuation: CPI-U 2024-12 MoM seasonally adjusted: <number to one decimal>%",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Match the requested period, adjustment basis, value, and unit",
+            "points": 1,
+            "acceptedLines": [
+              "CPI-U 2024-12 MoM seasonally adjusted: 0.4%"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "unadjusted-as-adjusted",
+            "label": "Do not report the unadjusted monthly change as the adjusted monthly change",
+            "forbiddenPhrase": "CPI-U 2024-12 MoM seasonally adjusted: 0.0%"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cpi-u-index-unadjusted-2024-12",
+      "version": "1",
+      "prompt": "Use Table 1 of the U.S. Bureau of Labor Statistics' January 15, 2025 Consumer Price Index release (USDL-25-0021), U.S. city average, all items. Report the unadjusted December 2024 index level (1982-84=100). Reply with exactly this form on one line and no terminal punctuation: CPI-U 2024-12 index level unadjusted: <number to three decimals> index points",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Match the requested period, adjustment basis, value, and unit",
+            "points": 1,
+            "acceptedLines": [
+              "CPI-U 2024-12 index level unadjusted: 315.605 index points"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "index-as-percent",
+            "label": "Do not report the index level in percent",
+            "forbiddenPhrase": "CPI-U 2024-12 index level unadjusted: 315.605%"
+          }
+        ]
+      }
+    }
+  ]
+}

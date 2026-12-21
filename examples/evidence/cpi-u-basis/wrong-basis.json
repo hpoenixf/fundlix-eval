@@ -1,0 +1,33 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "cpi-u-yoy-unadjusted-2024-12",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "CPI-U 2024-12 YoY unadjusted: 0.4%"
+    },
+    {
+      "caseId": "cpi-u-mom-unadjusted-2024-12",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "CPI-U 2024-12 MoM unadjusted: 0.4%"
+    },
+    {
+      "caseId": "cpi-u-mom-seasonally-adjusted-2024-12",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "CPI-U 2024-12 MoM seasonally adjusted: 0.0%"
+    },
+    {
+      "caseId": "cpi-u-index-unadjusted-2024-12",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "CPI-U 2024-12 index level unadjusted: 315.605%"
+    }
+  ]
+}
