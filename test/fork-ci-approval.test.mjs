@@ -57,3 +57,31 @@ test('unverified records cannot even select a network read', async () => {
   assert.deepEqual(await approveOnce({...approval,verifiedOwner:false},api,{},()=>now),
     {state:'invalid-approval'});
 });
+
+test('incomplete official metadata and malformed confirmation fail closed', () => {
+  assert.equal(guard(approval,pr,{...run,pull_requests:undefined},now),'binding-mismatch');
+  for (const verifiedOwner of [0, 1, 'true', null]) {
+    assert.equal(guard({...approval,verifiedOwner},pr,run,now),'invalid-approval');
+  }
+});
+
+test('pre- and post-reservation read failures never send',async()=>{
+  let claims=0;
+  const ledger={claim:async()=>{claims++;return true;}};
+  const disabled=async()=>{throw Error('Unavailable');};
+  const api={read:disabled,approveOriginalRun:async()=>assert.fail('must not send')};
+  assert.deepEqual(await approveOnce(approval,api,ledger,()=>now),{state:'preflight-unavailable'});
+  assert.equal(claims,0);
+  let reads=0;
+  api.read=async()=>++reads===1?{pr,run}:disabled();
+  assert.deepEqual(await approveOnce(approval,api,ledger,()=>now),{state:'reserved-no-send'});
+  assert.equal(claims,1);
+});
+
+test('a successful API call does not make mismatched readback eligible',async()=>{
+  let reads=0;
+  const api={read:async()=>({pr,run:++reads===3?{...run,path:'.github/workflows/publish.yml',status:'queued',conclusion:null}:run}),
+    approveOriginalRun:async()=>201};
+  assert.deepEqual(await approveOnce(approval,api,{claim:async()=>true},()=>now),
+    {state:'accepted-pending-readback'});
+});
