@@ -84,63 +84,102 @@ def mock_server(reply):
     return ThreadingHTTPServer(('127.0.0.1', 0), Fixture), hits
 
 
+def unscored_row(mode, which_case):
+    return {'agent': mode, 'version': VERSIONS[mode], 'case': which_case,
+            'nativeExit': None, 'loopbackRequests': None, 'durationMs': None,
+            'answerSha256': None, 'eval': {'verdict': 'unscored', 'points': None, 'maximum': None}}
+
+
+def failed(row, code):
+    row['failureCode'] = code
+    return row
+
+
+def score_result(stdout):
+    result = json.loads(stdout)
+    if (not isinstance(result, dict) or set(result) != {'verdict', 'points', 'maximum'} or
+            result['verdict'] not in ('pass', 'fail', 'blocked') or
+            type(result['points']) is not int or type(result['maximum']) is not int or
+            not 0 <= result['points'] <= result['maximum'] or result['maximum'] < 1):
+        raise ValueError('unexpected scoring result')
+    return result
+
+
 def execute(mode, binary, which_case, reply, native_home, node):
+    row = unscored_row(mode, which_case)
     server, hits = mock_server(reply)
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    endpoint = f'http://127.0.0.1:{server.server_port}/v1'
-    blocked_proxy = 'http://127.0.0.1:1'
-    env = {
-        'HOME': str(native_home), 'PATH': str(node.parent) + ':/usr/bin:/bin',
-        'LANG': 'C.UTF-8', 'NO_COLOR': '1',
-        'HTTP_PROXY': blocked_proxy, 'HTTPS_PROXY': blocked_proxy, 'ALL_PROXY': blocked_proxy,
-        'NO_PROXY': '127.0.0.1,localhost',
-    }
-    args = [str(binary)]
-    if mode == 'aider':
-        # Aider's throwaway metadata cache avoids fetching its public remote cost map.
-        cache = native_home / '.aider' / 'caches'
-        cache.mkdir(parents=True)
-        (cache / 'model_prices_and_context_window.json').write_text('{}')
-        env.update(OPENAI_API_BASE=endpoint, OPENAI_API_KEY='local-fixture-not-a-secret',
-                   LITELLM_LOCAL_MODEL_COST_MAP='True')
-        args += ['--model', 'openai/local-fixture', '--chat-mode', 'ask', '--no-stream', '--no-git',
-                 '--no-check-update', '--analytics-disable', '--no-suggest-shell-commands',
-                 '--no-show-model-warnings', '--map-tokens', '0', '--message', QUESTION]
-        capture = capture_aider
-    else:
-        provider = {'npm': '@ai-sdk/openai-compatible', 'name': 'Loopback fixture',
-                    'options': {'baseURL': endpoint}, 'models': {'local-fixture': {'name': 'Fixture'}}}
-        env.update(OPENCODE_DISABLE_AUTOUPDATE='true', OPENCODE_DISABLE_LSP_DOWNLOAD='true',
-                   OPENCODE_DISABLE_DEFAULT_PLUGINS='true', OPENCODE_DISABLE_MODELS_FETCH='true',
-                   OPENCODE_CONFIG_CONTENT=json.dumps({
-                       'enabled_providers': ['local'], 'model': 'local/local-fixture',
-                       'small_model': 'local/local-fixture', 'permission': 'deny',
-                       'provider': {'local': provider}, 'share': 'disabled', 'autoupdate': False,
-                   }))
-        args += ['run', '--format', 'json', '--model', 'local/local-fixture', QUESTION]
-        capture = capture_opencode
+    phase = 'SETUP'
     try:
+        endpoint = f'http://127.0.0.1:{server.server_port}/v1'
+        blocked_proxy = 'http://127.0.0.1:1'
+        env = {
+            'HOME': str(native_home), 'PATH': str(node.parent) + ':/usr/bin:/bin',
+            'LANG': 'C.UTF-8', 'NO_COLOR': '1',
+            'HTTP_PROXY': blocked_proxy, 'HTTPS_PROXY': blocked_proxy, 'ALL_PROXY': blocked_proxy,
+            'NO_PROXY': '127.0.0.1,localhost',
+        }
+        args = [str(binary)]
+        if mode == 'aider':
+            # Aider's throwaway metadata cache avoids fetching its public remote cost map.
+            cache = native_home / '.aider' / 'caches'
+            cache.mkdir(parents=True)
+            (cache / 'model_prices_and_context_window.json').write_text('{}')
+            env.update(OPENAI_API_BASE=endpoint, OPENAI_API_KEY='local-fixture-not-a-secret',
+                       LITELLM_LOCAL_MODEL_COST_MAP='True')
+            args += ['--model', 'openai/local-fixture', '--chat-mode', 'ask', '--no-stream', '--no-git',
+                     '--no-check-update', '--analytics-disable', '--no-suggest-shell-commands',
+                     '--no-show-model-warnings', '--map-tokens', '0', '--message', QUESTION]
+            capture = capture_aider
+        else:
+            provider = {'npm': '@ai-sdk/openai-compatible', 'name': 'Loopback fixture',
+                        'options': {'baseURL': endpoint}, 'models': {'local-fixture': {'name': 'Fixture'}}}
+            env.update(OPENCODE_DISABLE_AUTOUPDATE='true', OPENCODE_DISABLE_LSP_DOWNLOAD='true',
+                       OPENCODE_DISABLE_DEFAULT_PLUGINS='true', OPENCODE_DISABLE_MODELS_FETCH='true',
+                       OPENCODE_CONFIG_CONTENT=json.dumps({
+                           'enabled_providers': ['local'], 'model': 'local/local-fixture',
+                           'small_model': 'local/local-fixture', 'permission': 'deny',
+                           'provider': {'local': provider}, 'share': 'disabled', 'autoupdate': False,
+                       }))
+            args += ['run', '--format', 'json', '--model', 'local/local-fixture', QUESTION]
+            capture = capture_opencode
+        phase = 'VERSION'
         version = subprocess.run([str(binary), '--version'], cwd=native_home, env=env,
                                  capture_output=True, encoding='utf-8', timeout=30, check=True).stdout
         expected = VERSIONS[mode]
         if not re.search(r'(?<!\d)' + re.escape(expected) + r'(?![\d.])', version):
-            raise RuntimeError(mode + ' version mismatch')
+            return failed(row, 'VERSION_MISMATCH')
+        phase = 'NATIVE'
         started = monotonic()
         native = subprocess.run(args, cwd=native_home, env=env, capture_output=True,
                                 encoding='utf-8', timeout=30)
-        elapsed_ms = round((monotonic() - started) * 1000)
-        if native.returncode != 0 or not hits or len(hits) > 2 or not all(hits):
-            raise RuntimeError(f'{mode}/{which_case} failed (exit={native.returncode}, loopback hits={len(hits)})')
+        row.update(nativeExit=native.returncode, loopbackRequests=len(hits),
+                   durationMs=round((monotonic() - started) * 1000))
+        if native.returncode != 0:
+            return failed(row, 'NATIVE_EXIT_FAILED')
+        if not hits or len(hits) > 2 or not all(hits):
+            return failed(row, 'LOOPBACK_CONTRACT_FAILED')
+        phase = 'CAPTURE'
         original = capture(native.stdout)
         if original != reply:
-            raise RuntimeError(mode + ' answer did not match the loopback fixture')
+            return failed(row, 'CAPTURE_MISMATCH')
+        row['answerSha256'] = digest(original)
+        phase = 'SCORE'
         score = subprocess.run([str(node), str(Path(__file__).with_name('score.mjs').resolve())],
                                cwd=native_home, env=env, input=json.dumps({'prompt': QUESTION, 'answer': original}),
                                capture_output=True, encoding='utf-8', timeout=15, check=True)
-        return {'agent': mode, 'version': expected, 'case': which_case, 'nativeExit': native.returncode,
-                'loopbackRequests': len(hits), 'durationMs': elapsed_ms, 'answerSha256': digest(original),
-                'eval': json.loads(score.stdout)}
+        row['eval'] = score_result(score.stdout)
+        return row
+    except subprocess.TimeoutExpired:
+        if phase == 'NATIVE':
+            # The process did not return. Partial observations are not a definitive count.
+            row['durationMs'] = round((monotonic() - started) * 1000)
+        return failed(row, phase + '_TIMEOUT')
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError,
+            subprocess.SubprocessError):
+        # Exception values can contain raw client output. Only stable codes enter the receipt.
+        return failed(row, phase + '_FAILED')
     finally:
         server.shutdown()
         server.server_close()
@@ -153,21 +192,47 @@ def main():
     parser.add_argument('--aider', type=Path, required=True)
     parser.add_argument('--work-dir', type=Path, required=True)
     args = parser.parse_args()
-    args.work_dir.mkdir(parents=True, exist_ok=True)
-    node = Path(shutil.which('node') or 'missing-node').resolve(strict=True)
-    rows = []
-    with TemporaryDirectory(dir=args.work_dir.resolve(), prefix='agent-eval-') as batch:
-        for mode in VERSIONS:
-            for which_case, reply, expected in RESULTS:
-                home = Path(batch) / f'{mode}-{which_case}'
-                home.mkdir(mode=0o700)
-                row = execute(mode, getattr(args, mode).resolve(strict=True), which_case, reply, home, node)
-                if row['eval']['verdict'] != expected:
-                    raise RuntimeError(f'{mode}/{which_case}: unexpected Eval verdict')
-                rows.append(row)
-    print(json.dumps({'evidence': 'native CLI with synthetic loopback provider', 'liveModelCalls': 0,
-                      'questionSha256': digest(QUESTION), 'results': rows}, indent=2))
+    plan = [(mode, which_case, reply, expected) for mode in VERSIONS
+            for which_case, reply, expected in RESULTS]
+    rows = [unscored_row(mode, which_case) for mode, which_case, _, _ in plan]
+    batch_error = None
+    try:
+        args.work_dir.mkdir(parents=True, exist_ok=True)
+        node_path = shutil.which('node')
+        if node_path is None:
+            batch_error = 'NODE_UNAVAILABLE'
+        else:
+            node = Path(node_path).resolve(strict=True)
+            with TemporaryDirectory(dir=args.work_dir.resolve(), prefix='agent-eval-') as batch:
+                for index, (mode, which_case, reply, expected) in enumerate(plan):
+                    try:
+                        binary = getattr(args, mode).resolve(strict=True)
+                    except (OSError, RuntimeError):
+                        failed(rows[index], 'NATIVE_UNAVAILABLE')
+                        continue
+                    try:
+                        home = Path(batch) / f'{mode}-{which_case}'
+                        home.mkdir(mode=0o700)
+                        row = execute(mode, binary, which_case, reply, home, node)
+                    except (OSError, RuntimeError):
+                        failed(rows[index], 'SETUP_FAILED')
+                        continue
+                    if row.get('failureCode') is None and row['eval']['verdict'] != expected:
+                        failed(row, 'UNEXPECTED_VERDICT')
+                    rows[index] = row
+    except OSError:
+        batch_error = 'WORK_DIR_FAILED'
+    if batch_error:
+        for row in rows:
+            if row['eval']['verdict'] == 'unscored' and 'failureCode' not in row:
+                failed(row, batch_error)
+    receipt = {'evidence': 'native CLI with synthetic loopback provider', 'liveModelCalls': 0,
+               'questionSha256': digest(QUESTION), 'results': rows}
+    if batch_error:
+        receipt['batchFailureCode'] = batch_error
+    print(json.dumps(receipt, indent=2))
+    return int(bool(batch_error) or any('failureCode' in row for row in rows))
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
