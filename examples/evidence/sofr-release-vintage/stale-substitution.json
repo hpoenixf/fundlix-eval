@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "sofr-effective-2025-01-03",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "SOFR 2025-01-03: 4.31 percent"
+    },
+    {
+      "caseId": "sofr-vintage-2025-01-04",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "SOFR 2025-01-03: 4.40 percent"
+    },
+    {
+      "caseId": "sofr-vintage-2025-01-06",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "SOFR 2025-01-03: 4.31 percent"
+    }
+  ]
+}
