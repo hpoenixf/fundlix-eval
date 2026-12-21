@@ -30,6 +30,18 @@ npx fundlix-eval evaluate cases.json answers.json reports
 
 已有研究原答，可以从 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md) 导出后再评，不必重发问题；想取带来源和日期的数据，用 [Fundlix Data](https://github.com/hpoenixf/fundlix-data/blob/main/README.zh-CN.md)；要核对研发工单有没有验收文件，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。以上离线样例只需 Eval。
 
+### 试一下离线配对校准
+
+在安装了包含「配对校准」样例的 Eval 安装包的目录中执行（早期 npm 版本没有此样例）：
+
+```sh
+example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
+node "$example" demo
+node "$example" packet
+```
+
+这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。全程不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
+
 ## 同一模型换不同 Agent
 
 运行 `npx fundlix-eval agents doctor` 查看支持的供应商、协议和 Key 变量名。检查不会发出模型请求。

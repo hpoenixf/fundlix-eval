@@ -30,6 +30,18 @@ The six synthetic cases include one pass, one failure to meet the rubric, one ve
 
 Looking for the input rather than the grader? [Fundlix](https://github.com/hpoenixf/fundlix) can export a saved answer; [Fundlix Data](https://github.com/hpoenixf/fundlix-data) provides dated observations. To check whether a code change has supporting files, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is required for this example.
 
+### Try the paired calibration example
+
+From a directory where you installed an Eval tarball that includes the paired-calibration example (older npm releases do not include it), run:
+
+```sh
+example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
+node "$example" demo
+node "$example" packet
+```
+
+The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
+
 ## Compare agents on the same model
 
 Run `npx fundlix-eval agents doctor` to list providers, protocols and credential variable names.

@@ -12,13 +12,17 @@ try {
   const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd]));
   const fixtures = ['roadmap/fundlix-2.0-v1', 'roadmap/review-2.0-v1',
     'pilot/finance-v1', 'pilot/luna-history-v1', 'release/request', 'release/changes', 'answers', 'cases', 'native/agent-model-matrix', 'native/frozen-strata', 'native/lantern.report',
-    'native/manifest', 'native/v1.4-cli-cases', 'native/v1.4-cli-cases-v2'];
+    'native/manifest', 'native/v1.4-cli-cases', 'native/v1.4-cli-cases-v2',
+    'evidence/cpi-u-basis/bls-table-1', 'evidence/cpi-u-basis/cases', 'evidence/cpi-u-basis/wrong-basis',
+    'evidence/berkshire-liquidity/filing-facts', 'evidence/berkshire-liquidity/cases',
+    'evidence/berkshire-liquidity/wrong-basis', 'evidence/sofr-release-vintage/cases'];
+  const calibrationScript = 'examples/evidence/paired-calibration/packet.mjs';
   const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs',
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
-    'package.json', 'bin/fundlix-eval.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
+    'package.json', 'bin/fundlix-eval.mjs', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
@@ -35,6 +39,26 @@ try {
   assert.equal(replay.pairs.length, 30);
   assert.deepEqual([replay.overall.left.passed, replay.overall.right.passed], [15, 19]);
   assert.equal(replay.pairs.find(row => row.caseId === 'shares').opencode.returnedModelVerified, false);
+  const installedCalibration = 'node_modules/@fundlix/eval/' + calibrationScript;
+  const calibration = mode => JSON.parse(run(process.execPath, installedCalibration, mode));
+  const paired = calibration('packet');
+  const report = calibration('demo');
+  const late = calibration('negative-control');
+  assert.equal(paired.mode, 'offline-control');
+  assert.equal(paired.planned.length, 6);
+  assert.equal(report.evidence, 'authored-synthetic-controls');
+  assert.equal(report.packetSha256, paired.packetSha256);
+  assert.equal(report.plannedPairs, 3);
+  assert.equal(report.comparablePairs, 1);
+  assert.deepEqual(report.rows.filter(({status}) => status !== 'completed').map(({status, correct}) =>
+    [status, correct]), [['missing', null], ['failed', null]]);
+  assert.equal(late.ordinaryPacketSha256, paired.packetSha256);
+  assert.equal(late.countedInOrdinaryPlan, false);
+  const lateSource = late.task.sources.find(({knownBy}) => Date.parse(knownBy) > Date.parse(late.task.cutoff));
+  assert.ok(lateSource);
+  assert.ok(paired.planned.every(({sources}) => sources.every(({id}) => id !== lateSource.id)));
+  assert.throws(() => run(process.execPath, installedCalibration, 'score', 'missing-calibration.json'),
+    error => error.status === 1 && error.stderr.trim() === 'CALIBRATION_INPUT');
   const comparison = JSON.parse(cli('pilot', 'demo'));
   for (const side of [comparison.left, comparison.right]) {
     assert.equal(side.sourceType, 'synthetic-fixture');
