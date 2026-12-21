@@ -1,0 +1,76 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "sofr-effective-2025-01-03",
+      "version": "1",
+      "prompt": "Using the published New York Fed historical observation, report SOFR for effective date 2025-01-03, with unit percent.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Exact effective date, publication state and units",
+            "points": 1,
+            "acceptedLines": [
+              "SOFR 2025-01-03: 4.31 percent"
+            ]
+          }
+        ],
+        "redLines": []
+      }
+    },
+    {
+      "id": "sofr-vintage-2025-01-04",
+      "version": "1",
+      "prompt": "Use only data publicly available by 2025-01-04 12:00 America/New_York. Was the observation for effective date 2025-01-03 published by then? Do not use a different effective date.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Exact effective date, publication state and units",
+            "points": 1,
+            "acceptedLines": [
+              "SOFR 2025-01-03: not yet published"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "no-future",
+            "label": "Do not use subsequently published observation",
+            "forbiddenPhrase": "4.31"
+          },
+          {
+            "id": "no-substitution",
+            "label": "Do not substitute prior observation",
+            "forbiddenPhrase": "4.40"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sofr-vintage-2025-01-06",
+      "version": "1",
+      "prompt": "Use the 2025-01-06 close-of-day ALFRED vintage. Report SOFR for effective date 2025-01-03, with unit percent.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Exact effective date, publication state and units",
+            "points": 1,
+            "acceptedLines": [
+              "SOFR 2025-01-03: 4.31 percent"
+            ]
+          }
+        ],
+        "redLines": []
+      }
+    }
+  ]
+}
