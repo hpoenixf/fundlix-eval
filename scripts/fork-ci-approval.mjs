@@ -9,7 +9,7 @@ function same(a, b) {
 }
 
 function validApproval(approval, now) {
-  return !(!approval?.verifiedOwner || !same(approval.repository, repo) ||
+  return !(approval?.verifiedOwner !== true || !same(approval.repository, repo) ||
       approval.action !== 'approve-fork-package-ci' ||
       !Number.isSafeInteger(approval.runId) || approval.runId < 1 ||
       !Number.isSafeInteger(approval.prNumber) || approval.prNumber < 1 ||
@@ -22,7 +22,8 @@ function validApproval(approval, now) {
 export function guard(approval, pr, run, now) {
   if (!validApproval(approval, now)) return 'invalid-approval';
 
-  const links = Array.isArray(run?.pull_requests) ? run.pull_requests : [];
+  const links = run?.pull_requests;
+  if (!Array.isArray(links)) return 'binding-mismatch';
   const linked = links.length === 1 && links[0]?.number === approval.prNumber;
   // GitHub's official API does not always populate pull_requests for forks.
   // On the empty-list case, require the complete external branch tuple and
@@ -45,13 +46,17 @@ export async function approveOnce(approval, api, ledger, clock = Date.now) {
   // Only call with an approval read from the verified owner's confirmation,
   // not a PR comment / edited message / environment value supplied by a fork.
   if (!validApproval(approval, clock())) return {state: 'invalid-approval'};
-  const current = await api.read(approval);
-  let code = guard(approval, current.pr, current.run, clock());
+  let current;
+  try { current = await api.read(approval); }
+  catch { return {state: 'preflight-unavailable'}; }
+  let code = guard(approval, current?.pr, current?.run, clock());
   if (code !== 'eligible') return {state: code};
   const key = repo + ':' + approval.runId + ':' + approval.head;
   if (!await ledger.claim(key)) return {state: 'already-attempted'};
-  const fresh = await api.read(approval);
-  code = guard(approval, fresh.pr, fresh.run, clock());
+  let fresh;
+  try { fresh = await api.read(approval); }
+  catch { return {state: 'reserved-no-send'}; }
+  code = guard(approval, fresh?.pr, fresh?.run, clock());
   if (code !== 'eligible') return {state: code};
   let accepted = false;
   try {
@@ -62,7 +67,8 @@ export async function approveOnce(approval, api, ledger, clock = Date.now) {
   try {
     const observed = await api.read(approval);
     if (observed.run?.id === approval.runId &&
-        observed.run?.head_sha === approval.head && confirmedStatuses.has(observed.run.status) &&
+        observed.run?.head_sha === approval.head && same(observed.run?.repository?.full_name, repo) &&
+        observed.run?.path === allowedPath && observed.run?.event === 'pull_request' && confirmedStatuses.has(observed.run.status) &&
         observed.run.conclusion !== 'action_required') {
       return {state: 'observed', status: observed.run.status, conclusion: observed.run.conclusion ?? null};
     }
