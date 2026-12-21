@@ -16,6 +16,7 @@ NotVerified = CHECKER["NotVerified"]
 VERSION = "3.7.15"
 COMMIT = "560bf21a1a3b86a564fe709f892ee9f22e2b5287"
 RUN_ID = "18"
+TAG_A, TAG_B = "a" * 40, "b" * 40
 PUBLISH_STEP = 'Run npm publish "$RUNNER_TEMP/verified/package.tgz"'
 
 
@@ -31,6 +32,10 @@ class Fixture:
     def __init__(self, version=VERSION, package=b"synthetic tarball bytes"):
         self.version = version
         repo = "https://api.github.com/repos/hpoenixf/fundlix-eval"
+        self.tag_url = f"{repo}/git/ref/tags/v{version}"
+        self.tag_objects_url = repo + "/git/tags/"
+        self.tag = {"ref": f"refs/tags/v{version}", "object": {"type": "commit", "sha": COMMIT}}
+        self.annotations = {}
         self.run_url = repo + "/actions/runs/" + RUN_ID
         self.jobs_url = self.run_url + "/jobs"
         self.artifacts_url = self.run_url + "/artifacts?name=verified-" + COMMIT
@@ -60,8 +65,10 @@ class Fixture:
 
     def fetch(self, url, limit, code):
         self.hit.append(url)
-        meta = {self.run_url: self.run, self.jobs_url: self.jobs,
+        meta = {self.tag_url: self.tag, self.run_url: self.run, self.jobs_url: self.jobs,
                 self.artifacts_url: {"artifacts": [self.artifact_info]}, self.exact_url: self.published}
+        if url.startswith(self.tag_objects_url):
+            return json.dumps(self.annotations[url.removeprefix(self.tag_objects_url)]).encode()
         if url == self.tar_url:
             return self.registry_bytes
         return json.dumps(meta[url]).encode()
@@ -86,7 +93,67 @@ class ReleaseReadbackTests(unittest.TestCase):
         result = f.verify()
         self.assertEqual(result["status"], "verified")
         self.assertEqual(result["demo"], dict(planned=6, pairs=3, comparable=1, failed=1, missing=1, synthetic=True))
-        self.assertEqual(f.hit, [f.run_url, f.jobs_url, f.artifacts_url, f.exact_url, f.tar_url])
+        self.assertEqual(result["tagTarget"], COMMIT)
+        self.assertEqual(f.hit, [f.tag_url, f.run_url, f.jobs_url, f.artifacts_url, f.exact_url, f.tar_url])
+
+    def test_annotated_tags_peel_to_the_exact_commit(self):
+        f = Fixture()
+        f.tag["object"] = {"type": "tag", "sha": TAG_A}
+        f.annotations[TAG_A] = {"sha": TAG_A, "object": {"type": "tag", "sha": TAG_B}}
+        f.annotations[TAG_B] = {"sha": TAG_B, "object": {"type": "commit", "sha": COMMIT}}
+        toggled = f.verify()
+        self.assertEqual(toggled["tagTarget"], COMMIT)
+        self.assertEqual(f.hit[:4], [f.tag_url, f.tag_objects_url + TAG_A, f.tag_objects_url + TAG_B, f.run_url])
+
+    def test_missing_current_tag_cannot_fall_back_to_historical_run(self):
+        f = Fixture()
+
+        def missing(url, limit, code):
+            self.assertEqual((url, code), (f.tag_url, "GITHUB_TAG_REF"))
+            raise NotVerified("GITHUB_TAG_REF_HTTP_404")
+
+        with self.assertRaisesRegex(NotVerified, "GITHUB_TAG_REF_HTTP_404"):
+            f.verify(fetch=missing)
+        self.assertEqual(f.consume_count, 0)
+
+    def test_moved_current_tag_does_not_accept_a_successful_old_run(self):
+        f = Fixture()
+        f.tag["object"]["sha"] = TAG_A
+        with self.assertRaisesRegex(NotVerified, "TAG_COMMIT_MISMATCH"):
+            f.verify()
+        self.assertEqual(f.hit, [f.tag_url])
+
+    def test_malformed_tag_object_fails_closed(self):
+        f = Fixture()
+        f.tag["object"] = {"type": "tree", "sha": TAG_A}
+        with self.assertRaisesRegex(NotVerified, "TAG_TARGET_INVALID"):
+            f.verify()
+        f.tag["object"] = {"type": "tag", "sha": TAG_A}
+        f.annotations[TAG_A] = {"sha": TAG_B, "object": {"type": "commit", "sha": COMMIT}}
+        with self.assertRaisesRegex(NotVerified, "TAG_OBJECT_MISMATCH"):
+            f.verify()
+
+    def test_annotated_tag_cycles_are_rejected(self):
+        f = Fixture()
+        f.tag["object"] = {"type": "tag", "sha": TAG_A}
+        f.annotations[TAG_A] = {"sha": TAG_A, "object": {"type": "tag", "sha": TAG_A}}
+        with self.assertRaisesRegex(NotVerified, "TAG_CHAIN_CYCLE"):
+            f.verify()
+        self.assertEqual(f.hit, [f.tag_url, f.tag_objects_url + TAG_A])
+
+    def test_annotated_tag_peeling_is_bounded(self):
+        f = Fixture()
+        limit = CHECKER["MAX_ANNOTATED_TAGS"]
+        hops = [f"{i:040x}" for i in range(1, limit + 2)]
+        f.tag["object"] = {"type": "tag", "sha": hops[0]}
+        for sha, target in zip(hops, hops[1:]):
+            f.annotations[sha] = {"sha": sha, "object": {"type": "tag", "sha": target}}
+        with self.assertRaisesRegex(NotVerified, "TAG_CHAIN_LIMIT"):
+            f.verify()
+        self.assertEqual(len(f.hit), 1 + limit)
+        last = hops[limit - 1]
+        f.annotations[last] = {"sha": last, "object": {"type": "commit", "sha": COMMIT}}
+        self.assertEqual(f.verify()["tagTarget"], COMMIT)
 
     def test_noncanonical_inputs_do_not_issue_requests(self):
         for key, val in (("version", "latest"), ("version", "03.7.15"), ("version", "3.7.15-rc.1"),

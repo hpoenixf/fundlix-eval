@@ -24,6 +24,7 @@ NPM = "https://registry.npmjs.org"
 EXAMPLE = "examples/evidence/paired-calibration/packet.mjs"
 BINARY_LIMIT = 16 * 1024 * 1024
 METADATA_LIMIT = 256 * 1024
+MAX_ANNOTATED_TAGS = 4
 
 
 class NotVerified(Exception):
@@ -118,6 +119,27 @@ def install_and_demo(data, version):
         return object_json(run(["node", str(installed / EXAMPLE), "demo"], "DEMO_EXECUTION"), "DEMO_JSON")
 
 
+def verify_current_tag(tag, commit, metadata):
+    ref = metadata(f"{GITHUB}/git/ref/tags/{tag}", "GITHUB_TAG_REF")
+    require(ref.get("ref") == f"refs/tags/{tag}", "TAG_REF_INVALID")
+    target = ref.get("object")
+    visited = set()
+    while True:
+        require(isinstance(target, dict), "TAG_TARGET_INVALID")
+        sha, kind = target.get("sha"), target.get("type")
+        require(isinstance(sha, str) and bool(re.fullmatch(r"[a-f0-9]{40}", sha)), "TAG_TARGET_INVALID")
+        if kind == "commit":
+            require(sha == commit, "TAG_COMMIT_MISMATCH")
+            return sha
+        require(kind == "tag", "TAG_TARGET_INVALID")
+        require(sha not in visited, "TAG_CHAIN_CYCLE")
+        require(len(visited) < MAX_ANNOTATED_TAGS, "TAG_CHAIN_LIMIT")
+        visited.add(sha)
+        annotated = metadata(f"{GITHUB}/git/tags/{sha}", "GITHUB_TAG_OBJECT")
+        require(annotated.get("sha") == sha, "TAG_OBJECT_MISMATCH")
+        target = annotated.get("object")
+
+
 def verify_release(version, commit, run_id, artifact, fetch=fetch_public, consume=install_and_demo):
     require(bool(re.fullmatch(r"(0|[1-9][0-9]{0,15})\.(0|[1-9][0-9]{0,15})\.(0|[1-9][0-9]{0,15})", version))
             and all(int(part) <= 9007199254740991 for part in version.split(".")), "VERSION_INVALID")
@@ -132,6 +154,7 @@ def verify_release(version, commit, run_id, artifact, fetch=fetch_public, consum
     def metadata(url, code):
         return object_json(fetch(url, METADATA_LIMIT, code), f"{code}_JSON")
 
+    tag_target = verify_current_tag(tag, commit, metadata)
     run = metadata(run_api, "GITHUB_RUN")
     require(run.get("id") == int(run_id) and run.get("head_sha") == commit
             and run.get("head_branch") == tag and run.get("event") == "push"
@@ -192,7 +215,8 @@ def verify_release(version, commit, run_id, artifact, fetch=fetch_public, consum
             and sum(row["status"] == "failed" for row in rows) == 1
             and sum(row["status"] == "missing" for row in rows) == 1, "DEMO_NOT_VERIFIED")
 
-    return {"status": "verified", "version": version, "commit": commit, "publishRun": run_url,
+    return {"status": "verified", "version": version, "tag": tag, "tagTarget": tag_target,
+            "commit": commit, "publishRun": run_url,
             "artifactId": record["id"], "artifactDigest": record["digest"], "npmVersion": exact,
             "tarball": tarball, "sha256": receipt["sha256"], "integrity": receipt["integrity"],
             "demo": {"planned": 6, "pairs": 3, "comparable": 1, "failed": 1, "missing": 1, "synthetic": True}}
