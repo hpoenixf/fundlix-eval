@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "brka-insurance-gross-liquidity-2024",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "BRK.A 2024-12-31 Insurance and Other gross: 318000 USD million"
+    },
+    {
+      "caseId": "brka-insurance-net-liquidity-2024",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "BRK.A 2024-12-31 Insurance and Other net: 330.805 USD billion"
+    },
+    {
+      "caseId": "brka-unsettled-purchases-precision-2024",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "BRK.A 2024-12-31 exact unsettled-purchase payables: 12805 USD million"
+    }
+  ]
+}

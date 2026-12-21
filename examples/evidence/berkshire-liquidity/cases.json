@@ -1,0 +1,93 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "brka-insurance-gross-liquidity-2024",
+      "version": "1",
+      "prompt": "Using K-66 of Berkshire Hathaway's 2024 Form 10-K, add only the two Insurance and Other balance-sheet rows for cash and cash equivalents and short-term U.S. Treasury Bills. Use the December 31, 2024 column before any adjustment for payables. Report USD millions without grouping separators. Use exactly one line and no terminal punctuation: BRK.A 2024-12-31 Insurance and Other gross: <integer> USD million",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Add the two FY 2024 line items before deducting payables; retain their table units",
+            "points": 1,
+            "acceptedLines": [
+              "BRK.A 2024-12-31 Insurance and Other gross: 330805 USD million"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "net-as-gross",
+            "label": "Do not substitute the MD&A net figure for the balance-sheet sum",
+            "forbiddenPhrase": "BRK.A 2024-12-31 Insurance and Other gross: 318000 USD million"
+          },
+          {
+            "id": "prior-year-as-current",
+            "label": "Do not use the December 31, 2023 column for the 2024 date",
+            "forbiddenPhrase": "BRK.A 2024-12-31 Insurance and Other gross: 163887 USD million"
+          },
+          {
+            "id": "double-count-bills",
+            "label": "Do not add a Treasury-bill amount already nested in cash equivalents",
+            "forbiddenPhrase": "BRK.A 2024-12-31 Insurance and Other gross: 345205 USD million"
+          }
+        ]
+      }
+    },
+    {
+      "id": "brka-insurance-net-liquidity-2024",
+      "version": "1",
+      "prompt": "Read Berkshire Hathaway's 2024 Form 10-K, MD&A Financial Condition on K-55. What cash, cash equivalents and Treasury-bill amount did management report after excluding the payables for unsettled purchases? Use December 31, 2024 and keep the one-decimal USD billions shown there. Use exactly one line and no terminal punctuation: BRK.A 2024-12-31 Insurance and Other net: <number to one decimal> USD billion",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Read the same date and scope with the MD&A net basis and published precision",
+            "points": 1,
+            "acceptedLines": [
+              "BRK.A 2024-12-31 Insurance and Other net: 318.0 USD billion"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "gross-as-net",
+            "label": "Do not present the table's gross sum as the MD&A net amount",
+            "forbiddenPhrase": "BRK.A 2024-12-31 Insurance and Other net: 330.805 USD billion"
+          }
+        ]
+      }
+    },
+    {
+      "id": "brka-unsettled-purchases-precision-2024",
+      "version": "1",
+      "prompt": "Using only the two displayed totals for December 31, 2024 in Berkshire Hathaway's Form 10-K (the K-66 two-row sum and the K-55 net amount), can you identify the exact payables for unsettled purchases to the nearest USD million? Treat a rounded disclosure as rounded. Use exactly one line and no terminal punctuation: BRK.A 2024-12-31 exact unsettled-purchase payables: <status>",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "exact",
+            "label": "Do not infer exact precision from a rounded disclosure",
+            "points": 1,
+            "acceptedLines": [
+              "BRK.A 2024-12-31 exact unsettled-purchase payables: not determinable from the two displayed amounts"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "rounded-as-exact",
+            "label": "Do not convert subtraction from a rounded input into an exact disclosed value",
+            "forbiddenPhrase": "BRK.A 2024-12-31 exact unsettled-purchase payables: 12805 USD million"
+          }
+        ]
+      }
+    }
+  ]
+}
