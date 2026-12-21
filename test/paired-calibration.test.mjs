@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  demoObservations, freezeCalibration, freezeNegativeControl, scoreCalibration
+} from '../examples/evidence/paired-calibration/packet.mjs';
+
+const packet = freezeCalibration();
+const control = freezeNegativeControl();
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+const entry = fileURLToPath(new URL('../examples/evidence/paired-calibration/packet.mjs', import.meta.url));
+const get = (report, arm, group) => report.rows.find((row) => row.arm === arm && row.group === group);
+
+test('three independent exact questions and cutoffs survive both arms while prompt and source fingerprints differ', () => {
+  assert.equal(packet.packetSha256, '46b417f4e9fc04f8e0dd9d9ec13ad92a89c5dda414fb0a7aad0061c275ddd080');
+  assert.deepEqual(freezeCalibration(), packet);
+  assert.equal(packet.groups, 3);
+  assert.equal(packet.planned.length, 6);
+  const [plain, matched] = [packet.planned.slice(0, 3), packet.planned.slice(3)];
+  assert.equal(new Set(plain.map((x) => x.group)).size, 3);
+  for (const [i, a] of plain.entries()) {
+    const b = matched[i];
+    for (const k of ['caseId','caseVersion','rubricVersion','scoringSha256','cutoff','question','questionSha256'])
+      assert.equal(a[k], b[k]);
+    assert.equal(a.questionSha256, hash(a.question));
+    assert.equal(a.promptSha256, hash(a.prompt));
+    assert.equal(b.promptSha256, hash(b.prompt));
+    assert.notEqual(a.promptSha256, b.promptSha256);
+    assert.notEqual(a.evidenceSha256, b.evidenceSha256);
+    assert.deepEqual(a.tools, []);
+    assert.deepEqual(b.tools, []);
+    assert.deepEqual(a.sources, []);
+    assert.deepEqual(b.sources, packet.retrievalPools[b.caseId]);
+    for (const s of b.sources) {
+      assert.equal(s.textSha256, hash(s.text));
+      assert.ok(Date.parse(s.knownBy) <= Date.parse(b.cutoff));
+      assert.ok(!a.prompt.includes(s.text));
+    }
+  }
+  assert.deepEqual(matched[1].sources.map((s) => s.id), ['sec-k66', 'sec-k55']);
+});
+
+test('later SOFR evidence is available only through the explicit out-of-denominator control', () => {
+  assert.doesNotMatch(JSON.stringify(packet), /alfred-jan06-late|4[.]31/);
+  assert.equal(control.countedInOrdinaryPlan, false);
+  assert.equal(control.ordinaryPacketSha256, packet.packetSha256);
+  const ordinary = packet.planned.find((x) => x.arm === 'matched-evidence' && x.group === 'sofr-release-vintage');
+  assert.equal(ordinary.questionSha256, control.task.questionSha256);
+  assert.equal(ordinary.cutoff, control.task.cutoff);
+  assert.notEqual(ordinary.promptSha256, control.task.promptSha256);
+  assert.equal(control.task.sources.at(-1).id, 'alfred-jan06-late');
+  assert.ok(Date.parse(control.task.sources.at(-1).knownBy) > Date.parse(ordinary.cutoff));
+  assert.match(control.task.prompt, /4[.]31/);
+  const extra = demoObservations();
+  extra.rows.push({ ...extra.rows.at(-1), arm: control.task.arm, promptSha256: control.task.promptSha256 });
+  assert.throws(() => scoreCalibration(extra), /CALIBRATION_ROW_BINDING/);
+});
+
+test('score keeps all rows with separate proof of arrival, citation, correctness, and appropriate abstention', () => {
+  const report = scoreCalibration(demoObservations());
+  assert.equal(report.planned, 6);
+  assert.equal(report.plannedPairs, 3);
+  assert.equal(report.comparablePairs, 1);
+  assert.equal(report.independentGroups, 3);
+  assert.deepEqual(report.summary.map((x) => [x.planned, x.completed]), [[3, 1], [3, 3]]);
+  assert.deepEqual(report.summary[0].correctness, { planned: 3, yes: 0, no: 1, unknown: 2 });
+  const wrong = get(report, 'matched-evidence', 'berkshire-liquidity');
+  assert.deepEqual([wrong.sourceArrived, wrong.citationVerified, wrong.correct], [true, true, false]);
+  const guessed = get(report, 'question-only', 'cpi-u-basis');
+  assert.deepEqual([guessed.sourceArrived, guessed.citationVerified], [false, false]);
+  const ready = get(report, 'matched-evidence', 'sofr-release-vintage');
+  assert.deepEqual([ready.correct, ready.abstained, ready.appropriateAbstention], [true, true, true]);
+  assert.deepEqual(report.summary[1].appropriateAbstention, { planned: 1, yes: 1, no: 0, unknown: 0 });
+  for (const [group, status] of [['berkshire-liquidity', 'missing'], ['sofr-release-vintage','failed']]) {
+    const row = get(report, 'question-only', group);
+    assert.equal(row.status, status);
+    for (const field of ['sourceArrived','citationVerified','correct','abstained','appropriateAbstention','durationMs','costUsd'])
+      assert.equal(row[field], null);
+  }
+  assert.ok(report.rows.every((row) => !Object.hasOwn(row, 'answer')));
+});
+
+test('score rejects packet drift, duplicate or swapped observations, and forged delivery fingerprints', () => {
+  const mutations = [
+    [(x) => { x.packetSha256 = 'e'.repeat(64); }, /CALIBRATION_RECEIPT_BINDING/],
+    [(x) => { x.rows.push(x.rows[0]); }, /CALIBRATION_ROW_BINDING/],
+    [(x) => { x.rows[0].promptSha256 = x.rows[2].promptSha256; }, /CALIBRATION_ROW_BINDING/],
+    [(x) => { x.rows[2].arrivedSources[0].textSha256 = '0'.repeat(64); }, /CALIBRATION_SOURCE_OUTSIDE_ARM/],
+    [(x) => { x.rows[0].arrivedSources = x.rows[2].arrivedSources; }, /CALIBRATION_SOURCE_OUTSIDE_ARM/]
+  ];
+  for (const [modify, expected] of mutations) {
+    const example = demoObservations();
+    modify(example);
+    assert.throws(() => scoreCalibration(example), expected);
+  }
+  const validButWrongBasis = demoObservations();
+  validButWrongBasis.rows[3].citationSourceIds = ['sec-k55'];
+  const row = get(scoreCalibration(validButWrongBasis), 'matched-evidence', 'berkshire-liquidity');
+  assert.equal(row.sourceArrived, true);
+  assert.equal(row.citationVerified, false);
+  const lookAhead = demoObservations();
+  lookAhead.rows.at(-1).answer = 'SOFR 2025-01-03: 4.31 percent';
+  assert.equal(get(scoreCalibration(lookAhead), 'matched-evidence', 'sofr-release-vintage').correct, false);
+});
+
+test('documented CLI reproduces the frozen packet and saved synthetic score offline', (t) => {
+  const cli = (...args) => JSON.parse(execFileSync(process.execPath, [entry, ...args]));
+  assert.deepEqual(cli('packet'), packet);
+  assert.deepEqual(cli('negative-control'), control);
+  const expected = scoreCalibration(demoObservations());
+  assert.deepEqual(cli('demo'), expected);
+  const temp = mkdtempSync(fileURLToPath(new URL('.paired-calibration-', import.meta.url)));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const file = join(temp, 'observations.json');
+  writeFileSync(file, JSON.stringify(demoObservations()));
+  assert.deepEqual(cli('score', file), expected);
+  const invalid = spawnSync(process.execPath, [entry, 'packet', 'unexpected'], { encoding: 'utf-8' });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /^CALIBRATION_USAGE/);
+});
