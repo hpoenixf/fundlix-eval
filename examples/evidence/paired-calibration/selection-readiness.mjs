@@ -6,6 +6,7 @@ import { freezeOriginalLookup } from './original-lookup.mjs';
 import { freezeMissingInputs } from './missing-inputs.mjs';
 import { freezeMarketBasis } from './market-basis.mjs';
 import { freezeReasonedSofr } from './reasoned-sofr.mjs';
+import { reportingPolicy, sourceReviewAccess } from './report-preparation.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const policy = read('./selection-plan.json');
@@ -57,11 +58,13 @@ export function selectionReadiness(plan = policy) {
     }
     const { cutoff, group, sources, caseVersion, rubricVersion, questionSha256, scoringSha256,
       evidenceSha256 } = byCase.get(caseId);
+    const sourceAccess = sourceReviewAccess(caseId, sources);
     candidates.push({
       caseId, category: unique[0], sourceFamily: group, coverage,
       cutoff, caseVersion, rubricVersion, questionSha256, scoringSha256, evidenceSha256,
       evidence: sources.map(({ id, knownBy, url, locator, textSha256 }) =>
-        ({ id, knownBy, url, locator, textSha256 }))
+        ({ id, knownBy, url, locator, textSha256 })),
+      ...(sourceAccess ? { sourceAccess } : {})
     });
   }
   const selected = [], usedFamilies = new Set();
@@ -89,6 +92,7 @@ export function selectionReadiness(plan = policy) {
     state: strata.some(row => row.missing > 0) || missingCoverage.length
       ? 'underfilled' : 'awaiting-independent-freeze',
     frozen: false, formalRunAuthorized: false,
+    reportingPolicy: reportingPolicy(),
     selected, strata, missingCoverage,
     unclassifiedPublicProbeIds: [...inventory].filter(id => !seen.has(id)).sort(),
     excludedProposals: excluded.sort(byId),
