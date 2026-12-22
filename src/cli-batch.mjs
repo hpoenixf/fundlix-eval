@@ -128,6 +128,20 @@ async function demo(directory) {
   return score(directory);
 }
 
+function nativeRunIds(caseIds, provenance) {
+  const expected = new Set(caseIds), runs = new Set();
+  if (provenance.schema !== 'fundlix-eval-native-provenance@1' ||
+      !Array.isArray(provenance.records) || provenance.records.length !== expected.size)
+    throw Error('PAIR_RUN_BINDING_INVALID');
+  for (const record of provenance.records) {
+    if (!expected.delete(record?.caseId) || typeof record.runId !== 'string' ||
+        !/^[a-z0-9][a-z0-9._:-]{0,127}$/.test(record.runId) || runs.has(record.runId))
+      throw Error('PAIR_RUN_BINDING_INVALID');
+    runs.add(record.runId);
+  }
+  return runs;
+}
+
 async function main(args) {
   const [mode,base,manifestName,seed] = args;
   if (mode==='matrix' && (args.length===4 || args.length===5 && args[4]==='--markdown')) {
@@ -148,7 +162,13 @@ async function main(args) {
       return {result,resultSha256,provenance};
     };
     const [left,right] = await Promise.all([readScore(base),readScore(manifestName)]);
-    process.stdout.write(json(pairFrozen(left,right)));
+    const paired = pairFrozen(left,right);
+    // Compare declared Run slots, including unscored ones. Independent runs
+    // can have identical answer text or scores.
+    const leftRuns = nativeRunIds(left.provenance.selection.caseIds, left.provenance);
+    if ([...nativeRunIds(right.provenance.selection.caseIds, right.provenance)].some(id => leftRuns.has(id)))
+      throw Error('PAIR_RUN_REUSED');
+    process.stdout.write(json(paired));
     return;
   }
   if (!base || !(['demo','score'].includes(mode) && args.length===2 ||

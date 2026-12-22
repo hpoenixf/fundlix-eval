@@ -57,7 +57,7 @@ node src/cli-batch.mjs score "$rightBatch"
 node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
 ```
 
-Pairing requires identical frozen selection and applied-rubric hashes. Different runs have different submission manifests; those must still independently verify against the frozen selection. If using `regrade` on two originally frozen v1 batches, compare only their v2 results; don't mix v1 and v2. The summary gives counts and how many cases were scored on both sides, never raw replies or usage. Do not mix synthetic and operator captures. This is sampling and offline comparison, not model dispatch, a significance test, or the ten-case release smoke.
+Pairing requires identical frozen selection and applied-rubric hashes. Each side must have a separately submitted Run ID for every selected case, including pending slots; copying a score directory does not create a second run. Use a fresh Run prefix for the other side. Matching scores are fine when the declared Run IDs are disjoint. The local manifests must still verify against the shared frozen selection. If using `regrade` on two originally frozen v1 batches, compare only their v2 results; don't mix v1 and v2. The summary gives counts and how many cases were scored on both sides, never raw replies or usage. Do not mix synthetic and operator captures. This is sampling and offline comparison, not model dispatch, a significance test, or the ten-case release smoke.
 
 ## What the result means
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -101,6 +101,38 @@ test('same frozen manifest pairs scored native reports and similarly rebound v2 
   await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),
     e=>e.stderr.includes('INVALID_OR_UNBOUND_SCORE'));
 });
+test('native pair refuses reused Run slots even when the score directory is copied', async t=>{
+  const d=await workspace(t), selection=await create(d,'independence-replay');
+  const a=await lane(d,'left',selection,'control'), b=await lane(d,'right',selection,'treatment');
+  const first=book.cases.find(c=>c.id===a.tasks[0].caseId);
+  const answer=first.rubric.criteria[0].acceptedLines[0];
+  for (const input of [a,b]) {
+    await put(input.batch,input.tasks[0],answer);
+    await node(prep,'seal',input.batch);
+  }
+  const l=await output('score',a.batch), r=await output('score',b.batch);
+  // Independent Runs can really have identical score bytes (and even identical answer text).
+  assert.deepEqual(await readFile(join(l.outputDirectory,'result.json')),await readFile(join(r.outputDirectory,'result.json')));
+  assert.equal((await output('pair',l.outputDirectory,r.outputDirectory)).scoredOnBoth,1);
+  const copied=join(d,'copied-score');
+  await cp(l.outputDirectory,copied,{recursive:true});
+  for (const duplicate of [l.outputDirectory,copied]) {
+    await assert.rejects(node(cli,'pair',l.outputDirectory,duplicate),e=>
+      e.stderr.trim().endsWith('PAIR_RUN_REUSED') && e.stdout==='');
+  }
+  const filepath=join(r.outputDirectory,'provenance.json');
+  const right=await load(filepath);
+  right.records.at(-1).runId=a.tasks[0].runId;
+  await writeFile(filepath,JSON.stringify(right));
+  // A reused pending slot (even mapped to a different case) isn't an independent planned comparison.
+  await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),e=>
+    e.stderr.trim().endsWith('PAIR_RUN_REUSED') && e.stdout==='');
+  right.records.pop();
+  await writeFile(filepath,JSON.stringify(right));
+  await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),e=>
+    e.stderr.trim().endsWith('PAIR_RUN_BINDING_INVALID') && e.stdout==='');
+});
+
 test('a directly prepared v2 selection uses v2 and a five-case denominator', async t=>{
   const d=await workspace(t), x=await lane(d,'v2',await create(d,'v2-preview',v2),'v2-demo');
   assert.equal(x.tasks.length,5);
