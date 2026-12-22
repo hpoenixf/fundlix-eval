@@ -9,19 +9,21 @@ const root = new URL('../examples/evidence/paired-calibration/', import.meta.url
 const plan = () => JSON.parse(readFileSync(new URL('selection-plan.json', root)));
 const preview = selectionReadiness();
 
-test('twelve setup IDs are shortlisted and all evidence-insufficiency places are covered', () => {
-  assert.equal(preview.state, 'underfilled');
+test('all fifteen independent-source places are filled but still need a separate freeze', () => {
+  assert.equal(preview.state, 'awaiting-independent-freeze');
   assert.equal(preview.frozen, false);
   assert.equal(preview.formalRunAuthorized, false);
   assert.deepEqual(preview.strata.map(row => [row.quota, row.setupIds, row.missing]), [
     [5, ['bea-2024-q4-gdp-advance-annualized', 'cms-medicare-part-b-standard-premium-2025',
-      'cpi-u-yoy-unadjusted-2024-12', 'ecb-deposit-facility-2025-04-decision'], 1],
-    [5, ['brka-insurance-gross-liquidity-2024', 'etf-nav-market-premium-in-bps',
-      'vti-2025-one-year-nav-minus-market-return'], 2],
+      'cpi-u-yoy-unadjusted-2024-12', 'ecb-deposit-facility-2025-04-decision',
+      'ssa-2025-title-ii-cola-first-payment-month'], 0],
+    [5, ['aapl-2020-split-adjustment-two-axes', 'brka-insurance-gross-liquidity-2024',
+      'cme-mes-long-pnl-contract-multiplier', 'etf-nav-market-premium-in-bps',
+      'vti-2025-one-year-nav-minus-market-return'], 0],
     [5, ['fdic-deposit-coverage-missing-ownership', 'irs-qualified-dividend-missing-holding-days',
       'sofr-vintage-2025-01-04', 'swan-nvda-lookthrough-top-ten-2024', 'tips-semiannual-coupon-missing-index-ratio'], 0]
   ]);
-  assert.equal(new Set(preview.selected.map(row => row.sourceFamily)).size, 12);
+  assert.equal(new Set(preview.selected.map(row => row.sourceFamily)).size, 15);
   assert.deepEqual(preview.missingCoverage, []);
   assert.equal(preview.unclassifiedPublicProbeIds.length, 7);
   assert.deepEqual(preview.historicalPilot.counts, { lookup: 10, calculation: 10, gap: 10 });
@@ -51,7 +53,9 @@ test('ambiguity and unpaired existing probes leave their slots open', () => {
     { caseId: 'cpi-u-index-unadjusted-2024-12', reason: 'paired-packet-not-prepared' },
     { caseId: 'cpi-u-yoy-unadjusted-2024-12', reason: 'ambiguous-category' }
   ]);
-  assert.equal(got.strata[0].missing, 2);
+  assert.equal(got.strata[0].missing, 1);
+  assert.equal(got.state, 'underfilled');
+  assert.equal(got.frozen, false);
 });
 
 test('readiness is order-stable and refuses a duplicate, stale packet or altered quota', () => {
@@ -73,6 +77,9 @@ test('readiness is order-stable and refuses a duplicate, stale packet or altered
   const missingInputBinding = plan();
   delete missingInputBinding.missingInputsPacketSha256;
   assert.throws(() => selectionReadiness(missingInputBinding), /PAIRED_SELECTION_PLAN_MISMATCH/);
+  const staleMarketBasis = plan();
+  staleMarketBasis.marketBasisPacketSha256 = '0'.repeat(64);
+  assert.throws(() => selectionReadiness(staleMarketBasis), /PAIRED_SELECTION_PLAN_MISMATCH/);
   const resized = plan();
   resized.quotas['original-source'] = 4;
   assert.throws(() => selectionReadiness(resized), /PAIRED_SELECTION_PLAN_MISMATCH/);

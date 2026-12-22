@@ -4,6 +4,7 @@ import { freezeCalibration } from './packet.mjs';
 import { freezeCoverageExtension } from './coverage-extension.mjs';
 import { freezeOriginalLookup } from './original-lookup.mjs';
 import { freezeMissingInputs } from './missing-inputs.mjs';
+import { freezeMarketBasis } from './market-basis.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const policy = read('./selection-plan.json');
@@ -15,7 +16,8 @@ export function selectionReadiness(plan = policy) {
   const packetsByBinding = {
     coveragePacketSha256: freezeCoverageExtension(),
     originalLookupPacketSha256: freezeOriginalLookup(),
-    missingInputsPacketSha256: freezeMissingInputs()
+    missingInputsPacketSha256: freezeMissingInputs(),
+    marketBasisPacketSha256: freezeMarketBasis()
   };
   const supplemental = Object.values(packetsByBinding);
   const bindings = Object.fromEntries(Object.entries(packetsByBinding)
