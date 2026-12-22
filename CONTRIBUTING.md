@@ -11,4 +11,12 @@ Pick one [open starter issue](https://github.com/hpoenixf/fundlix-eval/issues?q=
 - AI-assisted and human-written PRs use the same evidence. Report Node version, exact local command, expected vs actual output, number passed/failed/skipped, and anything not tested. Never post keys, real captures, raw answers or private client data. Use fictional fixtures; no networking, billing or grading retries.
 - Run `npm test` after the focused test. Preserve existing frozen tasks, snapshots and source types; do not alter a rubric to make the demonstration pass.
 
+## Open your PR from a fork / 从自己的 fork 提 PR
+
+1. For a starter issue, wait for the claim confirmation above. Then [fork Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/fork) to your own account. If you already have a fork, sync it instead of creating another. / 新手题先等认领确认，再 [Fork 本仓库](https://github.com/hpoenixf/fundlix-eval/fork) 到自己的账号；已有 fork 就同步，不需要重复创建。
+2. Create a branch in your fork, make the change, and run the issue's offline checks. / 在自己的 fork 里开分支，完成修改和题内的离线自测。
+3. [Open a PR across forks](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork): set the base to `hpoenixf/fundlix-eval:main` and the compare branch to the branch in your fork. Link the issue and paste your test result. / PR 的 base 选上游 `hpoenixf/fundlix-eval:main`，compare 选你 fork 里的分支，并关联 Issue、贴上自测结果。
+
+External code contributions normally use a fork and do not need write access to this repository. Forking is not necessary to report an issue or review a PR. After a merge, keeping the fork is up to you. / 外部代码贡献默认走 fork，无需原仓写权限。反馈 Issue 或参与评审不必 fork；合并后是否保留 fork 自行决定。
+
 **Maintainers:** only label bounded, keyless, independently testable tasks `good first issue`. Review ambiguous claims manually, never reassign someone's work silently. The claim job runs only trusted default-branch code, uses narrowly scoped issue metadata permissions and never approves CI, merges a PR or deploys anything. Simulate locally with `node --test test/starter-claim.test.mjs`. A local pass is not proof of a live GitHub assignment.
