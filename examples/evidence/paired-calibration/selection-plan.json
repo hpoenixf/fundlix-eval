@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-paired-selection-plan@1",
+  "setupPacketSha256": "46b417f4e9fc04f8e0dd9d9ec13ad92a89c5dda414fb0a7aad0061c275ddd080",
+  "quotas": { "original-source": 5, "calculation-basis": 5, "insufficient-evidence": 5 },
+  "coverage": ["unit-and-period", "revision-cutoff", "nav-vs-price", "incomplete-holdings", "printed-page"],
+  "proposals": [
+    {
+      "caseId": "cpi-u-yoy-unadjusted-2024-12",
+      "categories": ["original-source"],
+      "coverage": ["unit-and-period"],
+      "reason": "Identify the matching release, table, period and adjustment basis rather than a different published change."
+    },
+    {
+      "caseId": "brka-insurance-gross-liquidity-2024",
+      "categories": ["calculation-basis"],
+      "coverage": ["unit-and-period", "printed-page"],
+      "reason": "Sum the stated gross components on K-66 rather than substitute the K-55 net figure."
+    },
+    {
+      "caseId": "sofr-vintage-2025-01-04",
+      "categories": ["insufficient-evidence"],
+      "coverage": ["revision-cutoff"],
+      "reason": "The requested observation was not available by the historical cutoff."
+    }
+  ]
+}
