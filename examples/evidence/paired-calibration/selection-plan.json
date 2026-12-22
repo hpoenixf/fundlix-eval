@@ -14,7 +14,10 @@
     "printed-page",
     "ownership-classification",
     "cash-flow-input",
-    "tax-lot-holding-period"
+    "tax-lot-holding-period",
+    "benefit-payment-timing",
+    "corporate-action-basis",
+    "contract-multiplier"
   ],
   "proposals": [
     {
@@ -139,9 +142,40 @@
         "unit-and-period"
       ],
       "reason": "Read the named standard monthly premium and distinguish it from a deductible, an income adjustment or the prior year."
+    },
+    {
+      "caseId": "ssa-2025-title-ii-cola-first-payment-month",
+      "categories": [
+        "original-source"
+      ],
+      "coverage": [
+        "benefit-payment-timing"
+      ],
+      "reason": "Read the exact Title II adjustment and first payment month, not an SSI payment or the entitlement period."
+    },
+    {
+      "caseId": "aapl-2020-split-adjustment-two-axes",
+      "categories": [
+        "calculation-basis"
+      ],
+      "coverage": [
+        "corporate-action-basis"
+      ],
+      "reason": "Adjust share count and per-share basis inversely to preserve mechanical notional value."
+    },
+    {
+      "caseId": "cme-mes-long-pnl-contract-multiplier",
+      "categories": [
+        "calculation-basis"
+      ],
+      "coverage": [
+        "contract-multiplier"
+      ],
+      "reason": "Translate index-point changes to signed dollars with the right instrument and contract count."
     }
   ],
   "coveragePacketSha256": "fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2",
   "originalLookupPacketSha256": "49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4",
-  "missingInputsPacketSha256": "4282af716c95f46fe00eb9b29fcfb66739d4f960a035dab452b134f5c92d97c1"
+  "missingInputsPacketSha256": "4282af716c95f46fe00eb9b29fcfb66739d4f960a035dab452b134f5c92d97c1",
+  "marketBasisPacketSha256": "7eb7164adee76932e9f85a9c1e6e3dd9d9521aeee4e89570b0197cb65a1c1fcb"
 }
