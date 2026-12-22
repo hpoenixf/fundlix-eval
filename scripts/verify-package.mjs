@@ -86,10 +86,30 @@ try {
   run('git', '-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'fixture');
   assert.throws(() => cli('candidate', 'status', '.', '--example'),
     error => error.status === 2 && error.stderr.trim() === 'CANDIDATE_CHANGED');
-  assert.match(cli('demo'), /Cases: 1 · Pass: 1/);
+  // Match whole fenced commands in both installed READMEs to the exact argv we run.
+  // Never run Markdown as shell. The only redirection below writes this disposable consumer's fixture.
+  const guides = ['README.md', 'README.zh-CN.md'].map(file =>
+    readFileSync(join(cwd, 'node_modules/@fundlix/eval', file), 'utf8'));
+  const nativeDir = './node_modules/@fundlix/eval/examples/native';
+  const fixture = name => nativeDir + '/' + name;
+  const printed = arg => arg.startsWith(nativeDir + '/') ? '"$fixtures/' + posix.basename(arg) + '"' : arg;
+  const checkSnippet = (declarations, commands) => {
+    const rows = commands.map(({args, to}) => '"$cli" ' + args.map(printed).join(' ') + (to ? ' > ' + to : ''));
+    const snippet = ['```sh', 'cli=./node_modules/.bin/fundlix-eval', ...declarations, ...rows, '```'].join('\n');
+    for (const guide of guides) assert.ok(guide.includes(snippet), 'installed README lost a tested CLI example');
+    return commands.map(({args, to}) => {
+      const output = cli(...args);
+      if (to) writeFileSync(join(cwd, to), output, {flag: 'wx'});
+      return output;
+    });
+  };
+  const [nativeDemo, tenCaseDemo] = checkSnippet([], [
+    {args:['demo']}, {args:['batch', 'demo', 'demo-cli-batch']}
+  ]);
+  assert.match(nativeDemo, /Cases: 1 · Pass: 1/);
   assert.throws(() => cli('unknown'), error => error.status === 2);
   assert.throws(() => cli('score', 'missing.json', 'missing.json'), error => error.status === 1);
-  const batch = JSON.parse(cli('batch', 'demo', 'demo output'));
+  const batch = JSON.parse(tenCaseDemo);
   assert.equal(batch.scoring.pass, 10);
   assert.equal(batch.total, 10);
   assert.equal(batch.provider.realRequests, 0);
@@ -99,9 +119,15 @@ try {
   run(process.execPath, roadmap + 'prepare.mjs', 'preview', 'rc1',
     'cash-floor', 'pension-pause', 'nav-match', 'run-resume');
   assert.equal(JSON.parse(cli('questions', 'preview/ten.json')).length, 10);
-  const book = base + 'native/v1.4-cli-cases-v2.json';
-  writeFileSync(join(cwd, 'selection.json'), cli('batch','freeze',book,base+'native/frozen-strata.json','matrix-demo'));
-  const matrix = JSON.parse(cli('batch','matrix',book,'selection.json',base+'native/agent-model-matrix.json'));
+  const book = fixture('v1.4-cli-cases-v2.json');
+  const matrixArgs = ['batch', 'matrix', book, 'selection.json', fixture('agent-model-matrix.json')];
+  const [, renderedPlan] = checkSnippet(['fixtures=' + nativeDir], [
+    {args:['batch', 'freeze', book, fixture('frozen-strata.json'), 'matrix-demo'], to:'selection.json'},
+    {args:[...matrixArgs, '--markdown']}
+  ]);
+  assert.match(renderedPlan, /Planned only/);
+  assert.match(renderedPlan, /Planned answer slots: \*\*20\*\*/);
+  const matrix = JSON.parse(cli(...matrixArgs));
   assert.equal(matrix.plannedResultSlots,20);
   assert.equal(matrix.comparisons.filter(c=>c.factor==='agent').length,2);
   cli('evaluate', base + 'cases.json', base + 'answers.json', 'plain');

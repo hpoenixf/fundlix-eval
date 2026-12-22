@@ -68,7 +68,15 @@ Replace the example callback with `({ prompt }) => myAgent(prompt)` returning te
 
 **Can a CLI exit successfully with the wrong answer?** In the [OpenCode and Aider walkthrough](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/README.md), each program returns a fictional fund’s corrected net asset value. Both exit zero for the right **and** the wrong value; Eval passes only the right one. [See the four recorded results](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/OBSERVED.md). The two CLIs are real; their answers came from a local fixture, not a live model. This is a maintainer replay, not evidence of upstream adoption.
 
-**Optional Fundlix integration** supports native CLI reports, batches and candidates. Try `npm run demo:fundlix` or `npm run demo:batch` offline. See the [native report guide](docs/cli.md#score-a-fundlix-cli-report).
+**Optional Fundlix integration.** After the install above, run these from your consumer project:
+
+```sh
+cli=./node_modules/.bin/fundlix-eval
+"$cli" demo
+"$cli" batch demo demo-cli-batch
+```
+
+The first command scores one synthetic native report (1/1). The second writes a ten-case synthetic batch under `demo-cli-batch/`; its `provider.realRequests` is 0. Neither command calls a model or needs a Fundlix checkout. [Native report guide](docs/cli.md#score-a-fundlix-cli-report).
 
 ## How a real evaluation works
 
@@ -86,9 +94,10 @@ Replace the example callback with `({ prompt }) => myAgent(prompt)` returning te
 Freeze one question set, then create a [matrix configuration](examples/native/agent-model-matrix.json). Give each candidate a unique ID, an Agent ID and a provider-qualified model ID. Reuse the selected questions for every candidate:
 
 ```sh
-node bin/fundlix-eval.mjs batch freeze examples/native/v1.4-cli-cases-v2.json examples/native/frozen-strata.json matrix-demo > selection.json
-node bin/fundlix-eval.mjs batch matrix examples/native/v1.4-cli-cases-v2.json \
-  selection.json examples/native/agent-model-matrix.json --markdown
+cli=./node_modules/.bin/fundlix-eval
+fixtures=./node_modules/@fundlix/eval/examples/native
+"$cli" batch freeze "$fixtures/v1.4-cli-cases-v2.json" "$fixtures/frozen-strata.json" matrix-demo > selection.json
+"$cli" batch matrix "$fixtures/v1.4-cli-cases-v2.json" selection.json "$fixtures/agent-model-matrix.json" --markdown
 ```
 
 Omit `--markdown` for JSON, including the selection fingerprint and a `runPrefix` for each candidate. Pass each prefix and the same `selection.json` to `prepare-frozen`, once per candidate. The example plans 20 answers (four candidates × five questions), four single-factor comparisons and two excluded pairs with both factors changed. Save each candidate's answers once; the same saved batch can be used in more than one pair.

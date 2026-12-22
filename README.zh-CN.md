@@ -67,7 +67,15 @@ console.log(toMarkdown(report));
 
 **命令跑成功了，答案就对了吗？** [用 OpenCode 和 Aider 做个实验](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/README.zh-CN.md)：让两个程序分别报出一只虚构基金更正后的净值。报对、报错时命令都正常结束，Eval 只给报对的那条打分。[四条结果在这里](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/OBSERVED.md)。运行的是真实 CLI，答复由本机测试服务提供，不是模型实答，也不能据此说上游项目采用了 Eval。
 
-**可选 Fundlix 集成**支持原生 CLI 报告、批次和候选版本。用 `npm run demo:fundlix` 或 `npm run demo:batch` 离线体验，详见[原生报告指南](docs/cli.zh-CN.md#直接评测-fundlix-cli-运行结果)。
+**可选 Fundlix 集成。** 在刚才安装 npm 包的项目目录里执行：
+
+```sh
+cli=./node_modules/.bin/fundlix-eval
+"$cli" demo
+"$cli" batch demo demo-cli-batch
+```
+
+第一条命令为一份合成原生报告评分（1/1），第二条在 `demo-cli-batch/` 下保存十道合成题的结果，`provider.realRequests` 为 0。这两条命令不用克隆 Fundlix，也不调用模型。[原生报告指南](docs/cli.zh-CN.md#直接评测-fundlix-cli-运行结果)。
 
 ## 一次真实评测怎么做
 
@@ -85,9 +93,10 @@ console.log(toMarkdown(report));
 先冻结一份题组，再写一份[实验矩阵配置](examples/native/agent-model-matrix.json)。每个候选填一个唯一编号、Agent 标识及带提供方前缀的模型标识；所有候选共用原 `selection.json`。
 
 ```sh
-node bin/fundlix-eval.mjs batch freeze examples/native/v1.4-cli-cases-v2.json examples/native/frozen-strata.json matrix-demo > selection.json
-node bin/fundlix-eval.mjs batch matrix examples/native/v1.4-cli-cases-v2.json \
-  selection.json examples/native/agent-model-matrix.json --markdown
+cli=./node_modules/.bin/fundlix-eval
+fixtures=./node_modules/@fundlix/eval/examples/native
+"$cli" batch freeze "$fixtures/v1.4-cli-cases-v2.json" "$fixtures/frozen-strata.json" matrix-demo > selection.json
+"$cli" batch matrix "$fixtures/v1.4-cli-cases-v2.json" selection.json "$fixtures/agent-model-matrix.json" --markdown
 ```
 
 去掉 `--markdown` 可查看 JSON，包括题组指纹和每个候选的 `runPrefix`。将各自的前缀和同一份 `selection.json` 交给 `prepare-frozen`，每个候选准备一次。示例用 2 个 Agent、2 个模型测同样的 5 道题，共计划 20 份原答；4 组只改变一个因素，另外 2 组同时换了 Agent 和模型，不用来归因。每份原答保存一次，就可用于多组对照。
