@@ -3,6 +3,7 @@ import { isMain } from '../../../src/is-main.mjs';
 import { freezeCalibration } from './packet.mjs';
 import { freezeCoverageExtension } from './coverage-extension.mjs';
 import { freezeOriginalLookup } from './original-lookup.mjs';
+import { freezeMissingInputs } from './missing-inputs.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const policy = read('./selection-plan.json');
@@ -11,10 +12,16 @@ const byId = (a, b) => a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0;
 
 export function selectionReadiness(plan = policy) {
   const packet = freezeCalibration();
-  const supplemental = [freezeCoverageExtension(), freezeOriginalLookup()];
+  const packetsByBinding = {
+    coveragePacketSha256: freezeCoverageExtension(),
+    originalLookupPacketSha256: freezeOriginalLookup(),
+    missingInputsPacketSha256: freezeMissingInputs()
+  };
+  const supplemental = Object.values(packetsByBinding);
+  const bindings = Object.fromEntries(Object.entries(packetsByBinding)
+    .map(([key, { packetSha256 }]) => [key, packetSha256]));
   if (plan.schema !== policy.schema || plan.setupPacketSha256 !== packet.packetSha256 ||
-      plan.coveragePacketSha256 !== supplemental[0].packetSha256 ||
-      plan.originalLookupPacketSha256 !== supplemental[1].packetSha256 ||
+      Object.entries(bindings).some(([key, hash]) => plan[key] !== hash) ||
       categories.some(group => plan.quotas[group] !== 5)) {
     throw Error('PAIRED_SELECTION_PLAN_MISMATCH');
   }
@@ -72,8 +79,7 @@ export function selectionReadiness(plan = policy) {
   return {
     schema: 'fundlix-paired-selection-readiness@1',
     setupPacketSha256: packet.packetSha256,
-    coveragePacketSha256: supplemental[0].packetSha256,
-    originalLookupPacketSha256: supplemental[1].packetSha256,
+    ...bindings,
     state: strata.some(row => row.missing > 0) || missingCoverage.length
       ? 'underfilled' : 'awaiting-independent-freeze',
     frozen: false, formalRunAuthorized: false,
