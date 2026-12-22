@@ -9,16 +9,16 @@ const root = new URL('../examples/evidence/paired-calibration/', import.meta.url
 const plan = () => JSON.parse(readFileSync(new URL('selection-plan.json', root)));
 const preview = selectionReadiness();
 
-test('only three setup IDs are shortlisted and twelve places remain', () => {
+test('five setup IDs are shortlisted and ten places remain', () => {
   assert.equal(preview.state, 'underfilled');
   assert.equal(preview.frozen, false);
   assert.equal(preview.formalRunAuthorized, false);
   assert.deepEqual(preview.strata.map(row => [row.quota, row.setupIds, row.missing]), [
     [5, ['cpi-u-yoy-unadjusted-2024-12'], 4],
-    [5, ['brka-insurance-gross-liquidity-2024'], 4],
-    [5, ['sofr-vintage-2025-01-04'], 4]
+    [5, ['brka-insurance-gross-liquidity-2024', 'etf-nav-market-premium-in-bps'], 3],
+    [5, ['sofr-vintage-2025-01-04', 'swan-nvda-lookthrough-top-ten-2024'], 3]
   ]);
-  assert.deepEqual(preview.missingCoverage, ['nav-vs-price', 'incomplete-holdings']);
+  assert.deepEqual(preview.missingCoverage, []);
   assert.equal(preview.unclassifiedPublicProbeIds.length, 7);
   assert.deepEqual(preview.historicalPilot.counts, { lookup: 10, calculation: 10, gap: 10 });
   assert.equal(preview.historicalPilot.included, false);
@@ -60,6 +60,9 @@ test('readiness is order-stable and refuses a duplicate, stale packet or altered
   const stale = plan();
   stale.setupPacketSha256 = '0'.repeat(64);
   assert.throws(() => selectionReadiness(stale), /PAIRED_SELECTION_PLAN_MISMATCH/);
+  const missingExtensionBinding = plan();
+  delete missingExtensionBinding.coveragePacketSha256;
+  assert.throws(() => selectionReadiness(missingExtensionBinding), /PAIRED_SELECTION_PLAN_MISMATCH/);
   const resized = plan();
   resized.quotas['original-source'] = 4;
   assert.throws(() => selectionReadiness(resized), /PAIRED_SELECTION_PLAN_MISMATCH/);

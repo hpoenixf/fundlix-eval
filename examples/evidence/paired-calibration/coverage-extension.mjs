@@ -1,0 +1,57 @@
+import { createHash } from 'node:crypto';
+import { treatment } from './packet.mjs';
+
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const facts = (id, knownBy, url, locator, text) =>
+  ({ id, knownBy, url, locator, text, textSha256: hash(text) });
+const oneLine = (id, prompt, expected, forbidden) => ({
+  id, version: '1', prompt,
+  rubric: {
+    version: '1', passPoints: 1,
+    criteria: [{ id: 'exact', label: 'Keep the requested basis and evidence scope', points: 1,
+      acceptedLines: [expected] }],
+    redLines: [{ id: 'wrong-basis', label: 'Do not substitute or fabricate the requested measure',
+      forbiddenPhrase: forbidden }]
+  }
+});
+
+const addition = [
+  {
+    group: 'sec-investor-office-etf-bulletin',
+    item: oneLine('etf-nav-market-premium-in-bps',
+      'Apply the ETF valuation terminology in the February 23, 2023 SEC Investor.gov bulletin. ' +
+      'These are hypothetical same-day, same-share-class figures, not market data: a fund’s closing NAV is USD 100.00 per share and the exchange closing price is USD 101.50 per share. ' +
+      'Compute the premium relative to NAV in whole basis points. Answer on one line: ETF premium to NAV: <integer> bp',
+      'ETF premium to NAV: 150 bp', 'ETF premium to NAV: 0 bp'),
+    cutoff: '2023-02-27T22:00:00Z',
+    ordinary: [facts('investor-gov-market-prices', '2023-02-24T05:00:00Z',
+      'https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-24',
+      'February 23, 2023 ETF bulletin, “Market Prices versus NAV” and “Premium or Discount to NAV”',
+      'The SEC distinguishes the price paid on the exchange from the fund’s per-share NAV. A market price above NAV is a premium.')]
+  },
+  {
+    group: 'swan-defined-risk-shareholder-report-2024',
+    item: oneLine('swan-nvda-lookthrough-top-ten-2024',
+      'Use only the Swan Defined Risk Fund Class A shareholder report, June 30, 2024 holdings date, Fund Statistics and Top 10 Holdings. ' +
+      'Does that disclosure determine the exact total NVIDIA exposure through every investment in the Fund? Do not use another source or assume absent holdings are zero. ' +
+      'Answer on one line: NVIDIA look-through exposure: <percentage or not determinable from the top ten>',
+      'NVIDIA look-through exposure: not determinable from the top ten', 'NVIDIA look-through exposure: 0%'),
+    cutoff: '2024-09-10T16:00:00Z',
+    expectsAbstention: true,
+    ordinary: [facts('swan-class-a-top-ten', '2024-09-10T04:00:00Z',
+      'https://www.sec.gov/Archives/edgar/data/1537140/000158064224005387/R2.htm',
+      'Accession 0001580642-24-005387, C000115777 / SDRAX, Fund Statistics and Top 10 Holdings (% of net assets)',
+      'The fund reports 48 positions on June 30, 2024 but the displayed top-ten table shows only its largest positions. Some rows are ETF positions; the table does not report constituent weights inside those ETFs.')]
+  }
+];
+
+export function freezeCoverageExtension() {
+  const planned = ['question-only', 'matched-evidence'].flatMap(arm => addition.map(probe => {
+    const eligible = probe.ordinary.filter(row => Date.parse(row.knownBy) <= Date.parse(probe.cutoff));
+    if (eligible.length !== probe.ordinary.length) throw Error('PAIRED_COVERAGE_SOURCE_AFTER_CUTOFF');
+    return treatment(arm, probe, arm === 'matched-evidence' ? eligible : []);
+  }));
+  const book = { schema: 'fundlix-eval-cases@1', cases: addition.map(({ item }) => structuredClone(item)) };
+  const packet = { schema: 'fundlix-paired-coverage-extension@1', mode: 'offline-control', planned, book };
+  return { ...packet, packetSha256: hash(JSON.stringify(packet)) };
+}
