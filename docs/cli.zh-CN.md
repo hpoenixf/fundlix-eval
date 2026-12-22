@@ -131,7 +131,7 @@ node src/score-fundlix.mjs --regrade \
 
 ## 参与贡献
 
-[选择新人题、认领并提交可复验的 PR](../CONTRIBUTING.md)。
+[选择新人题、认领并提交可复验的 PR](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md)。
 
 ### 原答落盘后自动评（可选）
 先按 v2 绑定本批十道题，再在独立终端运行

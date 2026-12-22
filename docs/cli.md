@@ -131,7 +131,7 @@ Use the unchanged v1 submission manifest and original report files. The tool ver
 
 ## Contributing
 
-[Pick a starter, claim it, and submit verifiable results](../CONTRIBUTING.md).
+[Pick a starter, claim it, and submit verifiable results](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md).
 
 ### Observe published original reports as they arrive (optional)
 Prepare a fresh v2 ten-case batch before answering. In a separate terminal, run

@@ -2,9 +2,9 @@ import { retain } from './npm-release.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 const cwd = mkdtempSync(join(tmpdir(), 'fundlix consumer '));
 const run = (file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
@@ -27,6 +27,17 @@ try {
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
   run('npm', 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund', './' + pack.filename);
+  // Web-only pages need absolute links; relative links must work inside a cold npm install.
+  const packedPaths = new Set(pack.files.map(({ path }) => path));
+  for (const path of packedPaths) {
+    if (!path.endsWith('.md')) continue;
+    const text = readFileSync(join(cwd, 'node_modules/@fundlix/eval', path), 'utf8');
+    for (const [, target] of text.matchAll(/\[[^\]\n]+\]\(([^\s)]+)\)/g)) {
+      if (/^(?:https?:|mailto:|\/\/|#)/i.test(target)) continue;
+      const file = posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(target.split('#', 1)[0])));
+      assert.ok(packedPaths.has(file), `${path}: relative link must target a shipped file: ${target}`);
+    }
+  }
   const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
   assert.match(cli('agents', '--help'), /MAX_CALLS/);
   assert.match(cli('agents', '--help'), /agents check/);
