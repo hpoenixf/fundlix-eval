@@ -11,7 +11,10 @@
     "revision-cutoff",
     "nav-vs-price",
     "incomplete-holdings",
-    "printed-page"
+    "printed-page",
+    "ownership-classification",
+    "cash-flow-input",
+    "tax-lot-holding-period"
   ],
   "proposals": [
     {
@@ -96,8 +99,49 @@
         "printed-page"
       ],
       "reason": "Subtract the comparable before-tax total-return rows in the one-year column; do not interpret the gap as a spot premium."
+    },
+    {
+      "caseId": "fdic-deposit-coverage-missing-ownership",
+      "categories": [
+        "insufficient-evidence"
+      ],
+      "coverage": [
+        "ownership-classification"
+      ],
+      "reason": "Two deposit balances at one bank do not establish whether legal ownership categories must be aggregated."
+    },
+    {
+      "caseId": "tips-semiannual-coupon-missing-index-ratio",
+      "categories": [
+        "insufficient-evidence"
+      ],
+      "coverage": [
+        "cash-flow-input"
+      ],
+      "reason": "A fixed TIPS rate and original face amount do not identify the adjusted principal for a specific coupon."
+    },
+    {
+      "caseId": "irs-qualified-dividend-missing-holding-days",
+      "categories": [
+        "insufficient-evidence"
+      ],
+      "coverage": [
+        "tax-lot-holding-period"
+      ],
+      "reason": "The payer report gives a candidate amount but not the taxpayer’s eligible holding days."
+    },
+    {
+      "caseId": "cms-medicare-part-b-standard-premium-2025",
+      "categories": [
+        "original-source"
+      ],
+      "coverage": [
+        "unit-and-period"
+      ],
+      "reason": "Read the named standard monthly premium and distinguish it from a deductible, an income adjustment or the prior year."
     }
   ],
   "coveragePacketSha256": "fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2",
-  "originalLookupPacketSha256": "49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4"
+  "originalLookupPacketSha256": "49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4",
+  "missingInputsPacketSha256": "4282af716c95f46fe00eb9b29fcfb66739d4f960a035dab452b134f5c92d97c1"
 }
