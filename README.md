@@ -66,6 +66,8 @@ console.log(toMarkdown(report));
 
 Replace the example callback with `({ prompt }) => myAgent(prompt)` returning text or a promise. Your application controls credentials, timeouts and spending. To replay saved answers, call `evaluate(book, answers)` without running the agent again. [Contract and failures](docs/cli.md) · [Finance pilot](pilot/README.md) · [Model and architecture studies](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/studies.md)
 
+**Can a CLI exit successfully with the wrong answer?** In the [OpenCode and Aider walkthrough](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/README.md), each program returns a fictional fund’s corrected net asset value. Both exit zero for the right **and** the wrong value; Eval passes only the right one. [See the four recorded results](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/OBSERVED.md). The two CLIs are real; their answers came from a local fixture, not a live model. This is a maintainer replay, not evidence of upstream adoption.
+
 **Optional Fundlix integration** supports native CLI reports, batches and candidates. Try `npm run demo:fundlix` or `npm run demo:batch` offline. See the [native report guide](docs/cli.md#score-a-fundlix-cli-report).
 
 ## How a real evaluation works

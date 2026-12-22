@@ -23,3 +23,17 @@ python3 replay.py \
 The output shows the native exit, loopback POST count, elapsed process time, an answer digest and the Eval verdict, but not the full native transcript. Different time or incidental CLI setup is not a quality or latency comparison. If a distro requires the baseline OpenCode binary, point the script at the corresponding pinned binary. If PyPI reports no wheel for `pyperclip==1.9.0`, install from the pinned source distribution in the isolated dependency-preparation step; do not skip dependency validation. On a version or output-contract error, check the installed versions and rerun in a clean workspace. The CLI writes one JSON receipt in plan order even when the replay is incomplete. A failed row has a fixed `failureCode`; unobserved counts and unscored points are `null`, not zero. Native stdout, stderr and exception text are not copied. The process still exits nonzero for any failed row or verdict mismatch, while preserving completed rows. The expected `fail` verdict for a negative control is not a replay failure.
 
 See the [observed maintainer replay](OBSERVED.md) for the four concrete CLI outcomes. The historical [OpenCode agent comparison](../../pilot/results/AGENTS-COMPARISON.md) is a separate corpus with a different OpenCode version. Do not pool historical model answers with these transport fixtures. This replay does not imply independent maintainer adoption, a paid-provider run or a new historical benchmark.
+
+## A quick check before installing either CLI
+
+From the root of the Eval checkout on Linux or macOS, with Node.js 22+, Python 3 and loopback available:
+
+```sh
+node --test test/independent-agents-replay.test.mjs
+```
+
+No install step or model key is needed. Expect **three passing tests and zero skips**: a complete four-row receipt, capture failure plus timeout, and a missing second CLI. This check uses stand-in processes and the scorer from the checkout. To test the actual OpenCode and Aider binaries with the published scorer, use [the pinned installation and replay](#from-an-empty-workspace) instead.
+
+## Record what you reproduced
+
+Keep the checkout commit, OS and tool versions, which of the two paths you ran, and whether dependency caches were warm. For the native replay, note setup time separately from replay time and keep its four result rows, including failed or unscored rows. Record the first failed step if setup stops early. Only share a sanitized summary if you choose: omit raw transcripts, credentials and private paths. A rerun in another clean workspace by the same maintainer is still a maintainer rerun, not an independent reader report or an upstream endorsement.

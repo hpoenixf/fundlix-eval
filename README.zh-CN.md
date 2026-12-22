@@ -65,6 +65,8 @@ console.log(toMarkdown(report));
 
 把示例函数换成 `({ prompt }) => myAgent(prompt)`，返回文本或 Promise。宿主管理凭据、超时和费用。已有答复时直接用 `evaluate(book, answers)`，无需再次调用 Agent。[接口和失败处理](docs/cli.zh-CN.md) · [金融试评](pilot/README.md) · [模型与架构对照](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/studies.md)
 
+**命令跑成功了，答案就对了吗？** [用 OpenCode 和 Aider 做个实验](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/README.zh-CN.md)：让两个程序分别报出一只虚构基金更正后的净值。报对、报错时命令都正常结束，Eval 只给报对的那条打分。[四条结果在这里](https://github.com/hpoenixf/fundlix-eval/blob/main/examples/independent-agents/OBSERVED.md)。运行的是真实 CLI，答复由本机测试服务提供，不是模型实答，也不能据此说上游项目采用了 Eval。
+
 **可选 Fundlix 集成**支持原生 CLI 报告、批次和候选版本。用 `npm run demo:fundlix` 或 `npm run demo:batch` 离线体验，详见[原生报告指南](docs/cli.zh-CN.md#直接评测-fundlix-cli-运行结果)。
 
 ## 一次真实评测怎么做
