@@ -64,7 +64,40 @@
         "incomplete-holdings"
       ],
       "reason": "The limited issuer table does not disclose all positions or their indirect holdings."
+    },
+    {
+      "caseId": "bea-2024-q4-gdp-advance-annualized",
+      "categories": [
+        "original-source"
+      ],
+      "coverage": [
+        "revision-cutoff",
+        "unit-and-period"
+      ],
+      "reason": "Read the fixed advance-release PDF and distinguish seasonally adjusted annualized growth from an ordinary quarterly change or a later revision."
+    },
+    {
+      "caseId": "ecb-deposit-facility-2025-04-decision",
+      "categories": [
+        "original-source"
+      ],
+      "coverage": [
+        "unit-and-period"
+      ],
+      "reason": "Select the named facility and its scheduled effective date, not an adjacent facility or the publication date."
+    },
+    {
+      "caseId": "vti-2025-one-year-nav-minus-market-return",
+      "categories": [
+        "calculation-basis"
+      ],
+      "coverage": [
+        "nav-vs-price",
+        "printed-page"
+      ],
+      "reason": "Subtract the comparable before-tax total-return rows in the one-year column; do not interpret the gap as a spot premium."
     }
   ],
-  "coveragePacketSha256": "fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2"
+  "coveragePacketSha256": "fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2",
+  "originalLookupPacketSha256": "49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4"
 }

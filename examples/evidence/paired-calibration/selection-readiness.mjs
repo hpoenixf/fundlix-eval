@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { isMain } from '../../../src/is-main.mjs';
 import { freezeCalibration } from './packet.mjs';
 import { freezeCoverageExtension } from './coverage-extension.mjs';
+import { freezeOriginalLookup } from './original-lookup.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const policy = read('./selection-plan.json');
@@ -10,20 +11,23 @@ const byId = (a, b) => a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0;
 
 export function selectionReadiness(plan = policy) {
   const packet = freezeCalibration();
-  const extension = freezeCoverageExtension();
+  const supplemental = [freezeCoverageExtension(), freezeOriginalLookup()];
   if (plan.schema !== policy.schema || plan.setupPacketSha256 !== packet.packetSha256 ||
-      plan.coveragePacketSha256 !== extension.packetSha256 ||
+      plan.coveragePacketSha256 !== supplemental[0].packetSha256 ||
+      plan.originalLookupPacketSha256 !== supplemental[1].packetSha256 ||
       categories.some(group => plan.quotas[group] !== 5)) {
     throw Error('PAIRED_SELECTION_PLAN_MISMATCH');
   }
   // Do not read historical scores. The existing packet owns the question,
   // rubric and cutoff checks, including exclusion of later evidence.
   const setupPairs = packet.planned.filter(row => row.arm === 'matched-evidence');
-  const paired = [...setupPairs, ...extension.planned.filter(row => row.arm === 'matched-evidence')];
+  const paired = [...setupPairs, ...supplemental.flatMap(({ planned }) =>
+    planned.filter(row => row.arm === 'matched-evidence'))];
   const byCase = new Map(paired.map(row => [row.caseId, row]));
+  if (byCase.size !== paired.length) throw Error('PAIRED_SELECTION_DUPLICATE_PACKET_CASE');
   const inventory = [...new Set(setupPairs.map(row => row.group))]
     .flatMap(group => read('../' + group + '/cases.json').cases.map(row => row.id))
-    .concat(extension.book.cases.map(row => row.id));
+    .concat(supplemental.flatMap(({ book }) => book.cases.map(row => row.id)));
   const seen = new Set(), candidates = [], excluded = [];
   for (const { caseId, categories: labels, coverage, reason } of [...plan.proposals].sort(byId)) {
     if (!inventory.includes(caseId) || seen.has(caseId))
@@ -68,7 +72,8 @@ export function selectionReadiness(plan = policy) {
   return {
     schema: 'fundlix-paired-selection-readiness@1',
     setupPacketSha256: packet.packetSha256,
-    coveragePacketSha256: extension.packetSha256,
+    coveragePacketSha256: supplemental[0].packetSha256,
+    originalLookupPacketSha256: supplemental[1].packetSha256,
     state: strata.some(row => row.missing > 0) || missingCoverage.length
       ? 'underfilled' : 'awaiting-independent-freeze',
     frozen: false, formalRunAuthorized: false,

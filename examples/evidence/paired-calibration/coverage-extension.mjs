@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { treatment } from './packet.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const facts = (id, knownBy, url, locator, text) =>
+export const facts = (id, knownBy, url, locator, text) =>
   ({ id, knownBy, url, locator, text, textSha256: hash(text) });
-const oneLine = (id, prompt, expected, forbidden) => ({
+export const oneLine = (id, prompt, expected, forbidden) => ({
   id, version: '1', prompt,
   rubric: {
     version: '1', passPoints: 1,
@@ -45,13 +45,17 @@ const addition = [
   }
 ];
 
-export function freezeCoverageExtension() {
-  const planned = ['question-only', 'matched-evidence'].flatMap(arm => addition.map(probe => {
+export function freezeSupplementalPacket(probes, schema) {
+  const planned = ['question-only', 'matched-evidence'].flatMap(arm => probes.map(probe => {
     const eligible = probe.ordinary.filter(row => Date.parse(row.knownBy) <= Date.parse(probe.cutoff));
     if (eligible.length !== probe.ordinary.length) throw Error('PAIRED_COVERAGE_SOURCE_AFTER_CUTOFF');
     return treatment(arm, probe, arm === 'matched-evidence' ? eligible : []);
   }));
-  const book = { schema: 'fundlix-eval-cases@1', cases: addition.map(({ item }) => structuredClone(item)) };
-  const packet = { schema: 'fundlix-paired-coverage-extension@1', mode: 'offline-control', planned, book };
+  const book = { schema: 'fundlix-eval-cases@1', cases: probes.map(({ item }) => structuredClone(item)) };
+  const packet = { schema, mode: 'offline-control', planned, book };
   return { ...packet, packetSha256: hash(JSON.stringify(packet)) };
+}
+
+export function freezeCoverageExtension() {
+  return freezeSupplementalPacket(addition, 'fundlix-paired-coverage-extension@1');
 }
