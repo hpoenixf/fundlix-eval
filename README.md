@@ -1,6 +1,6 @@
 # Fundlix Eval
 
-[简体中文](README.zh-CN.md) · [CLI guide](docs/cli.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
+[简体中文](README.zh-CN.md) · [CLI guide](docs/cli.md) · [Contribute](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
 **Evaluate any agent, script or human response with your own cases.** Eval checks accepted lines and forbidden phrases and produces per-case JSON and Markdown. Standalone use requires only Node.js 22+. No Fundlix checkout, runtime, database, account, model key or third-party dependency is required.
 
@@ -10,20 +10,21 @@
 
 ## Try it offline
 
-Install in an empty directory; no checkout is needed. The first command downloads the package. The second prints a six-case scorecard without contacting a model.
+Install once in an empty directory; no checkout is needed. The package download needs npm access. Everything below runs offline using the installed command, starting with a six-case scorecard.
 
 ```sh
-npm install --save-exact @fundlix/eval@0.5.0
-npx fundlix-eval
+npm install --save-exact --ignore-scripts @fundlix/eval@0.6.1
+cli=./node_modules/.bin/fundlix-eval
+"$cli"
 ```
 
 To keep the per-case report, run these commands in that same directory:
 
 ```sh
-npx fundlix-eval --example cases > cases.json
-npx fundlix-eval --example answers > answers.json
-npx fundlix-eval questions cases.json > questions.json
-npx fundlix-eval evaluate cases.json answers.json reports
+"$cli" --example cases > cases.json
+"$cli" --example answers > answers.json
+"$cli" questions cases.json > questions.json
+"$cli" evaluate cases.json answers.json reports
 ```
 
 The six synthetic cases include one pass, one failure to meet the rubric, one veto and three unscored cases (failed, pending, missing). Open `reports/result.md` for details. After editing the casebook, regenerate `questions.json` and share only that file with the respondent. Keep the original text and version fields as in the answers example, then score into a fresh directory.
@@ -32,10 +33,9 @@ Looking for the input rather than the grader? [Fundlix](https://github.com/hpoen
 
 ### Try the paired calibration example
 
-Use a separate empty directory. The 0.5.0 quickstart above does not include this example. The first command downloads 0.6.1; the next two run offline.
+Stay in the same directory and reuse the package you just installed. No second install, network access, or model key is needed.
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.6.1
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
 node "$example" demo
 node "$example" packet
@@ -100,7 +100,7 @@ This is a **plan, not a run**. It does not start or switch a model, load credent
 ## Docs & contribution
 
 - [CLI guide](docs/cli.md): prepare, score and pair batches; run a versioned regrade without submitting again.
-- [Contribution guide](CONTRIBUTING.md): claim a task with `/claim`, wait for confirmation, then submit a PR with local test evidence. AI assistance is welcome.
+- [Contribution guide](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md): claim a task with `/claim`, wait for confirmation, then submit a PR with local test evidence. AI assistance is welcome.
 - [Starter board](https://github.com/hpoenixf/fundlix-eval/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): 30 contribution slots (9 easy/docs, 12 intermediate, 9 feature tasks). These tasks are separate from the planned 30 evaluation cases in [#4](https://github.com/hpoenixf/fundlix-eval/issues/4).
 
 

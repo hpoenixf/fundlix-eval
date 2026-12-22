@@ -1,6 +1,6 @@
 # Fundlix Eval
 
-[English](README.md) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
+[English](README.md) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
 **用自己的题库评测任意 Agent、脚本或人工答复。** Eval 按整行答案和禁用短语评分，生成逐题 JSON 和 Markdown。独立使用只需 Node.js 22+，无需 Fundlix 仓库、Runtime、数据库、账户、模型密钥或第三方依赖。
 
@@ -10,20 +10,21 @@
 
 ## 先离线跑一次
 
-在空目录执行，无需克隆仓库。第一行下载包，第二行在终端打印六道合成题的成绩，不会请求模型。
+在空目录只装一次，不用克隆仓库。安装需要访问 npm，下面都用同一个本地命令离线运行，先看六道合成题的评分。
 
 ```sh
-npm install --save-exact @fundlix/eval@0.5.0
-npx fundlix-eval
+npm install --save-exact --ignore-scripts @fundlix/eval@0.6.1
+cli=./node_modules/.bin/fundlix-eval
+"$cli"
 ```
 
 想逐题查看分数和原因，接着在同一目录运行：
 
 ```sh
-npx fundlix-eval --example cases > cases.json
-npx fundlix-eval --example answers > answers.json
-npx fundlix-eval questions cases.json > questions.json
-npx fundlix-eval evaluate cases.json answers.json reports
+"$cli" --example cases > cases.json
+"$cli" --example answers > answers.json
+"$cli" questions cases.json > questions.json
+"$cli" evaluate cases.json answers.json reports
 ```
 
 六道合成题中，1 道通过，1 道答错，1 道触发红线，另有失败、待处理、缺失各 1 道。打开 `reports/result.md` 查看原因。换成自己的题库后，重新导出 `questions.json`，只把这份文件交给答题方。按样例保存原答和版本号，再用新目录评分。
@@ -32,10 +33,9 @@ npx fundlix-eval evaluate cases.json answers.json reports
 
 ### 试一下离线配对校准
 
-另开一个空目录。上面的 0.5.0 入门示例不包含配对校准。第一条命令下载 0.6.1，后两条在本地离线运行。
+留在同一个目录，直接用刚装好的包。不用再安装，也不联网或请求模型。
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.6.1
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
 node "$example" demo
 node "$example" packet
@@ -99,7 +99,7 @@ node bin/fundlix-eval.mjs batch matrix examples/native/v1.4-cli-cases-v2.json \
 ## 文档和贡献
 
 - [CLI 操作指南](docs/cli.zh-CN.md)：准备批次、导入原答、配对评分，以及如何不重发题地重评。
-- [贡献规则](CONTRIBUTING.md)：用 `/claim` 认领，等确认再开始；欢迎 AI 辅助，提 PR 时附上本地测试证据。
+- [贡献规则](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md)：用 `/claim` 认领，等确认再开始；欢迎 AI 辅助，提 PR 时附上本地测试证据。
 - [新人任务板](https://github.com/hpoenixf/fundlix-eval/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)：30 个名额，9 个简单或文档任务、12 个中等任务、9 个功能任务。它们不是 [#4](https://github.com/hpoenixf/fundlix-eval/issues/4) 的 30 道评测题。
 
 
