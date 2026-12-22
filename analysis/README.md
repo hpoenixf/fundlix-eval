@@ -116,3 +116,7 @@ node --test test/routes.test.mjs test/memory-capture.test.mjs
 | DEVIATION | 出现重复 Run 或先后颠倒。firstDeviation 给出从 1 起算的提交事件序号和已分配题票序号。 |
 
 planned 保留全部 90 或 20 个位置。unavailable 是未分配题票的位置数。missing 是没有尝试记录的位置数，包含 unavailable。withoutCapture 统计有提交日志但没有尝试记录的不同 Run，withoutSubmission 统计反向缺口。repeated 统计多出的提交次数。日志与计划不匹配或含未知 Run 时拒绝核对。核对结果无法认证日志完整性或供应商是否实际执行。
+
+## 首次可见偏差（独立合成研究）
+
+[六阶段合成配对轨迹及单步替换](trace-study/README.md) 复用上述冻结题目和既有评分器。按题/重复定位“首次能看到什么不同”，遇到缺失保持未知；不把这四题的诊断演示混入已发布的模型数据。

@@ -1,0 +1,66 @@
+{
+  "schema": "fundlix-observable-trace-plan@1",
+  "suiteSha256": "001db2c7a2dd1d6dd9662ff2b77de7112f72302828c736c0aa77633e81fae823",
+  "seed": "offline-first-deviation-v1",
+  "modelVersion": "scripted-responder@1/no-model",
+  "toolSnapshot": "local-fixture-lookup@1",
+  "budget": {
+    "realRequests": 0,
+    "wallClock": null
+  },
+  "policy": "Choose the most frequent first observable deviation among failed development candidates; break ties by fixed stage order. Freeze once before evaluating holdout.",
+  "stages": [
+    "retrieval",
+    "context",
+    "arguments",
+    "execution",
+    "answer",
+    "judge"
+  ],
+  "cases": [
+    {
+      "caseId": "sales",
+      "split": "development",
+      "answer": "107 USDm | FY2025 | A",
+      "reference": "A",
+      "repeats": [
+        "retrieval",
+        "context",
+        "clean"
+      ]
+    },
+    {
+      "caseId": "cash",
+      "split": "development",
+      "answer": "12 EURm | consolidated | B",
+      "reference": "B",
+      "repeats": [
+        "arguments",
+        "execution",
+        "judge"
+      ]
+    },
+    {
+      "caseId": "debt",
+      "split": "holdout",
+      "answer": "17 GBPm | current | A",
+      "reference": "A",
+      "repeats": [
+        "answer",
+        "insufficient",
+        "not-run"
+      ]
+    },
+    {
+      "caseId": "expense",
+      "split": "holdout",
+      "answer": "49 bp | total | B",
+      "reference": "B",
+      "repeats": [
+        "retrieval",
+        "clean",
+        "execution"
+      ]
+    }
+  ]
+}
