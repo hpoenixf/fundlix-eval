@@ -30,17 +30,19 @@ const probes = [
       'Apple carried out a four-for-one common-stock split on August 28, 2020. Its financial statements retrospectively adjust share counts and per-share values for that split.')]
   },
   {
-    group: 'cme-micro-e-mini-contract-rule',
-    item: oneLine('cme-mes-long-pnl-contract-multiplier',
-      'Use the CME Micro E-mini S&P 500 outright futures contract (MES), not the E-mini (ES), an option, or a calendar spread. ' +
-      'For two fictional long MES contracts entered at 2900.00 index points and closed at 2898.25, compute the combined gross dollar P&L, ignoring fees. ' +
-      'Both prices are synthetic. Include the sign. Answer on one line: MES gross P&L: <signed USD amount with two decimals>',
-      'MES gross P&L: -USD 17.50', 'MES gross P&L: -USD 175.00'),
-    cutoff: '2019-05-10T20:00:00Z',
-    ordinary: [facts('cme-ser-8360-exhibit-1-mes', '2019-05-07T05:00:00Z',
-      'https://www.cmegroup.com/notices/ser/2019/04/SER-8360.pdf',
-      'CME Special Executive Report 8360 (April 3, 2019), Exhibit 1, PDF p. 2, MES contract size and outright tick',
-      'For one MES contract, a full index point is worth USD 5.00. The outright price increment is 0.25 index points, worth USD 1.25 per contract.')]
+    group: 'hud-fha-mortgage-insurance-guidance',
+    item: oneLine('fha-2023-annual-mip-basis-point-conversion',
+      'Apply HUD Mortgagee Letter 2023-05 to a hypothetical standard FHA Title II forward purchase mortgage endorsed April 3, 2023. ' +
+      'The term is 30 years, the base loan amount is USD 240,000, and the loan-to-value ratio is 96%. ' +
+      'Multiply the applicable annual rate by an assumed calculation balance of USD 240,000 and exclude the upfront premium. ' +
+      'This is an illustrative annual amount, not a projected bill or an amortization calculation. ' +
+      'Answer on one line: Illustrative annual FHA MIP: USD <whole dollars>',
+      'Illustrative annual FHA MIP: USD 1320', 'Illustrative annual FHA MIP: USD 4200'),
+    cutoff: '2023-04-04T20:00:00Z',
+    ordinary: [facts('hud-ml-2023-05-annual-mip', '2023-02-23T05:00:00Z',
+      'https://www.hud.gov/sites/default/files/OCHCO/documents/2023-05hsgml.pdf',
+      'HUD Mortgagee Letter 2023-05 (February 22, 2023), PDF p. 3, Annual MIP: term greater than 15 years, base at most USD 726,200, LTV above 95%',
+      'The annual rate for this term, balance and LTV bracket is 55 basis points under the rates for endorsements from March 20, 2023. The upfront charge is a separate premium.')]
   }
 ];
 

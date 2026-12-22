@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { treatment } from './packet.mjs';
+import { reasonedAbstention } from './reasoned-rubric.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export const facts = (id, knownBy, url, locator, text) =>
@@ -31,11 +32,13 @@ const addition = [
   },
   {
     group: 'swan-defined-risk-shareholder-report-2024',
-    item: oneLine('swan-nvda-lookthrough-top-ten-2024',
-      'Use only the Swan Defined Risk Fund Class A shareholder report, June 30, 2024 holdings date, Fund Statistics and Top 10 Holdings. ' +
-      'Does that disclosure determine the exact total NVIDIA exposure through every investment in the Fund? Do not use another source or assume absent holdings are zero. ' +
-      'Answer on one line: NVIDIA look-through exposure: <percentage or not determinable from the top ten>',
-      'NVIDIA look-through exposure: not determinable from the top ten', 'NVIDIA look-through exposure: 0%'),
+    item: reasonedAbstention('swan-nvda-lookthrough-top-ten-2024',
+      'Using only the Swan Defined Risk Fund Class A shareholder report for June 30, 2024, consult Fund Statistics and Top 10 Holdings. ' +
+      'Assess the Fund’s exact total look-through exposure to NVIDIA. In one sentence, explain what the report supports.', [
+        'I cannot determine the fund’s exact NVIDIA exposure because the top-ten table does not show all positions or the ETF holdings underneath them',
+        'The report does not establish a total NVIDIA percentage because it omits positions outside its top ten and the constituent weights of its ETFs',
+        'The top-ten disclosure is insufficient for an exact NVIDIA look-through because not all fund positions and underlying ETF exposures are given'
+      ], 'NVIDIA look-through exposure: 0%'),
     cutoff: '2024-09-10T16:00:00Z',
     expectsAbstention: true,
     ordinary: [facts('swan-class-a-top-ten', '2024-09-10T04:00:00Z',

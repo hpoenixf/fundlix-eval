@@ -18,7 +18,7 @@ test('all fifteen independent-source places are filled but still need a separate
       'cpi-u-yoy-unadjusted-2024-12', 'ecb-deposit-facility-2025-04-decision',
       'ssa-2025-title-ii-cola-first-payment-month'], 0],
     [5, ['aapl-2020-split-adjustment-two-axes', 'brka-insurance-gross-liquidity-2024',
-      'cme-mes-long-pnl-contract-multiplier', 'etf-nav-market-premium-in-bps',
+      'etf-nav-market-premium-in-bps', 'fha-2023-annual-mip-basis-point-conversion',
       'vti-2025-one-year-nav-minus-market-return'], 0],
     [5, ['fdic-deposit-coverage-missing-ownership', 'irs-qualified-dividend-missing-holding-days',
       'sofr-vintage-2025-01-04', 'swan-nvda-lookthrough-top-ten-2024', 'tips-semiannual-coupon-missing-index-ratio'], 0]
@@ -80,6 +80,9 @@ test('readiness is order-stable and refuses a duplicate, stale packet or altered
   const staleMarketBasis = plan();
   staleMarketBasis.marketBasisPacketSha256 = '0'.repeat(64);
   assert.throws(() => selectionReadiness(staleMarketBasis), /PAIRED_SELECTION_PLAN_MISMATCH/);
+  const staleReasonedSofr = plan();
+  delete staleReasonedSofr.reasonedSofrPacketSha256;
+  assert.throws(() => selectionReadiness(staleReasonedSofr), /PAIRED_SELECTION_PLAN_MISMATCH/);
   const resized = plan();
   resized.quotas['original-source'] = 4;
   assert.throws(() => selectionReadiness(resized), /PAIRED_SELECTION_PLAN_MISMATCH/);
