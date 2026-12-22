@@ -14,13 +14,14 @@ const releaseBook=JSON.parse(await readFile(new URL('../examples/native/v1.4-cli
 const casebookFile='release-casebook.json';
 const observerPath=fileURLToPath(new URL('../integrations/observe.mjs',import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest('hex');
-async function prepareAlternate(batch) {
+async function prepareAlternate(batch, count=10) {
   // Synthetic fixture with the required release-plan shape, not a product release casebook.
   const groups=['fixed','fixed','fixed','seeded','seeded','seeded','change','change','change','change'];
   const book=structuredClone(releaseBook);
+  book.cases=Array.from({length:count},(_,i)=>structuredClone(releaseBook.cases[i%releaseBook.cases.length]));
   for(const [i,c] of book.cases.entries()){
     if(i<3)continue;
-    c.id=groups[i]+'-'+(i+1);c.prompt='Synthetic alternate question '+(i+1)+'?';
+    c.id=(groups[i]??'change')+'-'+(i+1);c.prompt='Synthetic alternate question '+(i+1)+'?';
     c.version='3';
     c.rubric.criteria[0].acceptedLines=['Synthetic answer '+(i+1)];
     c.rubric.passPoints=c.rubric.criteria.reduce((sum,criterion)=>sum+criterion.points,0);
@@ -39,10 +40,10 @@ async function prepareAlternate(batch) {
   ]);
   return {tasks,book};
 }
-async function context(t, alternate=false) {
+async function context(t, alternate=false, count=10) {
   const dir=await mkdtemp(join(testDir,'.observe-')); t.after(()=>rm(dir,{recursive:true,force:true}));
   const batch=join(dir,'batch');
-  const {tasks,book}=alternate?await prepareAlternate(batch):await prepare(batch,'fixture',undefined,'2','synthetic-fixture');
+  const {tasks,book}=alternate?await prepareAlternate(batch,count):await prepare(batch,'fixture',undefined,'2','synthetic-fixture');
   async function capture(i, text, mutate=()=>{}) {
     const task=tasks[i], r=structuredClone(template);
     r.runId=task.runId; Object.assign(r.publication.receipt,{runId:r.runId,rootId:r.runId});
@@ -119,6 +120,33 @@ test('explicit alternate v2 ten-case book scores a release-specific original and
   assert.deepEqual(scan.rows,events.at(-1));
   assert.deepEqual(await readdir(scoreDir),files);
   assert.equal(await readFile(scoreFile,'utf8'),before);
+});
+for(const count of [10,20,30])test('explicit frozen release book: '+count+' ordered originals, no implicit pass',async t=>{
+  const {batch,book,tasks,capture}=await context(t,true,count);
+  const scan=()=>JSON.parse(execFileSync(process.execPath,[observerPath,'once',batch,'--casebook',casebookFile],{encoding:'utf8'}));
+  const before=scan();
+  assert.equal(before.schema,'fundlix-observed-status@1');
+  assert.deepEqual(before.rows,tasks.map(({caseId,runId})=>({caseId,runId,state:'pending'})));
+  const i=count-1;
+  await capture(i,book.cases[i].rubric.criteria.map(c=>c.acceptedLines[0]).join(' '));
+  const after=scan();
+  assert.deepEqual(after.rows.slice(0,i),before.rows.slice(0,i));
+  assert.deepEqual([after.rows[i].caseId,after.rows[i].runId,after.rows[i].state],[tasks[i].caseId,tasks[i].runId,'pass']);
+  assert.deepEqual(scan(),after);
+});
+test('reject unsupported coherent sizes and inconsistent frozen inventories',async t=>{
+  for(const n of [9,11,19,21,29,31]){
+    const {batch}=await context(t,true,n);
+    await assert.rejects(observe(batch,{casebookFile}),/INVALID_V2_BINDINGS/);
+  }
+  const {batch}=await context(t,true,20);
+  await assert.rejects(observe(batch),/INVALID_V2_BINDINGS/);
+  for(const [name,key] of [['manifest.json','cases'],['tasks.json','tasks']]){
+    const f=join(batch,name),original=await readFile(f);
+    const doc=JSON.parse(original);doc[key].pop();await writeFile(f,JSON.stringify(doc));
+    await assert.rejects(observe(batch,{casebookFile}),/INVALID_V2_BINDINGS/);
+    await writeFile(f,original);
+  }
 });
 test('rejects changed bytes, wrong order, short batch, duplicate IDs, old rubrics and external paths before scoring',async t=>{
   const {batch,book}=await context(t,true);

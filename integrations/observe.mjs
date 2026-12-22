@@ -33,16 +33,20 @@ async function batchCasebook(root, file) {
   check(await realpath(target)===target,'INVALID_CASEBOOK_PATH');
   return readJson(target);
 }
-// This integration accepts pre-bound v2 ten-case smoke batches. It never
+// The bundled v2 smoke is ten cases. An explicit release casebook uses the
+// frozen task count; release qualification and thresholds belong to the host.
+// This integration only observes pre-bound individual reports. It never
 // rebinds old captures, submits prompts, runs a judge, or changes prior snapshots.
 async function loadBatch(directory, {casebookFile}={}) {
   const root=await realpath(directory), reports=await regularDir(join(root,'reports'));
   const {doc:m}=await readJson(join(root,'manifest.json'));
   const {doc:tasks}=await readJson(join(root,'tasks.json'));
   const {doc:book,sha256:bookHash}=await batchCasebook(root,casebookFile);
+  const count=Array.isArray(tasks?.tasks) ? tasks.tasks.length : 0;
   check(m?.schema==='fundlix-cli-report-manifest@1' && ['operator-capture','synthetic-fixture'].includes(m.sourceType) &&
-    Array.isArray(m.cases) && m.cases.length===10 && Array.isArray(book?.cases) && book.cases.length===10 &&
-    tasks?.casebookSha256===bookHash && Array.isArray(tasks.tasks) && tasks.tasks.length===m.cases.length,
+    (casebookFile===undefined ? count===10 : [10,20,30].includes(count)) &&
+    Array.isArray(m.cases) && m.cases.length===count && Array.isArray(book?.cases) && book.cases.length===count &&
+    tasks.casebookSha256===bookHash,
     'INVALID_V2_BINDINGS');
   // Validate every case first, including those with no reports. In particular,
   // unsafe or duplicate case IDs cannot be used to construct paths.
