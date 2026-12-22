@@ -4,33 +4,41 @@
 
 ## 先跑一个离线例子
 
-在源码仓库根目录用 Node 22 以上版本执行。示例回调只返回虚构文本。四个候选中只为两个生成记录，让你看到尚未执行的两组也保留五道题。
+用 Node 22 或更新版本，在空工作目录安装下面的 npm 包。如果已按 README 安装同一版本，直接在原目录继续。只下载包时需要联网；后面的命令不需要源码仓、API Key 或模型。
+
+```sh
+npm install --prefix "$PWD" --save-exact --ignore-scripts @fundlix/eval@0.6.1
+```
 
 ```sh
 umask 077
-out=$(mktemp -d)
-book=examples/native/v1.4-cli-cases-v2.json
-matrix=examples/native/agent-model-matrix.json
-node bin/fundlix-eval.mjs batch freeze "$book" examples/native/frozen-strata.json matrix-demo > "$out/selection.json"
-node bin/fundlix-eval.mjs batch matrix "$book" "$out/selection.json" "$matrix" --markdown
+out=$(mktemp -d "$PWD/fundlix-matrix.XXXXXX")
+pkg=./node_modules/@fundlix/eval
+cli=./node_modules/.bin/fundlix-eval
+book="$pkg/examples/native/v1.4-cli-cases-v2.json"
+matrix="$pkg/examples/native/agent-model-matrix.json"
+"$cli" batch freeze "$book" "$pkg/examples/native/frozen-strata.json" matrix-demo > "$out/selection.json"
+"$cli" batch matrix "$book" "$out/selection.json" "$matrix" --markdown
 node --input-type=module - "$book" "$out/selection.json" "$matrix" "$out" <<'JS'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { collectCandidate } from './integrations/agent-matrix.mjs'
-const [book,selection,matrix]=process.argv.slice(2,5).map(f=>JSON.parse(readFileSync(f)))
-const out=process.argv[5]
-const adapters={
-  'fundlix-small': ({prompt})=>prompt.includes('持仓')?'持仓：未知。':'资料不足',
-  'opencode-small': ()=>'资料不足'
+import { collectCandidate } from './node_modules/@fundlix/eval/integrations/agent-matrix.mjs'
+const [book, selection, matrix] = process.argv.slice(2, 5).map(f => JSON.parse(readFileSync(f)))
+const out = process.argv[5]
+const adapters = {
+  'fundlix-small': ({caseId}) => caseId === 'asof-stale' ? '标为当日：不可以' : '资料不足',
+  'opencode-small': ({caseId}) => caseId === 'asof-stale' ? '标为当日：可以' : '资料不足'
 }
-for(const [id,answer] of Object.entries(adapters)){
-  const result=await collectCandidate(book,selection,matrix,id,'synthetic-fixture',answer)
-  writeFileSync(out+'/'+id+'.json', JSON.stringify(result), {flag:'wx',mode:0o600})
+for (const [id, answer] of Object.entries(adapters)) {
+  const result = await collectCandidate(book, selection, matrix, id, 'synthetic-fixture', answer)
+  writeFileSync(out + '/' + id + '.json', JSON.stringify(result), {flag:'wx', mode:0o600})
 }
 JS
-node integrations/agent-matrix.mjs "$book" "$out/selection.json" "$matrix" \
+node "$pkg/integrations/agent-matrix.mjs" "$book" "$out/selection.json" "$matrix" \
   "$out/fundlix-small.json" "$out/opencode-small.json" > "$out/comparison.json"
 node -e 'const r=require(process.argv[1]); console.table(r.candidates.map(x=>({id:x.id,...x.summary}))); console.table(r.pairs)' "$out/comparison.json"
 ```
+
+看第一组对照时，6 月 3 日的净值不能标作 6 月 6 日当日值。两个模拟回答只在这题产生一胜一负，其余四题都没通过。计划是四组各五题，共 20 个位置；只保存了两组共 10 个虚构回答，另两组没有运行，不算成“回答错误”。候选名只是配置标签，这里并未启动 Fundlix、OpenCode 或任何模型。已有两份记录时，仅运行最后两条命令即可原样复算。
 
 ## 换成已经授权的真实入口
 

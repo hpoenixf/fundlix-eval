@@ -103,7 +103,7 @@ fixtures=./node_modules/@fundlix/eval/examples/native
 
 这是**实验计划，不是真实运行**。命令不会发题、切模型、读取凭据，也不证明运行条件实际没有变化。拿结果做判断前，请核对实际模型、提示词、工具权限和资料时点，再对题组与评分口径一致的原答用 `pair`。
 
-[使用自己的 Agent 回调采集和横评](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/agent-matrix.md)
+[从已安装的 npm 包采集并横评，不必克隆仓库](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/agent-matrix.md)
 
 ## 文档和贡献
 

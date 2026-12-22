@@ -130,6 +130,38 @@ try {
   const matrix = JSON.parse(cli(...matrixArgs));
   assert.equal(matrix.plannedResultSlots,20);
   assert.equal(matrix.comparisons.filter(c=>c.factor==='agent').length,2);
+  // Exercise the installed callback collector and score its saved files, not source modules.
+  const matrixEntry = './node_modules/@fundlix/eval/integrations/agent-matrix.mjs';
+  const adapters = {
+    'fundlix-small': '标为当日：不可以',
+    'opencode-small': '标为当日：可以'
+  };
+  const matrixGuide = readFileSync(new URL('../docs/agent-matrix.md', import.meta.url), 'utf8');
+  assert.ok(matrixGuide.includes("from '" + matrixEntry + "'"));
+  for (const [id, text] of Object.entries(adapters))
+    assert.ok(matrixGuide.includes("'" + id + "': ({caseId}) => caseId === 'asof-stale' ? '" + text + "' : '资料不足'"));
+  const comparisonFiles = [book, 'selection.json', fixture('agent-model-matrix.json')];
+  run(process.execPath, '--input-type=module', '-e', `
+    import { readFileSync, writeFileSync } from 'node:fs';
+    import { collectCandidate } from '${matrixEntry}';
+    const [book, selection, config] = process.argv.slice(1).map(f => JSON.parse(readFileSync(f)));
+    for (const [id, answer] of Object.entries(${JSON.stringify(adapters)})) {
+      const result = await collectCandidate(book, selection, config, id, 'synthetic-fixture',
+        ({caseId}) => caseId === 'asof-stale' ? answer : '资料不足');
+      writeFileSync(id+'.json', JSON.stringify(result), {flag:'wx', mode:0o600});
+    }
+  `, ...comparisonFiles);
+  const compareSaved = () => run(process.execPath, matrixEntry, ...comparisonFiles, 'fundlix-small.json', 'opencode-small.json');
+  const serializedMatrix = compareSaved(), savedMatrix = JSON.parse(serializedMatrix);
+  assert.equal(compareSaved(), serializedMatrix);
+  assert.equal(savedMatrix.sourceType, 'synthetic-fixture');
+  assert.equal(savedMatrix.plannedResultSlots, 20);
+  assert.deepEqual(savedMatrix.candidates.map(x => [x.id, x.retrieved, x.summary.unscored]), [
+    ['fundlix-large', 0, 5], ['fundlix-small', 5, 0], ['opencode-large', 0, 5], ['opencode-small', 5, 0]
+  ]);
+  const observedPair = savedMatrix.pairs.find(x => x.left === 'fundlix-small' && x.right === 'opencode-small');
+  assert.deepEqual([observedPair.leftWins, observedPair.neitherPass, observedPair.unpaired], [1, 4, 0]);
+
   cli('evaluate', base + 'cases.json', base + 'answers.json', 'plain');
   run(process.execPath, '--input-type=module', '-e', `
     import assert from 'node:assert/strict';

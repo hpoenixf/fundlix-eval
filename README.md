@@ -104,7 +104,7 @@ Omit `--markdown` for JSON, including the selection fingerprint and a `runPrefix
 
 This is a **plan, not a run**. It does not start or switch a model, load credentials, or establish that settings actually stayed fixed. Before interpreting differences, verify the actual model, prompt, tool permissions, and data cutoff. Use `pair` only with the appropriate saved results and matching selection and rubric.
 
-[Compare saved answers from custom Agent callbacks](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/agent-matrix.md)
+[Compare saved answers from custom Agent callbacks without cloning the repository](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/agent-matrix.md)
 
 ## Docs & contribution
 
