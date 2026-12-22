@@ -43,7 +43,6 @@ test('only an exact new issue claim from the authenticated speaker is actionable
 });
 test('competing claims, previous discussions, assignments and draft PRs are held',async()=>{
   for(const [mutate,expected] of [
-    [f=>f.history.push({...comment,id:700}),'competing-claim'],
     [f=>f.history.push({...comment,id:700,body:'Working on it'}),'coordination-needs-review'],
     [f=>f.assigned.push({number:50,labels:[{name:'good first issue'}]}),'other-active-starter'],
     [f=>f.issue.assignees=[{login:'other'}],'assignment-conflict'],
@@ -73,4 +72,17 @@ test('missing or edited original claim, and a stale replay, never get a grant',a
 test('bad assignment readback cannot produce a welcome message',async()=>{
   const f=mock();f.readback='somebody-else';
   assert.equal(await intake(f.event,f),'assignment-needs-review');assert.equal(f.writes.length,1);
+});
+
+test('supported commands ignore stale requests but never take an assigned starter',async()=>{
+  for(const cmd of ['claim','/claim','/assign']){
+    const f=mock();f.event.comment.body=f.history[0].body=cmd;
+    f.history.unshift({...comment,id:400,body:'claim',user:{login:'prior',type:'User'}});
+    assert.equal(await intake(f.event,f),'confirmed');
+    const rival={...comment,id:900,body:'claim',user:{login:'rival',type:'User'}};
+    f.history.push(rival);
+    assert.equal(await intake({...f.event,comment:rival,sender:rival.user},f),'assignment-conflict');
+    assert.equal(f.writes.length,2);
+  }
+  const f=mock();f.issue.labels=[];assert.equal(await intake(f.event,f),'not-starter');assert.equal(f.writes.length,0);
 });

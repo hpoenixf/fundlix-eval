@@ -4,10 +4,11 @@ import { pathToFileURL } from 'node:url';
 
 const validLogin = s => typeof s === 'string' && /^[a-z\d][a-z\d-]{0,38}$/i.test(s);
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+const isClaim = body => ['claim', '/claim', '/assign'].includes(body);
 const day = 86400000;
 const closedLabels = ['blocked','security','duplicate','invalid','wontfix','do not claim'];
 function intended(e) {
-  return e?.action === 'created' && !e.issue?.pull_request && e.comment?.body === '/claim' &&
+  return e?.action === 'created' && !e.issue?.pull_request && isClaim(e.comment?.body) &&
     e.comment.user?.type === 'User' && e.sender?.type === 'User' && same(e.sender.login,e.comment.user.login) &&
     validLogin(e.sender.login) && Number.isSafeInteger(e.issue?.number) && e.issue.number > 0 &&
     Number.isSafeInteger(e.comment.id) && e.comment.id > 0;
@@ -27,10 +28,10 @@ export async function intake(e, {repo, api}) {
     const history=await api(p+'/comments?per_page=100');
     if (!Array.isArray(history) || !history.every(c=>typeof c.body==='string' && c.user?.login)) return 'incomplete';
     if (isMine && history.some(c=>c.user.login==='github-actions[bot]' && c.body.includes(mark))) return 'already-confirmed';
-    if (!history.some(c=>c.id===e.comment.id && c.body==='/claim' && c.user.type==='User' && same(c.user.login,who))) return 'request-no-longer-present';
-    if (history.some(c=>c.body==='/claim' && c.id!==e.comment.id)) return 'competing-claim';
+    if (!history.some(c=>c.id===e.comment.id && isClaim(c.body) && c.user.type==='User' && same(c.user.login,who))) return 'request-no-longer-present';
+    // Requests are not reservations. The serialized job consults current assignees.
     // Prior human coordination may contain a reservation or an open question.
-    if (history.some(c=>c.id!==e.comment.id && c.user.type==='User')) return 'coordination-needs-review';
+    if (history.some(c=>c.id!==e.comment.id && c.user.type==='User' && !isClaim(c.body))) return 'coordination-needs-review';
     if (!own && isMine) return 'assignment-needs-review';
     const [assigns,pulls,events]=await Promise.all([
       api(root+'/issues?state=open&assignee='+encodeURIComponent(who)+'&per_page=100'),

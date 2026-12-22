@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - run: node --test test/starter-claim.test.mjs
   claim:
-    if: github.event_name == 'issue_comment' && !github.event.issue.pull_request && github.event.comment.user.type == 'User' && github.event.comment.body == '/claim'
+    if: github.event_name == 'issue_comment' && !github.event.issue.pull_request && github.event.comment.user.type == 'User' && (github.event.comment.body == 'claim' || github.event.comment.body == '/claim' || github.event.comment.body == '/assign')
     permissions:
       contents: read
       issues: write
