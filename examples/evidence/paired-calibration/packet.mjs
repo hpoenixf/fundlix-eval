@@ -55,7 +55,7 @@ function retrievalPool({ ordinary, cutoff }) {
   return eligible;
 }
 
-function treatment(arm, { group, item, cutoff, expectsAbstention }, sources) {
+export function treatment(arm, { group, item, cutoff, expectsAbstention }, sources) {
   const question = item.prompt;
   const common = 'As-of cutoff: ' + cutoff + '\n' + question;
   const excerpts = sources.map((source) => '\n' + source.id + ' (' + source.locator + '): ' + source.text);
