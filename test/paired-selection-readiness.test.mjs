@@ -9,15 +9,18 @@ const root = new URL('../examples/evidence/paired-calibration/', import.meta.url
 const plan = () => JSON.parse(readFileSync(new URL('selection-plan.json', root)));
 const preview = selectionReadiness();
 
-test('five setup IDs are shortlisted and ten places remain', () => {
+test('eight setup IDs are shortlisted and seven places remain', () => {
   assert.equal(preview.state, 'underfilled');
   assert.equal(preview.frozen, false);
   assert.equal(preview.formalRunAuthorized, false);
   assert.deepEqual(preview.strata.map(row => [row.quota, row.setupIds, row.missing]), [
-    [5, ['cpi-u-yoy-unadjusted-2024-12'], 4],
-    [5, ['brka-insurance-gross-liquidity-2024', 'etf-nav-market-premium-in-bps'], 3],
+    [5, ['bea-2024-q4-gdp-advance-annualized', 'cpi-u-yoy-unadjusted-2024-12',
+      'ecb-deposit-facility-2025-04-decision'], 2],
+    [5, ['brka-insurance-gross-liquidity-2024', 'etf-nav-market-premium-in-bps',
+      'vti-2025-one-year-nav-minus-market-return'], 2],
     [5, ['sofr-vintage-2025-01-04', 'swan-nvda-lookthrough-top-ten-2024'], 3]
   ]);
+  assert.equal(new Set(preview.selected.map(row => row.sourceFamily)).size, 8);
   assert.deepEqual(preview.missingCoverage, []);
   assert.equal(preview.unclassifiedPublicProbeIds.length, 7);
   assert.deepEqual(preview.historicalPilot.counts, { lookup: 10, calculation: 10, gap: 10 });
@@ -47,7 +50,7 @@ test('ambiguity and unpaired existing probes leave their slots open', () => {
     { caseId: 'cpi-u-index-unadjusted-2024-12', reason: 'paired-packet-not-prepared' },
     { caseId: 'cpi-u-yoy-unadjusted-2024-12', reason: 'ambiguous-category' }
   ]);
-  assert.equal(got.strata[0].missing, 5);
+  assert.equal(got.strata[0].missing, 3);
 });
 
 test('readiness is order-stable and refuses a duplicate, stale packet or altered quota', () => {
@@ -63,6 +66,9 @@ test('readiness is order-stable and refuses a duplicate, stale packet or altered
   const missingExtensionBinding = plan();
   delete missingExtensionBinding.coveragePacketSha256;
   assert.throws(() => selectionReadiness(missingExtensionBinding), /PAIRED_SELECTION_PLAN_MISMATCH/);
+  const staleOriginalLookup = plan();
+  staleOriginalLookup.originalLookupPacketSha256 = '0'.repeat(64);
+  assert.throws(() => selectionReadiness(staleOriginalLookup), /PAIRED_SELECTION_PLAN_MISMATCH/);
   const resized = plan();
   resized.quotas['original-source'] = 4;
   assert.throws(() => selectionReadiness(resized), /PAIRED_SELECTION_PLAN_MISMATCH/);
