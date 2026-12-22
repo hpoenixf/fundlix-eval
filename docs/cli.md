@@ -9,7 +9,7 @@ Run `npm pack --ignore-scripts` in this checkout and `npm install /absolute/path
 - **Prepare cases.** Export `npx fundlix-eval --example cases`. Increment the case or rubric version when editing the corresponding content. Use 1–200 cases and at most 2 MiB per CLI input.
 - **Send questions.** Both `npx fundlix-eval questions cases.json` and `questions(book)` validate the full book and return an array containing only `caseId`, `caseVersion`, `rubricVersion` and `prompt`. Keep the book and reference answers private.
 - **Collect answers.** Inspect `npx fundlix-eval --example answers`. Keep the three identity fields, drop prompt and add status. Use answer for completed, reason for failed and no extra fields for pending. Omitted rows count as missing. Duplicate, unknown or stale bindings invalidate the batch.
-- **Replay offline.** Run `npx fundlix-eval evaluate cases.json answers.json NEW_DIR`. Save the original answers separately from the scores and matched rules. Version checks cannot authenticate content, so retain the original book.
+- **Replay offline.** Run `npx fundlix-eval evaluate cases.json answers.json NEW_DIR`. The installed command reserves a new directory for both reports. If the directory already exists (even empty), it exits nonzero without changing it. Choose another directory for the replay. Save the original answers separately from the scores and matched rules. Version checks cannot authenticate content, so retain the original book.
 
 `@fundlix/eval/core` exposes pure scoring and an optional `runEvaluation(book, answer)`. It snapshots the book, then calls the callback once per question in order without retries. Throws and rejections become generic failed rows and execution continues. Blank, non-string or oversized returns (over 50,000 UTF-16 code units) abort the batch. The host controls cancellation, timeouts and any charges. Returned `answers` and `report` exist in memory only. Persist each answer in the host for long runs. The compatible root entry loads the native adapter only when calling `scoreFundlix`.
 
@@ -22,7 +22,7 @@ npm run demo
 npm test
 ```
 
-No install step. The demo writes `demo-output/result.json` and `demo-output/result.md`. Run your own files with `node src/cli.mjs cases.json answers.json output-directory`. Report files in the selected output directory are replaced on each successful run.
+No install step. The demo writes `demo-output/result.json` and `demo-output/result.md`. Run your own files with `node src/cli.mjs cases.json answers.json output-directory`. This legacy source-only demo refreshes its scratch reports. Use the installed `fundlix-eval evaluate` command above for a fresh, non-overwriting output directory.
 
 ## Batch scoring in one command
 

@@ -159,6 +159,11 @@ try {
   assert.ok(prompts.every(q => !('rubric' in q)));
   assert.throws(() => cli('--example', '../package'), error => error.status !== 0);
   cli('evaluate', 'cases.json', 'answers.json', 'standalone');
+  const files = ['result.json', 'result.md'].map(name => join(cwd, 'standalone', name));
+  const saved = files.map(path => readFileSync(path));
+  assert.throws(() => cli('evaluate', 'cases.json', 'answers.json', 'standalone'),
+    error => error.status === 1 && /choose a new output directory/.test(error.stderr));
+  assert.deepEqual(files.map(path => readFileSync(path)), saved);
   assert.match(cli('report-ci', 'standalone/result.json', 'junit'), /tests="6" failures="2" errors="3"/);
   assert.match(cli('report-ci', 'standalone/result.json', 'summary'), /Planned: 6 · Scored: 3 · Rule vetoes: 1/);
   run(process.execPath, '--input-type=module', '-e', `

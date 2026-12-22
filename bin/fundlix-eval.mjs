@@ -14,7 +14,7 @@ const usage = `Standalone (offline):
 fundlix-eval                         Run the six-case example
 fundlix-eval --example cases|answers
 fundlix-eval questions CASES.json
-fundlix-eval evaluate CASES.json ANSWERS.json OUTPUT_DIR
+fundlix-eval evaluate CASES.json ANSWERS.json NEW_DIR   (must not already exist)
 fundlix-eval report-ci RESULT.json junit|summary
 
 Finance pilot:
@@ -56,7 +56,7 @@ if (['help', '-h', '--help'].includes(command)) {
   process.exitCode = 2;
 } else {
   const script = routes.get(command);
-  if (script === 'prepare-cli-smoke' || (script === 'cli' && command !== 'evaluate')) args.unshift(command);
+  if (script === 'prepare-cli-smoke' || script === 'cli') args.unshift(command);
   const entry = script === 'pilot' ? '../pilot/cli.mjs'
     : script === 'candidate' ? '../integrations/candidate.mjs' : '../src/' + script + '.mjs';
   const path = fileURLToPath(new URL(entry, import.meta.url));

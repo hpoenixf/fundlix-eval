@@ -1,5 +1,5 @@
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { evaluate, questions, toMarkdown } from './evaluate.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
@@ -27,12 +27,27 @@ async function main(args) {
     console.log(JSON.stringify(questions(await readJson(args[1])), null, 2));
     return;
   }
+  const fresh = args.length === 4 && args[0] === 'evaluate';
+  if (fresh) args = args.slice(1);
   if (args.length !== 3) throw Error('usage: node src/cli.mjs <cases.json> <answers.json> <output-directory>');
   const [casesPath, answersPath, out] = args;
   const report = evaluate(await readJson(casesPath), await readJson(answersPath));
-  await mkdir(out, { recursive: true });
-  await writeFile(join(out, 'result.json'), JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
-  await writeFile(join(out, 'result.md'), toMarkdown(report), { mode: 0o600 });
+  // Reserve an entire report, not two independently writable files. No check-then-write race.
+  if (fresh) {
+    await mkdir(dirname(out), { recursive: true, mode: 0o700 });
+    try {
+      await mkdir(out, { mode: 0o700 });
+    } catch (error) {
+      if (error.code === 'EEXIST') throw Error('output already exists; choose a new output directory');
+      throw error;
+    }
+  } else {
+    // Legacy three-positional source/demo command intentionally refreshes its scratch reports.
+    await mkdir(out, { recursive: true });
+  }
+  const options = { flag: fresh ? 'wx' : 'w', mode: 0o600 };
+  await writeFile(join(out, 'result.json'), JSON.stringify(report, null, 2) + '\n', options);
+  await writeFile(join(out, 'result.md'), toMarkdown(report), options);
   console.log(`Cases: ${report.summary.total}; pass: ${report.summary.pass}; fail: ${report.summary.fail}; blocked: ${report.summary.blocked}; unscored: ${report.summary.unscored}`);
   console.log(`Reports saved in ${out}`);
 }

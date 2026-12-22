@@ -16,8 +16,9 @@ const cli = fileURLToPath(new URL('../bin/fundlix-eval.mjs', import.meta.url));
 const run = (...args) => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', stdio: 'pipe' });
 
 test('CI formats preserve 6 planned rows and distinguish gate outcomes', async t => {
-  const dir = await mkdtemp(join(tmpdir(), 'fundlix-ci-report-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const parent = await mkdtemp(join(tmpdir(), 'fundlix-ci-report-'));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const dir = join(parent, 'report');
   run('evaluate', fileURLToPath(new URL('../examples/cases.json', import.meta.url)),
     fileURLToPath(new URL('../examples/answers.json', import.meta.url)), dir);
   const result = join(dir, 'result.json'), md = join(dir, 'result.md');
