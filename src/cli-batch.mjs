@@ -162,7 +162,7 @@ async function main(args) {
       return {result,resultSha256,provenance};
     };
     const [left,right] = await Promise.all([readScore(base),readScore(manifestName)]);
-    const paired = pairFrozen(left,right);
+    const paired = pairFrozen(left,right,{includeOutcomeBreakdown:true});
     // Compare declared Run slots, including unscored ones. Independent runs
     // can have identical answer text or scores.
     const leftRuns = nativeRunIds(left.provenance.selection.caseIds, left.provenance);

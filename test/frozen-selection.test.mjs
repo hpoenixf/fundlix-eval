@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { freezeSelection, selectionJson, verifySelection } from '../src/frozen-selection.mjs';
+import { freezeSelection, pairFrozen, selectionJson, verifySelection } from '../src/frozen-selection.mjs';
 
 const path=n=>fileURLToPath(new URL(n,import.meta.url));
 const old=path('../examples/native/v1.4-cli-cases.json'), v2=path('../examples/native/v1.4-cli-cases-v2.json');
@@ -78,6 +78,7 @@ test('same frozen manifest pairs scored native reports and similarly rebound v2 
   const l=await output('score',a.batch), r=await output('score',b.batch);
   const paired=await output('pair',l.outputDirectory,r.outputDirectory);
   assert.equal(paired.total,5); assert.equal(paired.scoredOnBoth,1);
+  assert.deepEqual(paired.outcomeBreakdown,{bothPass:0,leftWins:0,rightWins:1,neitherPass:0,unpaired:4});
   assert.deepEqual([paired.left.pass,paired.right.pass],[0,1]);
   assert.doesNotMatch(JSON.stringify(paired),/reportSha256|answerSha256|published-answer|prompt|runId/i);
   assert.notEqual((await load(join(l.outputDirectory,'provenance.json'))).manifestSha256,
@@ -85,6 +86,7 @@ test('same frozen manifest pairs scored native reports and similarly rebound v2 
   const lr=await output('regrade',a.batch), rr=await output('regrade',b.batch);
   const replay=await output('pair',lr.outputDirectory,rr.outputDirectory);
   assert.deepEqual([replay.left.pass,replay.right.pass],[1,1]);
+  assert.deepEqual(replay.outcomeBreakdown,{bothPass:1,leftWins:0,rightWins:0,neitherPass:0,unpaired:4});
   assert.notEqual(replay.appliedRubricSha256,paired.appliedRubricSha256);
   await assert.rejects(node(cli,'pair',l.outputDirectory,rr.outputDirectory),e=>e.stderr.includes('PAIR_RUBRIC_MISMATCH'));
   const c=await lane(d,'other',await create(d,'another-seed'),'three');
@@ -143,4 +145,23 @@ test('a directly prepared v2 selection uses v2 and a five-case denominator', asy
   const bad=join(d,'invalid.json'); await writeFile(bad,'null');
   await assert.rejects(node(prep,'prepare-frozen',join(d,'refused'),'v2-demo',bad),
     e=>e.stderr.includes('INVALID_FROZEN_SELECTION'));
+});
+
+// Equal arm totals can hide distinct failures; vetoes are scored non-passes, not missing answers.
+test('pair breakdown separates all five outcomes without changing archived report shape', ()=>{
+  const selected=freezeSelection(book,plan,'same-totals');
+  const caseIds=verifySelection(selected,book).map(c=>c.id);
+  const score=verdicts=>({resultSha256:'a'.repeat(64),
+    result:{schema:'fundlix-eval-result@1',results:caseIds.map((caseId,i)=>({caseId,caseVersion:'1',rubricVersion:'1',verdict:verdicts[i]}))},
+    provenance:{resultSha256:'a'.repeat(64),sourceType:'synthetic-fixture',selection:{schema:selected.schema,sha256:'b'.repeat(64),appliedRubricSha256:'c'.repeat(64),caseIds}}});
+  const left=score(['pass','pass','fail','blocked','unscored']);
+  const right=score(['pass','blocked','pass','fail','fail']);
+  const archived=pairFrozen(left,right);
+  const result=pairFrozen(left,right,{includeOutcomeBreakdown:true});
+  assert.equal(result.left.pass,result.right.pass);
+  assert.equal(result.scoredOnBoth,4);
+  assert.deepEqual(result.outcomeBreakdown,{bothPass:1,leftWins:1,rightWins:1,neitherPass:1,unpaired:1});
+  assert.equal(Object.values(result.outcomeBreakdown).reduce((a,b)=>a+b,0),result.total);
+  const {outcomeBreakdown,...existing}=result;
+  assert.deepEqual(existing,archived);
 });

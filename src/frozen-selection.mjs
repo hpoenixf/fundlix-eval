@@ -72,7 +72,7 @@ export function selectionProof(selection, originalBook, appliedBook, records) {
     caseIds:chosen.map(c=>c.id)};
 }
 
-export function pairFrozen(left, right) {
+export function pairFrozen(left, right, { includeOutcomeBreakdown = false } = {}) {
   const parse=({result,resultSha256,provenance})=>{
     const s=provenance.selection;
     require(result?.schema==='fundlix-eval-result@1' && provenance.resultSha256===resultSha256 &&
@@ -94,7 +94,21 @@ export function pairFrozen(left, right) {
     'PAIR_RUBRIC_MISMATCH');
   const counts=rows=>Object.fromEntries(['pass','fail','blocked','unscored'].map(
     verdict=>[verdict,rows.filter(r=>r.verdict===verdict).length]));
-  return {schema:'fundlix-eval-paired-score@1',selectionSha256:a.s.sha256,appliedRubricSha256:a.s.appliedRubricSha256,
+  const pair = {schema:'fundlix-eval-paired-score@1',selectionSha256:a.s.sha256,appliedRubricSha256:a.s.appliedRubricSha256,
     total:a.rows.length,scoredOnBoth:a.rows.filter((r,i)=>r.verdict!=='unscored'&&b.rows[i].verdict!=='unscored').length,
     left:{sourceType:a.sourceType,...counts(a.rows)},right:{sourceType:b.sourceType,...counts(b.rows)}};
+  // Keep historical pilot report bytes unchanged; the CLI opts into the additive breakdown.
+  if (includeOutcomeBreakdown) {
+    const breakdown = {bothPass:0,leftWins:0,rightWins:0,neitherPass:0,unpaired:0};
+    for (const [i, row] of a.rows.entries()) {
+      const x = row.verdict, y = b.rows[i].verdict;
+      if (x === 'unscored' || y === 'unscored') breakdown.unpaired++;
+      else if (x === 'pass' && y === 'pass') breakdown.bothPass++;
+      else if (x === 'pass') breakdown.leftWins++;
+      else if (y === 'pass') breakdown.rightWins++;
+      else breakdown.neitherPass++;
+    }
+    pair.outcomeBreakdown = breakdown;
+  }
+  return pair;
 }
