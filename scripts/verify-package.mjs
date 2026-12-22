@@ -198,6 +198,21 @@ try {
   assert.deepEqual(files.map(path => readFileSync(path)), saved);
   assert.match(cli('report-ci', 'standalone/result.json', 'junit'), /tests="6" failures="2" errors="3"/);
   assert.match(cli('report-ci', 'standalone/result.json', 'summary'), /Planned: 6 · Scored: 3 · Rule vetoes: 1/);
+  // Byte-invalid input must also fail in the actually installed, stripped package.
+  const badBook = JSON.parse(readFileSync(join(cwd, 'cases.json'), 'utf8'));
+  badBook.cases[0].prompt = 'BADUTF8';
+  const invalid = Buffer.from(JSON.stringify(badBook));
+  invalid[invalid.indexOf('BADUTF8')] = 0xff;
+  writeFileSync(join(cwd, 'invalid.json'), invalid);
+  assert.throws(() => cli('questions', 'invalid.json'),
+    error => error.status === 1 && !error.stdout && /JSON_INPUT_NOT_UTF8_JSON/.test(error.stderr));
+  const badReport = JSON.parse(saved[0].toString('utf8'));
+  badReport.results[0].criteria[0].label = 'BADUTF8';
+  const invalidReport = Buffer.from(JSON.stringify(badReport));
+  invalidReport[invalidReport.indexOf('BADUTF8')] = 0xff;
+  writeFileSync(join(cwd, 'invalid-result.json'), invalidReport);
+  assert.throws(() => cli('report-ci', 'invalid-result.json', 'summary'),
+    error => error.status === 1 && !error.stdout && /INVALID_RESULT_OR_INPUT/.test(error.stderr));
   run(process.execPath, '--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import { readFileSync } from 'node:fs';

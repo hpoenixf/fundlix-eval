@@ -1,5 +1,4 @@
-import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { readLocalJson } from './read-local-json.mjs';
 import { isMain } from './is-main.mjs';
 
 const validId = value => typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value);
@@ -81,18 +80,7 @@ async function main([path, format, extra]) {
     return;
   }
   try {
-    const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
-    let report;
-    try {
-      const limit = 16 * 1024 * 1024;
-      const info = await file.stat();
-      if (!info.isFile() || info.size > limit) invalid();
-      const bytes = await file.readFile();
-      if (bytes.length > limit) invalid();
-      report = JSON.parse(bytes.toString('utf8'));
-    } finally {
-      await file.close();
-    }
+    const report = await readLocalJson(path, 16 * 1024 * 1024);
     process.stdout.write(toCiReport(report, format));
   } catch {
     process.stderr.write('Fundlix Eval: INVALID_RESULT_OR_INPUT\n');

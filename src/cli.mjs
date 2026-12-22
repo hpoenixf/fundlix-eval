@@ -1,15 +1,10 @@
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { evaluate, questions, toMarkdown } from './evaluate.mjs';
+import { readLocalJson } from './read-local-json.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
-async function readJson(path) {
-  const info = await stat(path);
-  if (!info.isFile() || info.size > maxBytes) throw Error('expected a regular JSON input of at most 2 MiB');
-  const bytes = await readFile(path);
-  if (bytes.length > maxBytes) throw Error('JSON input exceeds 2 MiB');
-  return JSON.parse(bytes.toString('utf8'));
-}
+const readJson = path => readLocalJson(path, maxBytes);
 
 const example = name => readJson(new URL('../examples/' + name + '.json', import.meta.url));
 

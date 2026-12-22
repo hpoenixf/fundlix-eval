@@ -88,3 +88,22 @@ test('inconsistent or invalid results fail without partial output or local path'
   await writeFile(file, 'not JSON');
   assert.throws(() => run('report-ci', file, 'junit'), rejects);
 });
+
+test('CI output rejects malformed UTF-8 even in evidence fields that would otherwise be omitted', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'fundlix-ci-invalid-encoding-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const report = evaluate(cases, answers);
+  report.results[0].criteria[0].label = '合法替代字符 � 与 BADUTF8';
+  const file = join(dir, 'result.json');
+  const valid = Buffer.from(JSON.stringify(report));
+  await writeFile(file, valid);
+  assert.equal(run('report-ci', file, 'summary'), toCiReport(report, 'summary'));
+  const corrupt = Buffer.from(valid);
+  corrupt[corrupt.indexOf('BADUTF8')] = 0xff;
+  await writeFile(file, corrupt);
+  for (const format of ['junit', 'summary']) {
+    assert.throws(() => run('report-ci', file, format), error => error.status === 1 && !error.stdout &&
+      error.stderr.trim() === 'Fundlix Eval: INVALID_RESULT_OR_INPUT');
+  }
+  assert.deepEqual(await readFile(file), corrupt);
+});

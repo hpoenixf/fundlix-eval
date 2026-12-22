@@ -79,6 +79,7 @@
     "src/demo-fundlix-cli.mjs",
     "src/evaluate.mjs",
     "src/report-ci.mjs",
+    "src/read-local-json.mjs",
     "src/frozen-selection.mjs",
     "src/native-report-adapter.mjs",
     "src/prepare-cli-smoke.mjs",

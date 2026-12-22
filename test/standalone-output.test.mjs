@@ -64,3 +64,27 @@ test('legacy source-only demo can still refresh its scratch directory', async t 
   await exec(process.execPath, [raw, cases, other, dir]);
   assert.notDeepEqual(await readPair(dir), saved);
 });
+
+test('questions and evaluate reject malformed UTF-8 before emitting or saving evidence', async t => {
+  const { root } = await setup(t);
+  const original = JSON.parse(await readFile(cases, 'utf8'));
+  original.cases[0].prompt = '真实 U+FFFD 字符 � 与 BADUTF8';
+  const valid = join(root, 'valid.json');
+  await writeFile(valid, JSON.stringify(original));
+  const questions = await exec(process.execPath, [bin, 'questions', valid]);
+  assert.equal(JSON.parse(questions.stdout)[0].prompt, original.cases[0].prompt);
+  const bad = join(root, 'bad.json');
+  const corrupt = Buffer.from(JSON.stringify(original));
+  corrupt[corrupt.indexOf('BADUTF8')] = 0xff;
+  await writeFile(bad, corrupt);
+  const rejected = error => error.code === 1 && !error.stdout && /JSON_INPUT_NOT_UTF8_JSON/.test(error.stderr);
+  await assert.rejects(exec(process.execPath, [bin, 'questions', bad]), rejected);
+  const changed = JSON.parse(await readFile(answers, 'utf8'));
+  changed.answers[0].answer = 'BADUTF8  answer';
+  const badAnswer = Buffer.from(JSON.stringify(changed));
+  badAnswer[badAnswer.indexOf('BADUTF8')] = 0xff;
+  await writeFile(bad, badAnswer);
+  const out = join(root, 'must-not-exist');
+  await assert.rejects(score(bad, out), rejected);
+  assert.ok(!(await readdir(root)).includes('must-not-exist'));
+});
