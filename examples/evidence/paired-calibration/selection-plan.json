@@ -17,7 +17,7 @@
     "tax-lot-holding-period",
     "benefit-payment-timing",
     "corporate-action-basis",
-    "contract-multiplier"
+    "rate-to-amount"
   ],
   "proposals": [
     {
@@ -164,18 +164,19 @@
       "reason": "Adjust share count and per-share basis inversely to preserve mechanical notional value."
     },
     {
-      "caseId": "cme-mes-long-pnl-contract-multiplier",
+      "caseId": "fha-2023-annual-mip-basis-point-conversion",
       "categories": [
         "calculation-basis"
       ],
       "coverage": [
-        "contract-multiplier"
+        "rate-to-amount"
       ],
-      "reason": "Translate index-point changes to signed dollars with the right instrument and contract count."
+      "reason": "Select the historical term and LTV bracket, convert basis points, and keep annual and upfront premiums separate."
     }
   ],
-  "coveragePacketSha256": "fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2",
+  "coveragePacketSha256": "4c2107e444f533414c571545350b6f420396e4d9ec67dd7367c358f5ba44b7a2",
   "originalLookupPacketSha256": "49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4",
-  "missingInputsPacketSha256": "4282af716c95f46fe00eb9b29fcfb66739d4f960a035dab452b134f5c92d97c1",
-  "marketBasisPacketSha256": "7eb7164adee76932e9f85a9c1e6e3dd9d9521aeee4e89570b0197cb65a1c1fcb"
+  "missingInputsPacketSha256": "3467b57b139e85114cd7b71fc4096fb6e55175c648a294a4ff4ba1258ceeece9",
+  "marketBasisPacketSha256": "96c3832fee9d3ed3fc5efa5b6fd8fd4a6717056d2ad29a7b51ef657e246d5de0",
+  "reasonedSofrPacketSha256": "0197795ea8d39584d9b5daa2b329d8158847342dafcb7fcfc1c1dc8aad1ebf16"
 }

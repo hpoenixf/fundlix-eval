@@ -5,6 +5,8 @@ import { freezeCoverageExtension } from './coverage-extension.mjs';
 import { freezeOriginalLookup } from './original-lookup.mjs';
 import { freezeMissingInputs } from './missing-inputs.mjs';
 import { freezeMarketBasis } from './market-basis.mjs';
+import { freezeReasonedSofr } from './reasoned-sofr.mjs';
+import { reportingPolicy, sourceReviewAccess } from './report-preparation.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const policy = read('./selection-plan.json');
@@ -13,11 +15,13 @@ const byId = (a, b) => a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0;
 
 export function selectionReadiness(plan = policy) {
   const packet = freezeCalibration();
+  const reasonedSofr = freezeReasonedSofr();
   const packetsByBinding = {
     coveragePacketSha256: freezeCoverageExtension(),
     originalLookupPacketSha256: freezeOriginalLookup(),
     missingInputsPacketSha256: freezeMissingInputs(),
-    marketBasisPacketSha256: freezeMarketBasis()
+    marketBasisPacketSha256: freezeMarketBasis(),
+    reasonedSofrPacketSha256: reasonedSofr
   };
   const supplemental = Object.values(packetsByBinding);
   const bindings = Object.fromEntries(Object.entries(packetsByBinding)
@@ -27,19 +31,20 @@ export function selectionReadiness(plan = policy) {
       categories.some(group => plan.quotas[group] !== 5)) {
     throw Error('PAIRED_SELECTION_PLAN_MISMATCH');
   }
-  // Do not read historical scores. The existing packet owns the question,
-  // rubric and cutoff checks, including exclusion of later evidence.
+  // Do not read historical scores. The rehearsal still owns its original
+  // cutoff evidence; the shortlist selects the explicitly revised SOFR rubric.
   const setupPairs = packet.planned.filter(row => row.arm === 'matched-evidence');
-  const paired = [...setupPairs, ...supplemental.flatMap(({ planned }) =>
-    planned.filter(row => row.arm === 'matched-evidence'))];
+  const [replacementSofr] = reasonedSofr.book.cases;
+  const paired = [...setupPairs.filter(row => row.caseId !== replacementSofr.id),
+    ...supplemental.flatMap(({ planned }) => planned.filter(row => row.arm === 'matched-evidence'))];
   const byCase = new Map(paired.map(row => [row.caseId, row]));
   if (byCase.size !== paired.length) throw Error('PAIRED_SELECTION_DUPLICATE_PACKET_CASE');
-  const inventory = [...new Set(setupPairs.map(row => row.group))]
+  const inventory = new Set([...new Set(setupPairs.map(row => row.group))]
     .flatMap(group => read('../' + group + '/cases.json').cases.map(row => row.id))
-    .concat(supplemental.flatMap(({ book }) => book.cases.map(row => row.id)));
+    .concat(supplemental.flatMap(({ book }) => book.cases.map(row => row.id))));
   const seen = new Set(), candidates = [], excluded = [];
-  for (const { caseId, categories: labels, coverage, reason } of [...plan.proposals].sort(byId)) {
-    if (!inventory.includes(caseId) || seen.has(caseId))
+  for (const { caseId, categories: labels, coverage } of [...plan.proposals].sort(byId)) {
+    if (!inventory.has(caseId) || seen.has(caseId))
       throw Error('PAIRED_SELECTION_UNKNOWN_OR_DUPLICATE_ID');
     seen.add(caseId);
     const unique = [...new Set(labels)];
@@ -53,11 +58,13 @@ export function selectionReadiness(plan = policy) {
     }
     const { cutoff, group, sources, caseVersion, rubricVersion, questionSha256, scoringSha256,
       evidenceSha256 } = byCase.get(caseId);
+    const sourceAccess = sourceReviewAccess(caseId, sources);
     candidates.push({
-      caseId, category: unique[0], sourceFamily: group, coverage, reason,
+      caseId, category: unique[0], sourceFamily: group, coverage,
       cutoff, caseVersion, rubricVersion, questionSha256, scoringSha256, evidenceSha256,
       evidence: sources.map(({ id, knownBy, url, locator, textSha256 }) =>
-        ({ id, knownBy, url, locator, textSha256 }))
+        ({ id, knownBy, url, locator, textSha256 })),
+      ...(sourceAccess ? { sourceAccess } : {})
     });
   }
   const selected = [], usedFamilies = new Set();
@@ -85,8 +92,9 @@ export function selectionReadiness(plan = policy) {
     state: strata.some(row => row.missing > 0) || missingCoverage.length
       ? 'underfilled' : 'awaiting-independent-freeze',
     frozen: false, formalRunAuthorized: false,
+    reportingPolicy: reportingPolicy(),
     selected, strata, missingCoverage,
-    unclassifiedPublicProbeIds: inventory.filter(id => !seen.has(id)).sort(),
+    unclassifiedPublicProbeIds: [...inventory].filter(id => !seen.has(id)).sort(),
     excludedProposals: excluded.sort(byId),
     rights: { scope: 'existing public facts and short paraphrases only',
       fullPageRepublicationAssumed: false, fullBenchmarkReview: 'not-completed' },

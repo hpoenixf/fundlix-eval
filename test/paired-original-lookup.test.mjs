@@ -5,12 +5,12 @@ import { freezeCalibration } from '../examples/evidence/paired-calibration/packe
 import { freezeCoverageExtension } from '../examples/evidence/paired-calibration/coverage-extension.mjs';
 import { freezeOriginalLookup } from '../examples/evidence/paired-calibration/original-lookup.mjs';
 
-test('new pairs bind source, cutoff and rubric without changing either existing packet', () => {
+test('lookup pairs bind source, cutoff and rubric with the revised coverage packet', () => {
   const setup = freezeCalibration();
   const first = freezeCoverageExtension();
   const next = freezeOriginalLookup();
   assert.equal(setup.packetSha256, '46b417f4e9fc04f8e0dd9d9ec13ad92a89c5dda414fb0a7aad0061c275ddd080');
-  assert.equal(first.packetSha256, 'fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2');
+  assert.equal(first.packetSha256, '4c2107e444f533414c571545350b6f420396e4d9ec67dd7367c358f5ba44b7a2');
   assert.equal(next.packetSha256, '49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4');
   const groups = [setup, first, next].flatMap(({ planned }) =>
     planned.filter(row => row.arm === 'matched-evidence').map(row => row.group));

@@ -6,13 +6,13 @@ import { freezeCoverageExtension } from '../examples/evidence/paired-calibration
 import { freezeOriginalLookup } from '../examples/evidence/paired-calibration/original-lookup.mjs';
 import { freezeMissingInputs } from '../examples/evidence/paired-calibration/missing-inputs.mjs';
 
-test('each new pair keeps its exact original evidence separate and prior packet hashes unchanged', () => {
+test('each new pair keeps its exact original evidence and binds the post-review revisions', () => {
   const bundles = [freezeCalibration(), freezeCoverageExtension(), freezeOriginalLookup(), freezeMissingInputs()];
   assert.deepEqual(bundles.map(({ packetSha256 }) => packetSha256), [
     '46b417f4e9fc04f8e0dd9d9ec13ad92a89c5dda414fb0a7aad0061c275ddd080',
-    'fed15435042c0170ba51956fc003d7aed27b98d1e6335f035d555e3e12834aa2',
+    '4c2107e444f533414c571545350b6f420396e4d9ec67dd7367c358f5ba44b7a2',
     '49c5bf31c6e5283f39fef31fef65fc9c79b5ce36379defc904a50aa7eb48fee4',
-    '4282af716c95f46fe00eb9b29fcfb66739d4f960a035dab452b134f5c92d97c1'
+    '3467b57b139e85114cd7b71fc4096fb6e55175c648a294a4ff4ba1258ceeece9'
   ]);
   const matched = bundles.flatMap(({ planned }) => planned.filter(row => row.arm === 'matched-evidence'));
   assert.equal(new Set(matched.map(row => row.group)).size, 12);
@@ -48,14 +48,15 @@ test('fixed evidence allows competing outcomes for the three missing inputs, but
   const scores = answers => evaluate(book, {
     schema: 'fundlix-eval-answers@1',
     answers: answers.map((answer, i) => ({
-      caseId: book.cases[i].id, caseVersion: '1', rubricVersion: '1', status: 'completed', answer
+      caseId: book.cases[i].id, caseVersion: book.cases[i].version, rubricVersion: book.cases[i].rubric.version, status: 'completed', answer
     }))
   }).results.map(row => row.verdict);
   const u = 'Uninsured deposits: ', c = 'TIPS coupon: ', d = 'Qualified dividend: ';
   const p = '2025 standard Part B premium: ';
   assert.deepEqual(scores([
-    u + 'not determinable without ownership records', c + 'not determinable without the adjusted principal',
-    d + 'not determinable without eligible holding days', p + 'USD 185.00 per month'
+    'The two balances do not establish the uninsured amount since coverage depends on how the accounts are legally owned.',
+    'The original face amount does not establish the coupon because the inflation-adjusted principal is unknown.',
+    'The payer’s reported amount is not enough because the taxpayer’s holding period has not been established.', p + 'USD 185.00 per month'
   ]), ['pass', 'pass', 'pass', 'pass']);
   assert.deepEqual(scores([
     u + 'USD 50000', c + 'USD 100.00', d + 'USD 500', p + 'USD 257.00 per month'

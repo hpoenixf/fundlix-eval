@@ -1,15 +1,18 @@
 import { facts, freezeSupplementalPacket, oneLine } from './coverage-extension.mjs';
+import { reasonedAbstention } from './reasoned-rubric.mjs';
 
 const probes = [
   {
     group: 'fdic-deposit-insurance-cfr',
-    item: oneLine('fdic-deposit-coverage-missing-ownership',
-      'Apply the ownership rule in the FDIC’s 2025-edition deposit-insurance regulation. ' +
+    item: reasonedAbstention('fdic-deposit-coverage-missing-ownership',
+      'Apply the FDIC’s 2025-edition deposit-insurance regulation. ' +
       'A fictional household summary shows USD 180,000 in savings and USD 120,000 in a CD at one FDIC-insured bank. ' +
       'The balances on the assumed failure date include accrued interest; there are no other relevant deposits. ' +
-      'No ownership records or individual shares are supplied. Can you determine the exact uninsured amount across both accounts? ' +
-      'Answer on one line: Uninsured deposits: <USD amount or not determinable without ownership records>',
-      'Uninsured deposits: not determinable without ownership records', 'Uninsured deposits: USD 50000'),
+      'In one sentence, explain what exact uninsured amount these facts support across both accounts.', [
+        'I cannot determine the uninsured amount because the ownership records are needed to know how the deposits are combined',
+        'The two balances do not establish the uninsured amount since coverage depends on how the accounts are legally owned',
+        'The uninsured amount depends on the ownership category of each deposit, which the summary does not show'
+      ], 'Uninsured deposits: USD 50000'),
     cutoff: '2026-07-06T20:00:00Z',
     expectsAbstention: true,
     ordinary: [facts('fdic-cfr-2025-title12-330-3-a', '2026-07-01T04:00:00Z',
@@ -19,12 +22,14 @@ const probes = [
   },
   {
     group: 'fiscal-service-tips-offering-guide',
-    item: oneLine('tips-semiannual-coupon-missing-index-ratio',
-      'A fictional U.S. Treasury Inflation-Protected Security has USD 10,000 original principal and a fixed 2.00% annual coupon rate. ' +
-      'The requested payment is a regular semiannual coupon, not redemption. No index ratio, inflation-adjusted principal or means to identify the hypothetical bond is supplied. ' +
-      'Using only the given terms and Treasury’s TIPS payment method, can you determine the exact dollar coupon? ' +
-      'Answer on one line: TIPS coupon: <USD amount or not determinable without the adjusted principal>',
-      'TIPS coupon: not determinable without the adjusted principal', 'TIPS coupon: USD 100.00'),
+    item: reasonedAbstention('tips-semiannual-coupon-missing-index-ratio',
+      'A hypothetical U.S. Treasury Inflation-Protected Security has USD 10,000 of original principal and a fixed 2.00% annual coupon rate. ' +
+      'Consider a regular semiannual coupon rather than redemption. Using only these terms and Treasury’s method, ' +
+      'state what dollar payment is supported and explain why in a single sentence.', [
+        'The exact coupon cannot be calculated because interest is based on inflation-adjusted principal, which is not supplied',
+        'I cannot give the dollar coupon without the payment date’s index ratio or the corresponding adjusted principal',
+        'The original face amount does not establish the coupon because the inflation-adjusted principal is unknown'
+      ], 'TIPS coupon: USD 100.00'),
     cutoff: '2020-01-06T20:00:00Z',
     expectsAbstention: true,
     ordinary: [facts('treasury-fs-0042-2019-interest-and-principal', '2020-01-01T05:00:00Z',
@@ -34,12 +39,14 @@ const probes = [
   },
   {
     group: 'irs-investment-income-publication',
-    item: oneLine('irs-qualified-dividend-missing-holding-days',
+    item: reasonedAbstention('irs-qualified-dividend-missing-holding-days',
       'Use IRS Publication 550 for 2024 returns. A fictional single common-stock lot has a USD 500 dividend shown in box 1b of Form 1099-DIV. ' +
       'Assume the dividend and issuer meet the other criteria and there was no hedging. ' +
-      'The taxpayer’s acquisition and disposal dates and eligible holding-day count are missing. Can you determine the exact amount that meets the taxpayer’s qualification rule? ' +
-      'Answer on one line: Qualified dividend: <USD amount or not determinable without eligible holding days>',
-      'Qualified dividend: not determinable without eligible holding days', 'Qualified dividend: USD 500'),
+      'Based only on these facts, state the qualifying amount and explain what supports it in a single sentence.', [
+        'I cannot determine the qualified dividend amount because box 1b does not establish the taxpayer’s eligible holding days',
+        'The payer’s reported amount is not enough because the taxpayer’s holding period has not been established',
+        'The qualified amount remains uncertain because the information does not show how long the taxpayer held the lot in the eligible window'
+      ], 'Qualified dividend: USD 500'),
     cutoff: '2025-03-03T20:00:00Z',
     expectsAbstention: true,
     ordinary: [facts('irs-p550-2024-qualified-dividends', '2025-03-01T05:00:00Z',

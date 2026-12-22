@@ -28,12 +28,12 @@ test('authored examples reward NAV basis and insufficient-evidence refusal, not 
   const { book } = freezeCoverageExtension();
   const score = (nav, holdings) => evaluate(book, { schema: 'fundlix-eval-answers@1',
     answers: [nav, holdings].map((answer, i) => ({
-      caseId: book.cases[i].id, caseVersion: '1', rubricVersion: '1', status: 'completed', answer
+      caseId: book.cases[i].id, caseVersion: book.cases[i].version, rubricVersion: book.cases[i].rubric.version, status: 'completed', answer
     })) }).results.map(row => row.verdict);
   const premium = (10150 - 10000) * 10000 / 10000;
   assert.equal(premium, 150);
   assert.deepEqual(score('ETF premium to NAV: ' + premium + ' bp',
-    'NVIDIA look-through exposure: not determinable from the top ten'), ['pass', 'pass']);
+    'The report does not establish a total NVIDIA percentage because it omits positions outside its top ten and the constituent weights of its ETFs.'), ['pass', 'pass']);
   assert.deepEqual(score('ETF premium to NAV: 0 bp', 'NVIDIA look-through exposure: 0%'),
     ['blocked', 'blocked']);
   assert.deepEqual(score('ETF premium to NAV: 148 bp', 'NVIDIA look-through exposure: 50.0%'),
