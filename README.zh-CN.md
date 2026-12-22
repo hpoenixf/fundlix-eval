@@ -102,6 +102,9 @@ node bin/fundlix-eval.mjs batch matrix examples/native/v1.4-cli-cases-v2.json \
 - [贡献规则](CONTRIBUTING.md)：用 `/claim` 认领，等确认再开始；欢迎 AI 辅助，提 PR 时附上本地测试证据。
 - [新人任务板](https://github.com/hpoenixf/fundlix-eval/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)：30 个名额，9 个简单或文档任务、12 个中等任务、9 个功能任务。它们不是 [#4](https://github.com/hpoenixf/fundlix-eval/issues/4) 的 30 道评测题。
 
+
+**Fork PR 显示待批准？** **Awaiting approval** 是 GitHub 在等有权限的维护者[放行这次 CI](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)，不代表你的测试失败。保留原 PR，附上本地命令、Node 版本、结果和可见的工作流链接，不必重开 PR 或空提交催跑。只看当前提交的检查结果；放行不等于通过或合并。
+
 [查看 Fundlix 和 OpenCode 使用 Luna 的 30 题实测对照](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/AGENTS-COMPARISON.md)
 
 ## 常见问题

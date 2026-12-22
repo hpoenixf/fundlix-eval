@@ -19,12 +19,4 @@ Pick one [open starter issue](https://github.com/hpoenixf/fundlix-eval/issues?q=
 
 External code contributions normally use a fork and do not need write access to this repository. Forking is not necessary to report an issue or review a PR. After a merge, keeping the fork is up to you. / 外部代码贡献默认走 fork，无需原仓写权限。反馈 Issue 或参与评审不必 fork；合并后是否保留 fork 自行决定。
 
-### When GitHub is waiting for a maintainer / CI 显示待批准时
-
-A fork PR can show **Awaiting approval** before GitHub has run Package CI. This is not a test failure. Leave the PR open and keep your local test result, Node version, and the workflow link (if shown) in that PR. You do not need to recreate the PR, ask for write access, or push a change just to restart CI.
-
-如果 fork PR 显示 **Awaiting approval**，先留在原 PR，附上自测结果、Node 版本和可见的工作流链接。待批准不是测试失败，不必重开 PR、申请写权限或空提交催跑。
-
-Maintainers: use [GitHub’s standard fork workflow approval](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks) only after reviewing the current diff and confirming the exact commit/run. Read back the check on that commit. An approval is not a successful test, and a result for an earlier commit does not validate a later one. Merge is a separate decision. / 维护者核对当前改动、提交和运行记录后按 GitHub 官方入口处理。放行不等于通过；旧提交结果不能验证新提交；是否合并另行判断。
-
 **Maintainers:** only label bounded, keyless, independently testable tasks `good first issue`. Review ambiguous claims manually, never reassign someone's work silently. The claim job runs only trusted default-branch code, uses narrowly scoped issue metadata permissions and never approves CI, merges a PR or deploys anything. Simulate locally with `node --test test/starter-claim.test.mjs`. A local pass is not proof of a live GitHub assignment.
