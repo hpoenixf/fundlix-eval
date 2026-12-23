@@ -1,5 +1,22 @@
 # Observed maintainer replays
 
+## OpenCode and Pi with published Eval 0.7.5
+
+On 2026-12-23 a maintainer tested the Linux x86-64/glibc recipe on Node 24.24.0, npm 11.21.3 and Python 3.12.16, based on Eval `3c89739`. No upstream files were edited. Both the public OpenCode 1.19.6 and Pi 1.11.0 projects are MIT-licensed. The fixture and the answers below were authored here, not copied from either project.
+
+| CLI | Control | Native exit | Local POSTs | Captured answer SHA-256 (prefix) | Installed Eval 0.7.5 |
+| --- | --- | ---: | ---: | --- | --- |
+| OpenCode 1.19.6 | Correct NAV | 0 | 2 | `a5fc6be7d2c1` | pass (1/1) |
+| OpenCode 1.19.6 | Wrong NAV | 0 | 2 | `72c6c728226d` | fail (0/1) |
+| Pi 1.11.0 | Correct NAV | 0 | 1 | `a5fc6be7d2c1` | pass (1/1) |
+| Pi 1.11.0 | Wrong NAV | 0 | 1 | `72c6c728226d` | fail (0/1) |
+
+Two installs from an empty npm cache ran in parallel against the public registry: the locked scorer took 20.56 s and the two clients using the general OpenCode package took 65.12 s. Preflight took 1.36 s; the four-row replay took 13.40 s. A second empty workspace reused those cached artifacts **offline**, choosing only `opencode-linux-x64`, the exact binary dependency declared by `opencode-ai`. The scorer and two clients installed in 0.46 s and 8.92 s respectively, preflight took 1.33 s, and replay took 13.60 s. The two OpenCode executables matched byte for byte; every answer digest, native exit, POST count and verdict matched between recipes. These are not comparable cold-install timings.
+
+Selecting the actual Linux binary reduced the two-client `node_modules` regular-file payload from 556,843,802 to 340,989,215 bytes on this machine, about **206 MiB** less. This is installed file content, not network traffic, npm cache size or filesystem allocation. Other CPUs may need the baseline binary instead. Both adapters reuse the same question, local endpoint and scorer; the OpenCode and Pi answer extractors occupy 11 and 15 physical lines respectively in `replay.py` (function definition through return, excluding shared transport, setup and scoring). These are not the total lines required to support arbitrary questions.
+
+Both processes exited successfully on the intentionally wrong answer: checking exit status alone misses the distinction. Four receipts are not four investments or model calls; one fictional question and two authored answers traversed two installed clients. No live inference, adoption, independent reader run, or kernel-level egress isolation was verified. Aider was not rerun for this scorer version.
+
 ## OpenCode and Pi with published Eval 0.6.1
 
 On 2026-12-22, the maintainer used a new Linux x64 checkout (baseline `d88a4f4`), Node 24.24.0, and Python 3.12.16. The official public npm registry supplied `opencode-ai@1.19.6` (MIT), `@earendil-works/pi-coding-agent@1.11.0` (MIT), and `@fundlix/eval@0.6.1` (MIT). The package lock pins the scoring artifact's registry integrity. Preflight confirmed all three exact versions in 2.45 s without a model fixture or credential.

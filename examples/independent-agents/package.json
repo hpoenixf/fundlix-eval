@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "replay:pi": "python3 replay.py --opencode .replay-work/npm-pair/node_modules/opencode-linux-x64/bin/opencode --pi .replay-work/npm-pair/node_modules/.bin/pi --work-dir .replay-work"
+  },
   "dependencies": {
-    "@fundlix/eval": "0.6.1"
+    "@fundlix/eval": "0.7.5"
   }
 }

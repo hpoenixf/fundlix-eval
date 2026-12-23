@@ -1,6 +1,6 @@
 # Connect two independent CLI agents to Eval
 
-This is a transport exercise, not a comparison of model quality. Run a real OpenCode process and either Aider or Pi, installed separately from their upstream releases. A disposable localhost service deliberately sends a correct and an incorrect answer through them. An installed copy of `@fundlix/eval@0.6.1` scores the answer **captured from each program**, not a string substituted by the scorer. Both native processes can exit zero even when Eval correctly rejects the wrong NAV.
+This is a transport exercise, not a comparison of model quality. Run a real OpenCode process and either Aider or Pi, installed separately from their upstream releases. A disposable localhost service deliberately sends a correct and an incorrect answer through them. An installed copy of `@fundlix/eval@0.7.5` scores the answer **captured from each program**, not a string substituted by the scorer. Both native processes can exit zero even when Eval correctly rejects the wrong NAV.
 
 - [OpenCode](https://github.com/anomalyco/opencode/releases/tag/v1.19.6) 1.19.6 (MIT), published as `opencode-ai`. The adapter extracts the assistant text event and checks the stop event from machine-readable output.
 - [Aider](https://github.com/Aider-AI/aider/releases/tag/v0.86.0) 0.86.0 (Apache-2.0), published as `aider-chat`. The adapter captures the unique complete answer line in plain, noninteractive ask output. This deliberately narrow parser is specific to the fixture, not a general Aider transcript parser.
@@ -22,16 +22,16 @@ python3 replay.py \
 
 ### npm-only alternative to installing Aider
 
-Use the same pinned OpenCode and Eval packages as above. Install Pi instead of running the two `uv` commands; then choose only one second client:
+Start in this example directory on Linux x86-64 with glibc, Node 24, Python 3 and a CPU supported by OpenCode's standard Linux binary. No global CLI or `uv` is needed:
 
 ```sh
-mkdir -p .replay-work/pi
-npm install --prefix .replay-work/pi --ignore-scripts --no-audit --no-fund --save-exact @earendil-works/pi-coding-agent@1.11.0
-python3 replay.py \
-  --opencode .replay-work/opencode/node_modules/opencode-linux-x64/bin/opencode \
-  --pi .replay-work/pi/node_modules/.bin/pi --work-dir .replay-work --preflight
-# If all three checks are ready, rerun the same command without --preflight.
+npm ci --ignore-scripts --no-audit --no-fund
+npm install --prefix .replay-work/npm-pair --ignore-scripts --no-audit --no-fund --save-exact opencode-linux-x64@1.19.6 @earendil-works/pi-coding-agent@1.11.0
+npm run --silent replay:pi -- --preflight
+npm run --silent replay:pi
 ```
+
+The first two commands install public releases; the other two use the local fixture. Stop if preflight does not say `ready: true`. The Linux binary is the same one declared by `opencode-ai@1.19.6`, without installing an unused second binary for older CPUs. The final command emits four JSON result rows on stdout. You can still pass explicit client paths to `replay.py` for Aider, a baseline OpenCode binary, or a custom installation. [What changed in the readback?](OBSERVED.md#opencode-and-pi-with-published-eval-075)
 
 You can also append `--preflight` to the Aider command. It runs only the clients' version commands and loads the pinned installed Eval scorer. The JSON names the failing component without starting the fixture or reading secrets. An unpinned prerelease is not accepted as the pinned client.
 

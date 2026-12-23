@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const pinnedEval = JSON.parse(await readFile(join(here, '..', 'examples', 'independent-agents', 'package.json'), 'utf8')).dependencies['@fundlix/eval'];
 const py = 'python3';
 const exec = promisify(execFile);
 const supported = process.platform !== 'win32' && spawnSync(py, ['--version']).status === 0;
@@ -92,7 +93,7 @@ async function replay(t, { inject = false, missingAider = false, preflight = fal
     copyFile(join(examples, 'score.mjs'), join(root, 'score.mjs')),
     copyFile(join(here, '..', 'src', 'evaluate.mjs'), join(core, 'src', 'evaluate.mjs')),
     copyFile(join(examples, 'package.json'), join(root, 'package.json')),
-    writeFile(join(core, 'package.json'), JSON.stringify({ name: '@fundlix/eval', version: wrongScorer ? '0.0.0' : '0.6.1', exports: { './core': './src/evaluate.mjs' } })),
+    writeFile(join(core, 'package.json'), JSON.stringify({ name: '@fundlix/eval', version: wrongScorer ? '0.0.0' : pinnedEval, exports: { './core': './src/evaluate.mjs' } })),
     ...(inject ? [writeFile(wrapper, timeoutControl)] : [])
   ]);
   const args = [
@@ -119,7 +120,7 @@ async function replay(t, { inject = false, missingAider = false, preflight = fal
 
 function checkScored(row, expected) {
   assert.equal(row.nativeExit, 0);
-  assert.equal(row.scorerVersion, '0.6.1');
+  assert.equal(row.scorerVersion, pinnedEval);
   assert.equal(row.loopbackRequests, 1);
   assert.match(row.answerSha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(row.eval, { verdict: expected, points: expected === 'pass' ? 1 : 0, maximum: 1 });
@@ -182,7 +183,7 @@ test('preflight verifies the installed scorer and exact clients without any mode
     assert.equal(report.loopbackModelCalls, 0);
     assert.equal(report.nativeAnswersCaptured, 0);
     assert.deepEqual(report.checks.map(r => [r.name, r.ready, r.observed]),
-      [['eval', true, '0.6.1'], ['opencode', true, '1.19.6'], ['aider', true, '0.86.0']]);
+      [['eval', true, pinnedEval], ['opencode', true, '1.19.6'], ['aider', true, '0.86.0']]);
   });
 
 test('preflight separates missing or mismatched clients and a wrong scorer cannot earn a scoring receipt',
