@@ -12,10 +12,10 @@
 
 在空目录只装一次，不用克隆仓库。安装需要访问 npm，下面都用同一个本地命令离线运行，先看六道合成题的评分。
 
-如果 0.7.1 尚未发布到 npm，可在已审查的 0.7.1 源码检出目录运行 `npm pack --ignore-scripts`，再到空消费目录执行 `npm install --save-exact --ignore-scripts /绝对路径/fundlix-eval-0.7.1.tgz`。跳过下面的 npm 在线安装命令，后续命令相同。
+如果 0.7.2 尚未发布到 npm，可在已审查的 0.7.2 源码检出目录运行 `npm pack --ignore-scripts`，再到空消费目录执行 `npm install --save-exact --ignore-scripts /绝对路径/fundlix-eval-0.7.2.tgz`。跳过下面的 npm 在线安装命令，后续命令相同。
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.1
+npm install --save-exact --ignore-scripts @fundlix/eval@0.7.2
 cli=./node_modules/.bin/fundlix-eval
 "$cli"
 ```

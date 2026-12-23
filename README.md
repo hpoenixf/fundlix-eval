@@ -12,10 +12,10 @@
 
 Install once in an empty directory; no checkout is needed. The package download needs npm access. Everything below runs offline using the installed command, starting with a six-case scorecard.
 
-If the 0.7.1 tag has not yet published to npm, run `npm pack --ignore-scripts` in the reviewed 0.7.1 source checkout, then install the tarball from your empty consumer directory with `npm install --save-exact --ignore-scripts /absolute/path/fundlix-eval-0.7.1.tgz`. Skip the registry install line below; the remaining commands are identical.
+If the 0.7.2 tag has not yet published to npm, run `npm pack --ignore-scripts` in the reviewed 0.7.2 source checkout, then install the tarball from your empty consumer directory with `npm install --save-exact --ignore-scripts /absolute/path/fundlix-eval-0.7.2.tgz`. Skip the registry install line below; the remaining commands are identical.
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.1
+npm install --save-exact --ignore-scripts @fundlix/eval@0.7.2
 cli=./node_modules/.bin/fundlix-eval
 "$cli"
 ```
