@@ -11,7 +11,7 @@ only its supplied excerpt actually names SOFR. Its strict grader also expects a 
 that the question never states. Use the original only to reproduce the historical rehearsal,
 not to attribute a difference between its arms to retrieval or reasoning.
 
-For a **new** rehearsal select revision 2: `node "$p" --revision 2 packet` (or `demo`,
+To reproduce the corrected-question rehearsal, select revision 2: `node "$p" --revision 2 packet` (or `demo`,
 `negative-control`, or `score observations.json` after the flag). Both SOFR arms now name
 the same series and effective date, and give the same alternative forms for “published” and
 “not yet published,” without telling the reader which is correct or supplying a rate.
@@ -19,6 +19,16 @@ Nothing changed in the BLS or SEC questions, source eligibility, rubrics, or den
 The original revision remains the no-flag default. Receipts from different revisions are
 rejected rather than silently pooled. This repairs the **question**, not the limitations of
 a strict output grader or the need for real observed answers.
+
+For a **new** rehearsal use `node "$p" --revision 3 packet` (or `demo`,
+`negative-control`, or `score observations.json`). Revision 3 keeps revision 2's
+questions, cutoffs and sources, and versions the rubric separately. Each question
+asks for one answer line. In revision 2, both “2.9%” and “9.9%” on separate
+lines with the required CPI labels could be marked correct just because the first
+line matched. Revision 3 requires a single matching line after trimming surrounding
+whitespace; it does not strip terminal punctuation. Missing answers are still
+unknown, and evidence and citation checks are unchanged. Use the same revision
+for freezing and scoring. Existing packets and receipts are not migrated.
 
 From the repository root with Node.js 22 or later:
 

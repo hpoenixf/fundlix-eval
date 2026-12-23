@@ -195,8 +195,49 @@ test('revision 2 names the target and gives a neutral answer contract in both ar
   const cli = (...args) => JSON.parse(execFileSync(process.execPath, [entry, ...args]));
   assert.deepEqual(cli('--revision', '2', 'packet'), fixed);
   assert.deepEqual(cli('--revision', '2', 'demo'), report);
-  assert.throws(() => freezeCalibration(3), /CALIBRATION_REVISION/);
-  const invalid = spawnSync(process.execPath, [entry, '--revision', '3', 'packet'], { encoding: 'utf8' });
+  assert.throws(() => freezeCalibration(4), /CALIBRATION_REVISION/);
+  const invalid = spawnSync(process.execPath, [entry, '--revision', '4', 'packet'], { encoding: 'utf8' });
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /^CALIBRATION_REVISION/);
+});
+
+test('v3 enforces the requested one-answer contract without silently regrading v2', () => {
+  const old = freezeCalibration(2), strict = freezeCalibration(3);
+  assert.notEqual(strict.packetSha256, old.packetSha256);
+  assert.deepEqual(strict.retrievalPools, old.retrievalPools);
+  for (const [i, before] of old.planned.entries()) {
+    const after = strict.planned[i];
+    const { rubricVersion, scoringSha256, ...same } = after;
+    assert.equal(rubricVersion, '2');
+    assert.notEqual(scoringSha256, before.scoringSha256);
+    assert.deepEqual({ ...same, scoringSha256: before.scoringSha256, rubricVersion: before.rubricVersion }, before);
+  }
+  const questions = [
+    ['cpi-u-basis', 'CPI-U 2024-12 YoY unadjusted: 2.9%', 'CPI-U 2024-12 YoY unadjusted: 9.9%'],
+    ['berkshire-liquidity', 'BRK.A 2024-12-31 Insurance and Other gross: 330805 USD million',
+      'BRK.A 2024-12-31 Insurance and Other gross: 1 USD million'],
+    ['sofr-release-vintage', 'SOFR 2025-01-03: not yet published', 'SOFR 2025-01-03: 5.50 percent']
+  ];
+  for (const [group, right, wrong] of questions) {
+    const grade = (revision, answer) => {
+      const input = demoObservations(revision);
+      const task = strict.planned.find(r => r.arm === 'matched-evidence' && r.group === group);
+      input.rows.find(r => r.arm === task.arm && r.caseId === task.caseId).answer = answer;
+      return get(scoreCalibration(input, revision), 'matched-evidence', group);
+    };
+    assert.equal(grade(2, right + '\n' + wrong).correct, true);
+    assert.equal(grade(3, '  ' + right + '\r\n').correct, true);
+    for (const answer of [wrong, right + '。', right + '.', right + '\n' + wrong, wrong + '\r\n' + right,
+      right + '\u0085' + wrong, right + '\u2028' + wrong, right + '\u2029' + wrong]) {
+      const row = grade(3, answer);
+      assert.equal(row.correct, false);
+      if (group === 'sofr-release-vintage') assert.equal(row.appropriateAbstention, false);
+    }
+  }
+  assert.throws(() => scoreCalibration(demoObservations(2), 3), /CALIBRATION_RECEIPT_BINDING/);
+  assert.throws(() => scoreCalibration(demoObservations(3), 2), /CALIBRATION_RECEIPT_BINDING/);
+  assert.equal(freezeNegativeControl(3).ordinaryPacketSha256, strict.packetSha256);
+  const demo = scoreCalibration(demoObservations(3), 3);
+  assert.deepEqual([demo.planned, demo.comparablePairs], [6, 1]);
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath, [entry, '--revision', '3', 'demo'])), demo);
 });

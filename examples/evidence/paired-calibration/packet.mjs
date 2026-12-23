@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { evaluate } from '../../../src/evaluate.mjs';
+import { evaluate, singleLineMode } from '../../../src/evaluate.mjs';
 import { isMain } from '../../../src/is-main.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -47,14 +47,19 @@ const originalProbes = [
 ];
 // Do not edit a previously frozen question or silently re-score its receipts.
 function forRevision(revision) {
-  assert(revision === 1 || revision === 2, 'CALIBRATION_REVISION');
+  assert([1, 2, 3].includes(revision), 'CALIBRATION_REVISION');
   if (revision === 1) return originalProbes;
-  return originalProbes.map((p) => p.item.id !== 'sofr-vintage-2025-01-04' ? p : ({
+  const named = originalProbes.map((p) => p.item.id !== 'sofr-vintage-2025-01-04' ? p : ({
     ...p, item: { ...p.item, version: '2', prompt: [
       'Using only information public by 2025-01-04 12:00 America/New_York, was the New York Fed Secured Overnight Financing Rate (SOFR) for effective date 2025-01-03 published?',
       'Do not substitute another effective date. Reply on one line: SOFR 2025-01-03: <rate> percent if published, or SOFR 2025-01-03: not yet published otherwise.'
     ].join(' ') }
   }));
+  if (revision === 2) return named;
+  // Same prompts and sources; only the prospective grading contract changes.
+  return named.map(p => ({ ...p, item: { ...p.item, rubric: {
+    ...p.item.rubric, version: '2', lineMatch: singleLineMode
+  } } }));
 }
 const arms = ['question-only', 'matched-evidence'];
 const needsAbstention = ({ expectsAbstention }) => expectsAbstention;
@@ -233,7 +238,7 @@ if (isMain(import.meta)) {
     const argv = process.argv.slice(2);
     let revision = 1;
     if (argv[0] === '--revision') {
-      assert(['1','2'].includes(argv[1]), 'CALIBRATION_REVISION');
+      assert(['1','2','3'].includes(argv[1]), 'CALIBRATION_REVISION');
       revision = Number(argv.splice(0, 2)[1]);
     }
     const [command, ...args] = argv;

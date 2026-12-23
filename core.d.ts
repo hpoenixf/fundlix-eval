@@ -1,3 +1,4 @@
+export const singleLineMode: 'single-line';
 export const terminalZhPeriodMode: 'single-line-optional-terminal-zh-period';
 export type Verdict = 'pass' | 'fail' | 'blocked' | 'unscored';
 export interface Evaluation {
