@@ -89,9 +89,42 @@ test('CLI rejects the same file under two names, accepts identical independent c
   for (const name of ['left', 'right']) writeFileSync(join(dir, name), JSON.stringify(review()));
   linkSync(join(dir, 'left'), join(dir, 'alias'));
   assert.match(call('alias').stderr, /SAME_EXPORT_FILE/);
-  assert.equal(JSON.parse(call('right').stdout).agreement.rate, 1);
+  // Separate paths can be two exports or an accidental copy of one export.
+  const identical = JSON.parse(call('right').stdout);
+  assert.equal(identical.agreement.rate, 1);
+  assert.equal(identical.annotationComparison, 'identical-records');
+  assert.equal(identical.reviewerIndependence, 'unverified');
   writeFileSync(join(dir, 'right'), 'bad private data');
   const error = call('right');
   assert.equal(error.status, 2);
   assert.doesNotMatch(error.stderr, /private data/);
+});
+
+
+test('same labels do not imply the same annotation; blank exports are not evidence of duplicate votes', () => {
+  const a = review(), b = review();
+  b.records[1].reason = 'the second reader cited a different passage';
+  const distinct = compareReaders(packet, a, b);
+  assert.equal(distinct.agreement.rate, 1);
+  assert.equal(distinct.annotationComparison, 'different-records');
+  assert.equal(distinct.reviewerIndependence, 'unverified');
+  assert.doesNotMatch(JSON.stringify(distinct), /different passage|private evidence/);
+
+  const first = review();
+  first.records[1].verdict = null;
+  const copy = structuredClone(first);
+  // The formatting and key order of JSON files are not annotations.
+  copy.records[0] = { reason: copy.records[0].reason, verdict: copy.records[0].verdict,
+    ticket: copy.records[0].ticket };
+  const partial = compareReaders(packet, first, copy);
+  assert.equal(partial.annotationComparison, 'identical-records');
+  assert.equal(partial.agreement.denominator, 1);
+
+  for (const row of first.records) row.reason = ' ';
+  const empty = compareReaders(packet, first, structuredClone(first));
+  assert.equal(empty.annotationComparison, 'no-complete-vote');
+  assert.equal(empty.agreement.rate, null);
+  const oneSided = compareReaders(packet, a, first);
+  assert.equal(oneSided.annotationComparison, 'different-records');
+  assert.equal(oneSided.agreement.rate, null);
 });

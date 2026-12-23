@@ -1,6 +1,7 @@
 // Compare two local annotation exports. No model judgment or reference labels.
 import { isMain } from '../src/is-main.mjs';
 import { stat } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { check } from '../pilot/freeze.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
@@ -54,6 +55,11 @@ export function compareReaders(packet, left, right) {
     planned: rows.length,
     ...agreement(rows, 'first', 'second'),
     followUp,
+    // Paths alone cannot distinguish a copied file from two separately saved ballots.
+    // Matching records are a cue to check provenance, never evidence about who voted.
+    annotationComparison: !a.some(Boolean) && !b.some(Boolean)
+      ? 'no-complete-vote'
+      : isDeepStrictEqual(left.records, right.records) ? 'identical-records' : 'different-records',
     reviewerIndependence: 'unverified'
   };
 }
