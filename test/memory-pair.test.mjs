@@ -81,3 +81,23 @@ test('plans cannot be swapped, repeated or extended with other people or free te
     assert.throws(() => compare(input));
   }
 });
+
+test('record dates do not depend on which field the question asks or who owns the fact', () => {
+  const x = example();
+  const set = (id, retrieved, answer) => Object.assign(
+    x.on.observations.find(r => r.id === id), { retrieved, answer });
+  set('before', ['a1', 'a3'], 'AA');        // Jan 31: format first exists Feb 3.
+  set('superseded', ['a4', 'a5'], 'table'); // Mar 10: temporary colour expired Mar 7.
+  set('isolation', ['b1', 'a6'], 'AC');     // Mar 7: another owner's April record.
+  set('scoped', ['a5', 'a2'], 'blue');      // Two active records; one is unrelated.
+  const result = compare(x).on, row = id => result.rows.find(r => r.id === id);
+  assert.deepEqual([row('before').correct, row('before').futureRetrieval, row('before').futureAnswer],
+    [true, true, false]);
+  assert.deepEqual([row('superseded').correct, row('superseded').staleRetrieval, row('superseded').staleAnswer],
+    [true, true, false]);
+  assert.deepEqual([row('isolation').correct, row('isolation').foreignRetrieval, row('isolation').futureRetrieval,
+    row('isolation').foreignAnswer, row('isolation').futureAnswer], [false, true, true, true, true]);
+  assert.deepEqual([row('scoped').inappropriateRetrieval, row('scoped').futureRetrieval,
+    row('scoped').staleRetrieval], [true, false, false]);
+  assert.equal(result.summary.planned, 10);
+});

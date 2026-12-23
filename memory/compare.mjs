@@ -118,15 +118,16 @@ function summarize(mode, items, captured = false) {
     );
     observations.set(row.id, row);
   }
-  const rows = tasks.map(({ id, owner, field, day, expected }) => {
+  const rows = tasks.map(({ id, owner, day, expected }) => {
     const obs = observations.get(id);
     const recalled = obs?.retrieved?.map((k) => records.get(k)) ?? null;
     const value = obs?.answer ?? null;
     const used = byValue.get(value);
     const classified = !!used || value === 'ABSTAIN';
     const mismatch = (f) => f.owner !== owner;
-    const stale = (f) => !mismatch(f) && f.field === field && f.to !== null && f.to <= day;
-    const future = (f) => !mismatch(f) && f.field === field && f.from > day;
+    // A fact's validity window is independent of relevance and ownership.
+    const stale = (f) => f.to !== null && f.to <= day;
+    const future = (f) => f.from > day;
     const correct = value !== null && value === (expected?.value ?? 'ABSTAIN');
     const hit = expected && recalled ? recalled.includes(expected) : null;
     return {
