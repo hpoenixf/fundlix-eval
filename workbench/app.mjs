@@ -1,5 +1,5 @@
 import packets from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson } from './browser-plan.mjs';
+import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -9,18 +9,22 @@ const notice=(text,error=false)=>{el('message').textContent=text;el('message').d
 const preset=()=>packets.find(p=>p.id===el('pack').value);
 const historyKey='fundlix-eval-workbench.counts.v1', limit=20;
 let planGeneration=0,answerGeneration=0,frozen=null,score=null,mem=[];
+let matrixGeneration=0,matrix=null,matrixScore=null;
 function unscore(){answerGeneration++;score=null;el('results').hidden=true;el('rows').replaceChildren();el('metrics').replaceChildren();}
-function invalidate(){planGeneration++;frozen=null;el('frozen').hidden=true;el('questions').replaceChildren();el('score').disabled=true;unscore();}
-async function readFile(input) {
-  const file=input.files[0];
+function invalidate(){planGeneration++;frozen=null;invalidateMatrix();el('matrix-plan').disabled=true;el('frozen').hidden=true;el('questions').replaceChildren();el('score').disabled=true;unscore();}
+async function readJsonFile(file) {
   if(!file) throw Error('请先选取 JSON 文件。');
   if(file.size>2*1024*1024) throw Error('单个文件不能超过 2 MiB。');
   try { return JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())); }
   catch { throw Error('文件不是有效的 UTF-8 JSON。'); }
 }
+const readFile=input=>readJsonFile(input.files[0]);
 function changeSource(){
   invalidate();
   const p=preset();el('custom').hidden=!!p;
+  const sampleOption=Array.from(el('matrix-source').options).find(option=>option.value==='sample');
+  sampleOption.disabled=!(p?.samples?.length>=2);
+  el('matrix-source').value=sampleOption.disabled?'manual':'sample';changeMatrixSource();
   el('count').value=p?p.book.cases.length:'';el('count').placeholder='全部';
   if(p)el('count').max=p.book.cases.length;else el('count').removeAttribute('max');
   el('book-file').value='';el('strata-file').value='';el('selection-file').value='';el('count').disabled=false;el('seed').disabled=false;el('strata-file').disabled=false;
@@ -73,10 +77,10 @@ el('freeze').onclick=async()=>{
     const strata=imported?null:el('strata-file').files.length?await readFile(el('strata-file')):{schema:'fundlix-eval-strata@1',strata:[{id:'workbench',count,candidates:all.map(c=>c.caseId)}]};
     const value=imported?await reopen(book,await readFile(el('selection-file'))):await freeze(book,strata,el('seed').value);
     if(generation!==planGeneration)return;
-    frozen=value;const {scope}=value.plan;
+    frozen={...value,book};const {scope}=value.plan;
     el('scope').textContent='已冻结 '+scope.selectedCases+' / '+scope.totalCases+' 题 · SHA-256 '+scope.selectionSha256;
     const q=el('questions');q.replaceChildren();for(const c of questions(value.plan.book))q.append(node('li',c.caseId+' · '+c.prompt));
-    el('frozen').hidden=false;el('score').disabled=false;notice((imported?'已核对原冻结清单。':'题目已冻结。')+'请选择答案，再点击开始评分。');
+    el('frozen').hidden=false;el('score').disabled=false;el('matrix-plan').disabled=false;notice((imported?'已核对原冻结清单。':'题目已冻结。')+'请选择答案，再点击开始评分。');
   }catch(e){if(generation===planGeneration)notice('题包未冻结：'+e.message,true);}
 };
 el('score').onclick=async()=>{
@@ -101,4 +105,83 @@ el('export-selection').onclick=()=>{if(frozen)download('selection.json',selectio
 el('export-json').onclick=()=>{if(score)download('result.json',JSON.stringify(score.receipt,null,2)+'\n','application/json');};
 el('export-md').onclick=()=>{if(score)download('result.md',score.markdown,'text/markdown;charset=utf-8');};
 el('clear').onclick=()=>{try{localStorage.removeItem(historyKey);}catch{}mem=[];renderHistory();notice('本机汇总已清空。');};
+
+function clearComparison(){
+  matrixGeneration++;matrixScore=null;el('matrix-results').hidden=true;el('matrix-metrics').replaceChildren();el('matrix-pairs').replaceChildren();
+}
+function invalidateMatrix(){
+  clearComparison();matrix=null;el('matrix-ready').hidden=true;el('matrix-candidates').replaceChildren();
+}
+function changeMatrixSource(){
+  invalidateMatrix();
+  const source=el('matrix-source').value;
+  el('matrix-manual').hidden=source!=='manual';el('matrix-config-wrap').hidden=source!=='file';el('capture-wrap').hidden=source==='sample';
+  el('matrix-config').value='';el('captures').value='';
+}
+const sampleConfig=()=>({schema:'fundlix-eval-matrix-config@1',candidates:[
+  {id:'left',agent:'cpi-example',model:'fixture/source-aligned-v1'},
+  {id:'right',agent:'cpi-example',model:'fixture/wrong-basis-v1'}
+]});
+el('matrix-source').onchange=changeMatrixSource;
+for(const id of ['agent-a','model-a','agent-b','model-b','matrix-config'])el(id).addEventListener('input',invalidateMatrix);
+el('captures').onchange=clearComparison;
+el('matrix-plan').onclick=async()=>{
+  if(!frozen)return;
+  invalidateMatrix();
+  const generation=matrixGeneration,snapshot=frozen,source=el('matrix-source').value;
+  try{
+    const config=source==='sample'?sampleConfig():source==='file'?await readFile(el('matrix-config')):{
+      schema:'fundlix-eval-matrix-config@1',candidates:[
+        {id:'left',agent:el('agent-a').value,model:el('model-a').value},
+        {id:'right',agent:el('agent-b').value,model:el('model-b').value}]};
+    const context=await planComparison(snapshot.book,snapshot.selection,config);
+    if(generation!==matrixGeneration||snapshot!==frozen)return;
+    matrix={context,config,source};
+    const plan=context.plan;
+    el('matrix-scope').textContent=plan.caseIds.length+' 题 × '+plan.candidates.length+' 个方案 = '+plan.plannedResultSlots+' 个计划回答 · '+plan.comparisons.length+' 组单因素对照。尚未执行。';
+    const list=el('matrix-candidates');
+    for(const c of plan.candidates)list.append(node('li',c.id+' · '+c.agent+' / '+c.model));
+    el('matrix-ready').hidden=false;notice('对照计划已绑定同一冻结清单。可回放预制样本或导入已有回答记录。');
+  }catch(e){if(generation===matrixGeneration)notice('未生成对照计划：'+e.message,true);}
+};
+function renderMatrix(){
+  const report=matrixScore;
+  el('matrix-origin').textContent=report.sourceType==='synthetic-fixture'?'公开或导入合成对照 · 不是真实模型测评':report.sourceType==='operator-capture'?'导入原记录 · 模型身份为提交者声明，不经本页验证':'暂无原回答记录 · 全部保留在分母';
+  const cards=el('matrix-metrics');cards.replaceChildren();
+  const pct=x=>x===null?'—':(x*100).toFixed(1)+'%';
+  for(const c of report.candidates){
+    const card=node('div','');card.append(node('h3',c.id),node('p',c.agent+' / '+c.model),
+      node('p','严格通过率 '+pct(c.strictRate)+' （'+c.summary.pass+'/'+c.summary.total+'）'),
+      node('p','已有回答通过率 '+pct(c.observedPassRate)+' · 已取回 '+c.retrieved),
+      node('p','通过 '+c.summary.pass+' · 未通过 '+c.summary.fail+' · 拦截 '+c.summary.blocked+' · 未评分 '+c.summary.unscored));
+    const details=node('details','');details.append(node('summary','逐题判定'));
+    for(const r of c.rows)details.append(node('p',r.caseId+' · '+verdicts[r.verdict]+' · '+(states[r.status]||r.status)));
+    card.append(details);cards.append(card);
+  }
+  const pairs=el('matrix-pairs');pairs.replaceChildren();
+  for(const p of report.pairs){const row=node('div',p.left+' vs '+p.right+' · '+(p.factor==='model'?'仅模型不同':'仅 Agent 不同'));row.className='pair-row';row.append(node('p','左独胜 '+p.leftWins+' · 右独胜 '+p.rightWins+' · 都过 '+p.bothPass+' · 都未过 '+p.neitherPass+' · 未配对 '+p.unpaired));pairs.append(row);}
+  for(const p of report.excluded)pairs.append(node('p',p.left+' vs '+p.right+'：Agent 和模型同时改变，不作单因素归因。'));
+  el('matrix-results').hidden=false;
+}
+el('matrix-score').onclick=async()=>{
+  if(!matrix||!frozen)return;
+  clearComparison();const generation=matrixGeneration,snapshot=matrix,context=matrix.context;
+  try{
+    let captures;
+    if(snapshot.source==='sample'){
+      const samples=preset().samples;
+      captures=await Promise.all([syntheticCapture(context,'left',samples[0].data),syntheticCapture(context,'right',samples[1].data)]);
+    }else{
+      const files=Array.from(el('captures').files);
+      if(files.length>context.plan.candidates.length)throw Error('回答记录多于计划方案。');
+      captures=await Promise.all(files.map(readJsonFile));
+    }
+    const value=await compareSaved(context,captures);
+    if(generation!==matrixGeneration||snapshot!==matrix)return;
+    matrixScore=value;renderMatrix();notice('对照评分完成。未配对与未评分均单列。');
+  }catch(e){if(generation===matrixGeneration)notice('未生成对照结果：'+e.message,true);}
+};
+el('matrix-config-download').onclick=()=>{if(matrix)download('matrix.json',JSON.stringify(matrix.config,null,2)+'\n','application/json');};
+el('matrix-plan-download').onclick=()=>{if(matrix)download('matrix-plan.json',JSON.stringify(matrix.context.plan,null,2)+'\n','application/json');};
+el('matrix-export').onclick=()=>{if(matrixScore)download('comparison.json',selectionJson(matrixScore),'application/json');};
 renderHistory();changeSource();

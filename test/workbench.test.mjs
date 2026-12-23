@@ -54,3 +54,101 @@ test('GUI and installed-command entry produce the same frozen selection, scoped 
     await assert.rejects(gui.freeze(book,tooMany,'bad'),/MISSING_STRATUM_COVERAGE/);
   }
 });
+test('browser matrix plan and scored original captures byte-match existing CLI', async t=>{
+  const {dir,out}=await workspace(t),gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
+  const {default:packets}=await import(pathToFileURL(join(out,'packets.mjs')));
+  const {collectCandidate}=await import('../integrations/agent-matrix.mjs');
+  const packet=packets.find(p=>p.id==='inflation'),book=packet.book;
+  const {selection}=await gui.freeze(book,{schema:'fundlix-eval-strata@1',strata:[{
+    id:'cpi',count:book.cases.length,candidates:book.cases.map(c=>c.id)}]},'cpi-fixture');
+  const config={schema:'fundlix-eval-matrix-config@1',candidates:[
+    {id:'left',agent:'fixture',model:'fixture/a-v1'},
+    {id:'right',agent:'fixture',model:'fixture/b-v1'},
+    {id:'missing',agent:'other',model:'fixture/a-v1'}]};
+  const context=await gui.planComparison(book,selection,config);
+  const files=[];
+  for(const [name,data] of [['book',book],['selection',selection],['matrix',config]]){
+    const path=join(dir,name+'.json');await writeFile(path,JSON.stringify(data));files.push(path);
+  }
+  assert.equal(JSON.stringify(context.plan,null,2)+'\n',await call('batch','matrix',...files));
+  const saved=await collectCandidate(book,selection,config,'left','synthetic-fixture',
+    ({caseId})=>packet.samples[0].data.answers.find(a=>a.caseId===caseId).answer);
+  // Reuse the original CLI capture unchanged. The second is explicitly a
+  // bundled synthetic record produced by the browser's same capture contract.
+  const browser=await gui.syntheticCapture(context,'right',packet.samples[1].data);
+  assert.equal(saved.planSha256,context.planSha256);
+  const captures=[saved,browser];
+  for(const [i,data] of captures.entries()){
+    const path=join(dir,'capture-'+i+'.json');await writeFile(path,JSON.stringify(data));files.push(path);
+  }
+  const result=await gui.compareSaved(context,captures),serialized=gui.selectionJson(result);
+  const direct=fileURLToPath(new URL('../integrations/agent-matrix.mjs',import.meta.url));
+  assert.equal(serialized,(await exec(process.execPath,[direct,...files])).stdout);
+  assert.equal(JSON.stringify(result,null,2)+'\n',await call('agents','compare',...files));
+  assert.equal(result.plannedResultSlots,12);
+  assert.equal(result.candidates.find(c=>c.id==='left').summary.pass,4);
+  assert.equal(result.candidates.find(c=>c.id==='right').summary.blocked,4);
+  assert.equal(result.candidates.find(c=>c.id==='missing').summary.unscored,4);
+  const paired=result.pairs.find(p=>p.left==='left'&&p.right==='right');
+  assert.deepEqual([paired.leftWins,paired.rightWins,paired.unpaired],[4,0,0]);
+  assert.equal(result.candidateIdentity,'declared');assert.equal(result.sourceType,'synthetic-fixture');
+  assert.ok(!serialized.includes(packet.samples[0].data.answers[0].answer));
+  await assert.rejects(gui.compareSaved(context,[saved,saved]),/DUPLICATE_CAPTURE/);
+  await assert.rejects(gui.compareSaved(context,[saved,{...browser,planSha256:'0'.repeat(64)}]),/INVALID_CAPTURE_BINDING/);
+  const changed=structuredClone(browser);changed.answers.answers[0].answer='modified';
+  await assert.rejects(gui.compareSaved(context,[saved,changed]),/CAPTURE_CHANGED/);
+  const empty=await gui.compareSaved(context,[]);assert.equal(empty.sourceType,null);
+  assert.ok(empty.candidates.every(c=>c.summary.unscored===4));
+});
+test('built comparison UI uses frozen scope, retains missing evidence, and never calls a network', async t=>{
+  const {out}=await workspace(t),page=new Map(),savedStorage=new Map();
+  class Element{
+    value='';files=[];children=[];dataset={};handlers={};hidden=false;disabled=false;textContent='';
+    add(o){if(!this.children.length)this.value=o.value;this.children.push(o);}
+    replaceChildren(...items){this.children=items;this.textContent='';}
+    append(...items){this.children.push(...items);}
+    addEventListener(name,fn){this.handlers[name]=fn;}
+    removeAttribute(name){delete this[name];}
+    focus(){}
+    get valueAsNumber(){return Number(this.value);}
+    get options(){return this.children;}
+  }
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','Option','localStorage','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('localStorage',{getItem:k=>savedStorage.get(k),setItem:(k,v)=>savedStorage.set(k,v),removeItem:k=>savedStorage.delete(k)});
+  install('fetch',()=>{throw Error('UNEXPECTED_NETWORK');});
+  t.after(()=>{for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);});
+  field('seed').value='trial-1';
+  for(const source of ['manual','file','sample'])field('matrix-source').add(new Option(source,source));
+  await import(pathToFileURL(join(out,'app.mjs')));
+  assert.equal(field('matrix-plan').disabled,true);
+  field('pack').value='inflation';field('pack').onchange();
+  assert.equal(field('matrix-source').value,'sample');await field('freeze').onclick();
+  await field('matrix-plan').onclick();assert.equal(field('matrix-ready').hidden,false);
+  assert.match(field('matrix-scope').textContent,/4 题 × 2 个方案 = 8 个计划回答/);
+  await field('matrix-score').onclick();assert.equal(field('matrix-results').hidden,false);
+  assert.match(field('matrix-origin').textContent,/不是真实模型测评/);
+  const [left,right]=field('matrix-metrics').children;
+  assert.match(left.children[2].textContent,/100.0%/);
+  assert.match(right.children[4].textContent,/拦截 4/);
+  assert.match(field('matrix-pairs').children[0].children[0].textContent,/左独胜 4/);
+  // Real config input with no original responses must not manufacture a model score.
+  field('matrix-source').value='file';field('matrix-source').onchange();
+  const config={schema:'fundlix-eval-matrix-config@1',candidates:[
+    {id:'left',agent:'fundlix',model:'fixture/a'}, {id:'right',agent:'fundlix',model:'fixture/b'}]};
+  const file=data=>new File([JSON.stringify(data)],'matrix.json',{type:'application/json'});
+  field('matrix-config').files=[file(config)];
+  await field('matrix-plan').onclick();await field('matrix-score').onclick();
+  assert.match(field('matrix-origin').textContent,/暂无原回答记录/);
+  assert.match(field('matrix-metrics').children[0].children[4].textContent,/未评分 4/);
+  assert.match(field('matrix-pairs').children[0].children[0].textContent,/未配对 4/);
+  field('captures').files=[file({schema:'fundlix-agent-answers@1',planSha256:'0'.repeat(64),id:'left',sourceType:'operator-capture',answers:{schema:'fundlix-eval-answers@1',answers:[]},captureSha256:'0'.repeat(64)})];
+  field('captures').onchange();await field('matrix-score').onclick();
+  assert.equal(field('matrix-results').hidden,true);assert.equal(field('message').dataset.error,'true');
+  field('seed').value='new-scope';field('seed').handlers.input();
+  assert.equal(field('matrix-plan').disabled,true);assert.equal(field('matrix-ready').hidden,true);
+  assert.equal(savedStorage.size,0,'comparison never persists original answers or config');
+});

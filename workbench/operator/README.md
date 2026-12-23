@@ -37,4 +37,4 @@ const handle = operatorHandler({
 
 `node --test test/operator-workbench.test.mjs test/candidate.test.mjs` 使用没有联网能力的本地 mock native planner/CLI。通过真实 loopback HTTP、实际浏览器事件模块（确定性 DOM 适配器）完成 freeze → first → grade → next 中断；逐字段比对 CLI 与 GUI。同一 Run ID 重连和三次刷新无新增提交；直接 CLI 并行写被拒、未知证据不计入通过。这个测试不声称真实模型已调用，不算真实服务器验收。
 
-当前范围是既有 Candidate 计划。任意自定义题包/Agent 横评的在线调度、独立预算与认证接入、完整授权原答阅读/配对历史仍须沿用已有 core、agents/observe 及同一宿主账本继续建设。不要用本页代替服务器的正式能力验证，或因 UI 准备好便改变 release gate。
+当前范围是既有 Candidate 计划。[公开离线工作台](../README.md) 已支持自定义冻结题包、绑定记录与单因素横向对照。在线自定义题包/Agent 横评调度、独立预算与认证接入、完整授权原答阅读/配对历史仍须沿用已有 core、agents/observe 及同一宿主账本继续建设。不要用本页代替服务器的正式能力验证，或因 UI 准备好便改变 release gate。

@@ -22,6 +22,18 @@
 <section id="results" hidden aria-labelledby="result-title"><p class="eyebrow">03 / RESULTS</p><h2 id="result-title" tabindex="-1">逐题结果</h2>
 <p id="origin"></p><div id="metrics" class="metrics"></div><div id="rows"></div>
 <button class="secondary" id="export-json" type="button">下载 JSON 回执</button><button class="secondary" id="export-md" type="button">下载 Markdown 报告</button></section>
+<section aria-labelledby="matrix-title"><p class="eyebrow">04 / COMPARE</p><h2 id="matrix-title">让两个方案回答同一组题</h2>
+<p class="hint">复用上方冻结题目。先声明方案与模型，再导入原有绑定的回答；本页不会调用模型。缺答不移出分母，不能把同时修改 Agent 和模型的差距归因给其中一个。</p>
+<label for="matrix-source">方案来源</label><select id="matrix-source"><option value="manual">两个自定义方案</option><option value="file">导入 CLI 的 matrix 配置（2–16 个方案）</option><option value="sample" disabled>公开 CPI 预制对照答案</option></select>
+<div id="matrix-manual" class="compare-grid"><div><label for="agent-a">方案 A · Agent</label><input id="agent-a" value="fundlix" autocomplete="off"><label for="model-a">模型完整 ID</label><input id="model-a" value="provider/model-a" autocomplete="off"></div>
+<div><label for="agent-b">方案 B · Agent</label><input id="agent-b" value="fundlix" autocomplete="off"><label for="model-b">模型完整 ID</label><input id="model-b" value="provider/model-b" autocomplete="off"></div></div>
+<div id="matrix-config-wrap" hidden><label for="matrix-config">matrix.json</label><input id="matrix-config" type="file" accept=".json,application/json"></div>
+<button id="matrix-plan" type="button" disabled>生成对照计划</button>
+<div id="matrix-ready" hidden><p id="matrix-scope"></p><ul id="matrix-candidates"></ul>
+<button id="matrix-config-download" type="button" class="secondary">下载配置</button><button id="matrix-plan-download" type="button" class="secondary">下载计划</button>
+<div id="capture-wrap"><label for="captures">已绑定的原回答记录（capture JSON，多选）</label><input id="captures" type="file" accept=".json,application/json" multiple><p class="hint">零份也可以查看未评分的完整范围；不读取、不上传其他文件。</p></div>
+<button id="matrix-score" type="button">对照评分</button></div>
+<div id="matrix-results" hidden><h3 id="matrix-origin"></h3><div id="matrix-metrics" class="compare-grid"></div><h3>同题配对</h3><div id="matrix-pairs"></div><button id="matrix-export" type="button" class="secondary">导出对照报告 JSON</button></div></section>
 <section aria-labelledby="history-title"><p class="eyebrow">LOCAL HISTORY</p><h2 id="history-title">本机运行历史</h2><p class="hint">仅保留最近 20 次的时间和汇总计数。题目、原答、逐题结果及文件名均不保存。</p>
 <ol id="history"></ol><button class="secondary" id="clear" type="button">清空本机历史</button></section>
 <footer>Fundlix Eval · 离线工作台 不读取账户或执行器配置。</footer></main></body></html>
