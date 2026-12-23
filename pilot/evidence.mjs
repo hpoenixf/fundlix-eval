@@ -34,6 +34,10 @@ export function validate(frozen, envelope) {
         : envelope.unknownReason === null),
     'OBSERVATION_INVALID'
   );
+  // A synthetic declaration cannot be scored or published as operator capture.
+  // This is consistency of declared populations, not authentication of execution.
+  check(envelope.unknownReason !== 'synthetic' ||
+    frozen.candidate.sourceType === 'synthetic-fixture', 'POPULATION_MISMATCH');
   const rows = new Map();
   for (const a of envelope.attempts) {
     check(

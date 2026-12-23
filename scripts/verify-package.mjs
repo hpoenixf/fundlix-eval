@@ -101,6 +101,21 @@ try {
   assert.throws(()=>cli('pilot','readback','verify','pilot-plan.json','pilot-evidence.json','pilot-readback-mutated.json'),
     error=>error.status===2 && error.stderr.trim()==='READBACK_MISMATCH');
   assert.throws(()=>cli('pilot','fixture','live','evidence'),error=>error.status===2);
+  // Rebind a fictional sample coherently under an operator declaration, while
+  // retaining its explicit synthetic reason. No installed projection may grade it.
+  const syntheticPlan=JSON.parse(cli('pilot','fixture','single','plan'));
+  writeFileSync(join(cwd,'pilot-wrong-candidate.json'),JSON.stringify({...syntheticPlan.candidate,sourceType:'operator-capture'}),{flag:'wx'});
+  const wrongPlan=cli('pilot','plan','pilot-wrong-candidate.json');
+  writeFileSync(join(cwd,'pilot-wrong-plan.json'),wrongPlan,{flag:'wx'});
+  const wrongEvidence=JSON.parse(cli('pilot','fixture','single','evidence'));
+  wrongEvidence.planSha256=createHash('sha256').update(wrongPlan).digest('hex');
+  const runIds=new Map(JSON.parse(wrongPlan).tickets.map(t=>[t.caseId,t.runId]));
+  for(const attempt of wrongEvidence.attempts) Object.assign(attempt,{runId:runIds.get(attempt.caseId),costMicrosUsd:null,costEvidence:'unknown'});
+  writeFileSync(join(cwd,'pilot-wrong-evidence.json'),JSON.stringify(wrongEvidence),{flag:'wx'});
+  for(const command of [['report'],['readback','export']])
+    assert.throws(()=>cli('pilot',...command,'pilot-wrong-plan.json','pilot-wrong-evidence.json'),
+      error=>error.status===2 && error.stderr.trim()==='POPULATION_MISMATCH' && !error.stdout);
+
 
   assert.match(cli('--help'), /candidate first\|next\|all/);
   assert.throws(() => cli('candidate', 'first', '.', '--example', '--gate'),

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { digest, hash, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
 import { demo } from '../pilot/cli.mjs';
 import { grade, compare } from '../pilot/report.mjs';
+import { project as readback } from '../pilot/readback.mjs';
 
 const cmd = fileURLToPath(new URL('../pilot/cli.mjs', import.meta.url));
 const cli = (...args) =>
@@ -143,7 +144,8 @@ test('paired outcomes isolate one factor, reject mixing, keep partial pairs', ()
     { sourceType: 'operator-capture' }
   ]) {
     const q = plan({ ...b[0].candidate, ...patch });
-    const e = { ...b[1], attempts: [], planSha256: digest(q) };
+    const e = { ...b[1], attempts: [], planSha256: digest(q),
+      ...(patch.sourceType ? {unknownReason:'not-recorded'} : {}) };
     assert.throws(() => compare(...a, q, e), /INCOMPARABLE|SOURCE_TYPE/);
   }
 });
@@ -203,4 +205,30 @@ test('questions export is bound to the plan and excludes reference answers and r
     () => cli('questions', file),
     (err) => err.status === 2 && err.stderr.trim() === 'PLAN_CHANGED'
   );
+});
+
+
+test('all public pilot projections reject a synthetic declaration under an operator-capture population', t=>{
+  const [original,e]=demo('single');
+  const p=plan({...original.candidate,sourceType:'operator-capture'});
+  e.planSha256=digest(p);
+  const runs=new Map(p.tickets.map(t=>[t.caseId,t.runId]));
+  // Fictional, deliberately mislabeled test material: every digest and ticket
+  // is coherent, and costs unknown, so only the contradictory declaration fails.
+  for(const a of e.attempts) {
+    a.runId=runs.get(a.caseId);a.costMicrosUsd=null;a.costEvidence='unknown';
+  }
+  assert.throws(()=>grade(p,e),/POPULATION_MISMATCH/);
+  assert.throws(()=>readback(p,e),/POPULATION_MISMATCH/);
+  assert.throws(()=>compare(p,e,...demo('multi')),/POPULATION_MISMATCH/);
+  const dir=mkdtempSync(join(tmpdir(),'pilot-population-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const files=[p,e].map((doc,i)=>{const file=join(dir,String(i));writeFileSync(file,JSON.stringify(doc));return file;});
+  assert.throws(()=>cli('report',...files),error=>error.status===2 && error.stderr.trim()==='POPULATION_MISMATCH' && !error.stdout);
+  // Allowed declared population remains a consistency check, never proof of a real call.
+  const [fixturePlan,fixtureEvidence]=demo('single');
+  assert.equal(grade(fixturePlan,fixtureEvidence).report.sourceType,'synthetic-fixture');
+  assert.equal(grade(fixturePlan,fixtureEvidence).report.summary.passed,23);
+  e.unknownReason='not-recorded';
+  assert.equal(grade(p,e).report.unknownReason,'not-recorded');
 });

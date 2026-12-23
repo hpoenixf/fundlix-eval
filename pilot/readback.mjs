@@ -9,8 +9,6 @@ import { parse } from './report.mjs';
 
 export function project(frozen, evidence) {
   const attempts = validate(frozen, evidence);
-  check(evidence.unknownReason !== 'synthetic' ||
-    frozen.candidate.sourceType === 'synthetic-fixture', 'POPULATION_MISMATCH');
   const rows = frozen.tickets.map((ticket, i) => {
     const a = attempts[i];
     const refs = parse(a?.answer)?.[2].toUpperCase().split('+');
