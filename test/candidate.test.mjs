@@ -103,12 +103,15 @@ for (const n of [10,20,30]) test(`tiered frozen policy ${n}: full evidence and f
   const rule=candidateRule(tieredPlan(n));
   const rows=Array.from({length:n},(_,i)=>({sent:true,score:{verdict:i<rule.minQualified?'pass':'fail'}}));
   assert.equal(counts(rows.slice(0,1),rule).planned,n);
+  assert.equal(counts(rows.slice(0,1),rule).unscored,n-1);
+  assert.equal(counts(rows,rule).unscored,0);
   assert.equal(gateExit(counts(rows,rule),true,rule),0);
   rows[0].score={verdict:'fail'};
   assert.equal(gateExit(counts(rows,rule),true,rule),1);
   rows[0].score={verdict:'pass'};
   for(const score of [null,{verdict:'unscored'},{verdict:'blocked'}]) {
     rows[n-1].score=score;
+    assert.equal(counts(rows,rule).unscored,score?.verdict === 'blocked' ? 0 : 1);
     assert.equal(gateExit(counts(rows,rule),true,rule),1);
   }
   rows[n-1].score={verdict:'fail'};
@@ -153,7 +156,7 @@ test('candidate status reads a frozen 20-slot plan and does not dispatch a model
   const env={PATH:process.env.PATH,HOME:home};
   const result=spawnSync(process.execPath,args,{encoding:'utf8',env});
   assert.equal(result.status,0,result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout),{planned:20,sent:0,retrieved:0,passed:0,minQualified:18,minPassRateBps:9000,blocked:0,unscored:0});
+  assert.deepEqual(JSON.parse(result.stdout),{planned:20,sent:0,retrieved:0,passed:0,minQualified:18,minPassRateBps:9000,blocked:0,unscored:20});
   assert.equal(spawnSync(process.execPath,[...args,'--gate'],{encoding:'utf8',env}).status,1);
 });
 

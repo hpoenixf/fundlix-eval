@@ -116,7 +116,9 @@ export function counts(rows, rule = legacyRule) {
     minQualified: rule.minQualified,
     minPassRateBps: rule.minPassRateBps,
     blocked: rows.filter(r => r.score?.verdict === 'blocked').length,
-    unscored: rows.filter(r => r.score?.verdict === 'unscored').length
+    // Progress can contain only a prefix of the frozen plan. Count unopened,
+    // missing and explicitly unscored slots, not just materialized score rows.
+    unscored: rule.planned - rows.filter(r => ['pass', 'fail', 'blocked'].includes(r.score?.verdict)).length
   });
   return summary;
 }
