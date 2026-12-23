@@ -4,6 +4,7 @@ import { check, digest, hash, plan, suite } from './freeze.mjs';
 import { unknown } from './evidence.mjs';
 import { grade, compare } from './report.mjs';
 import { replayLunaHistory } from './luna-history.mjs';
+import { project as exportReadback, verify as verifyReadback } from './readback.mjs';
 import { isMain } from '../src/is-main.mjs';
 
 export function demo(side) {
@@ -55,6 +56,14 @@ async function run([command, ...args]) {
   if (command === 'history' && args[0] === 'luna' && args.length <= 2)
     return replayLunaHistory(args[1]);
   if (!args.length && command === 'demo') return compare(...demo('single'), ...demo('multi'));
+  if (command === 'fixture' && args.length === 2 && ['single','multi'].includes(args[0]) &&
+      ['plan','evidence'].includes(args[1])) return demo(args[0])[args[1] === 'plan' ? 0 : 1];
+  if (command === 'readback' && ((args[0] === 'export' && args.length === 3) ||
+      (args[0] === 'verify' && args.length === 4))) {
+    const docs = await Promise.all(args.slice(1).map(async p => (await readJson(p)).doc));
+    return args[0] === 'export' ? exportReadback(...docs) : verifyReadback(...docs);
+  }
+
   if (args.length === 1 && command === 'plan') return plan((await readJson(args[0])).doc);
   if (args.length === 1 && command === 'questions') {
     const { doc } = await readJson(args[0]);

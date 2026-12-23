@@ -76,21 +76,18 @@ JS
 
 ## Reopen a redacted evidence sidecar (#8)
 
-Source checkout only. Start with the private plan and evidence described above. For a fully synthetic input, run the first block in a new temporary directory from the repository root.
+Use the private plan and evidence described above. The installed CLI can now export and verify the same sidecar without a source checkout. With a package version that includes `pilot readback`, use the entirely fictional sample below in a fresh directory. The fixture command writes only to stdout; it neither runs a model nor proves live execution.
 
 ```sh
+cli=./node_modules/.bin/fundlix-eval
 out=$(mktemp -d)
-node --input-type=module - "$out" <<'JS'
-import { demo } from './pilot/cli.mjs';
-import { writeFileSync } from 'node:fs';
-const [plan, evidence] = demo('single');
-for (const [name, doc] of Object.entries({plan, evidence}))
-  writeFileSync(process.argv[2] + '/' + name + '.json', JSON.stringify(doc), {flag:'wx'});
-JS
-node pilot/readback.mjs export "$out/plan.json" "$out/evidence.json" > "$out/readback.json"
-node pilot/readback.mjs verify "$out/plan.json" "$out/evidence.json" "$out/readback.json"
-node --test test/pilot-readback.test.mjs
+"$cli" pilot fixture single plan > "$out/plan.json"
+"$cli" pilot fixture single evidence > "$out/evidence.json"
+"$cli" pilot readback export "$out/plan.json" "$out/evidence.json" > "$out/readback.json"
+"$cli" pilot readback verify "$out/plan.json" "$out/evidence.json" "$out/readback.json"
 ```
+
+The result is 30 planned tickets, one missing original, and no attestation. For your own already-authorized captures, replace the two input files; keep them private. A changed sidecar exits nonzero with `READBACK_MISMATCH`. From a source checkout, the existing `node pilot/readback.mjs export|verify` commands and `node --test test/pilot-readback.test.mjs` remain available.
 
 The verifier rebuilds the entire projection before returning a canonical digest. Every planned ticket remains visible. The source page and half-open byte span identify the frozen snippet. Only recognized reference IDs in the structured reply are listed. Null means the citation list could not be established. Counts describe the supplied fixture, with truncation unknown when the upstream total is unknown. They cannot prove an agent performed retrieval. Cost uses millionths of USD with an explicit evidence type. The reserved attestation stays null. Local consistency cannot certify execution, permissions, or numerical accuracy. Keep private inputs local and review even redacted digests for disclosure risk before sharing.
 

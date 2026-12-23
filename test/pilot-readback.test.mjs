@@ -72,3 +72,21 @@ test('offline CLI reopens the exported projection and detects stale evidence', t
   save('evidence', e);
   assert.throws(() => cli('verify', ...paths), /READBACK_MISMATCH/);
 });
+
+test('public CLI exports the same synthetic inputs and readback without source-only helper commands', t => {
+  const dir=mkdtempSync(join(tmpdir(),'pilot-installed-cli-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cli=(...args)=>execFileSync(process.execPath,['bin/fundlix-eval.mjs','pilot',...args],{stdio:'pipe',encoding:'utf8'});
+  const [p,e]=demo('single');
+  const paths=['plan','evidence'].map((name,i)=>{
+    const bytes=cli('fixture','single',name);
+    assert.deepEqual(JSON.parse(bytes),[p,e][i]);
+    const path=join(dir,name+'.json');writeFileSync(path,bytes,{flag:'wx'});return path;
+  });
+  const saved=cli('readback','export',...paths);
+  assert.deepEqual(JSON.parse(saved),project(p,e));
+  const file=join(dir,'readback.json');writeFileSync(file,saved,{flag:'wx'});
+  assert.deepEqual(JSON.parse(cli('readback','verify',...paths,file)),verify(p,e,JSON.parse(saved)));
+  for(const args of [['fixture','live','evidence'],['fixture','single','unexpected'],['readback','verify',...paths]])
+    assert.throws(()=>cli(...args),/USAGE/);
+});

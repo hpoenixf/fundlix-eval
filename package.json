@@ -97,6 +97,7 @@
     "pilot/freeze.mjs",
     "pilot/evidence.mjs",
     "pilot/report.mjs",
+    "pilot/readback.mjs",
     "pilot/luna-history.mjs",
     "analysis/pair-stats.mjs",
     "examples/pilot/luna-history-v1.json"

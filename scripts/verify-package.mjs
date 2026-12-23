@@ -20,7 +20,7 @@ try {
     'evidence/berkshire-liquidity/wrong-basis', 'evidence/sofr-release-vintage/cases'];
   const calibrationScript = 'examples/evidence/paired-calibration/packet.mjs';
   const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs',
-    'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs',
+    'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
@@ -81,6 +81,27 @@ try {
   assert.equal(createHash('sha256').update(cli('pilot', 'freeze')).digest('hex'),
     '001db2c7a2dd1d6dd9662ff2b77de7112f72302828c736c0aa77633e81fae823');
   assert.throws(() => cli('pilot','demo','extra'), error => error.status === 2);
+  // Cold installed consumer can reopen the redacted sidecar without cloning.
+  for (const name of ['plan','evidence'])
+    writeFileSync(join(cwd,'pilot-'+name+'.json'),cli('pilot','fixture','single',name),{flag:'wx'});
+  const savedReadback = cli('pilot','readback','export','pilot-plan.json','pilot-evidence.json');
+  writeFileSync(join(cwd,'pilot-readback.json'),savedReadback,{flag:'wx'});
+  const sidecar=JSON.parse(savedReadback);
+  assert.equal(sidecar.schema,'fundlix-pilot-readback@1');
+  assert.equal(sidecar.sourceType,'synthetic-fixture');
+  assert.equal(sidecar.attestation,null);
+  assert.equal(sidecar.rows.length,30);
+  assert.equal(sidecar.rows.find(r=>r.caseId==='identity').status,'missing');
+  assert.ok(sidecar.rows.every(r=>!Object.hasOwn(r,'answer') && r.sources.every(s=>!Object.hasOwn(s,'text'))));
+  const checked=JSON.parse(cli('pilot','readback','verify','pilot-plan.json','pilot-evidence.json','pilot-readback.json'));
+  assert.deepEqual([checked.planned,checked.attestation],[30,null]);
+  assert.equal(checked.readbackSha256,createHash('sha256').update(savedReadback).digest('hex'));
+  sidecar.rows[0].sources[0].span[1]++;
+  writeFileSync(join(cwd,'pilot-readback-mutated.json'),JSON.stringify(sidecar),{flag:'wx'});
+  assert.throws(()=>cli('pilot','readback','verify','pilot-plan.json','pilot-evidence.json','pilot-readback-mutated.json'),
+    error=>error.status===2 && error.stderr.trim()==='READBACK_MISMATCH');
+  assert.throws(()=>cli('pilot','fixture','live','evidence'),error=>error.status===2);
+
   assert.match(cli('--help'), /candidate first\|next\|all/);
   assert.throws(() => cli('candidate', 'first', '.', '--example', '--gate'),
     error => error.status === 2 && error.stderr.trim() === 'USAGE');
