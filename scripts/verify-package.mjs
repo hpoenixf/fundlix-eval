@@ -136,7 +136,8 @@ try {
   assert.deepEqual(observerFiles.map(name=>readFileSync(join(directory,name))),scores);
   assert.deepEqual(readFileSync(join(cwd,'demo-cli-batch','reports','lantern-envelope.report.json')),original);
   if (process.platform !== 'win32') {
-    const child=spawn(process.execPath,[join(cwd,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'),'observe','watch','demo-cli-batch'],
+    const pauseAfterEmit='data:text/javascript,'+encodeURIComponent(`const log=console.log;console.log=(...args)=>{log(...args);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,250);};`);
+    const child=spawn(process.execPath,['--import',pauseAfterEmit,join(cwd,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'),'observe','watch','demo-cli-batch'],
       {cwd,stdio:['ignore','pipe','pipe'],detached:true});
     const closed=once(child,'close');
     const lines=createInterface({input:child.stdout});

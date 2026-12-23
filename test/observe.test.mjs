@@ -222,7 +222,10 @@ for (const signal of ['SIGTERM','SIGINT']) test('installed-style CLI watch handl
   {skip:process.platform==='win32',timeout:10000},async t=>{
   const {batch}=await context(t);
   const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
-  const child=spawn(process.execPath,[cli,'observe','watch',batch],{stdio:['ignore','pipe','pipe'],detached:true});
+  // Keep the first status emit on the stack long enough to signal before
+  // start() returns; this reproduces the startup readiness race deterministically.
+  const pauseAfterEmit='data:text/javascript,'+encodeURIComponent(`const log=console.log;console.log=(...args)=>{log(...args);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,250);};`);
+  const child=spawn(process.execPath,['--import',pauseAfterEmit,cli,'observe','watch',batch],{stdio:['ignore','pipe','pipe'],detached:true});
   const closed=once(child,'close');
   const lines=createInterface({input:child.stdout});
   t.after(()=>{lines.close();try{process.kill(-child.pid,'SIGKILL');}catch(e){if(e.code!=='ESRCH')throw e;}});

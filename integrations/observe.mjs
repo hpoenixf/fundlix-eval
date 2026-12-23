@@ -141,12 +141,23 @@ export async function observeCli(args) {
     const emit=rows=>console.log(JSON.stringify({schema:'fundlix-observed-status@1',rows}));
     if(mode==='once')emit(await (await observe(batch,options)).reconcile());
     else {
-      const stop=await start(batch,emit,options);
-      // Both direct source invocation and the installed command own this same
-      // process. A supervisor can terminate it without orphaning a watcher.
-      let stopping=false;
-      const shutdown=()=>{if(!stopping){stopping=true;void stop().catch(()=>{process.exitCode=1;});}};
+      // Install handlers before start() can emit its first ready status. A
+      // supervisor may signal immediately after it reads that line, even
+      // while the startup Promise has not yet returned the stop callback.
+      let stop, stopping, requested=false;
+      const shutdown=()=>{
+        requested=true;
+        if(stop&&!stopping)stopping=stop().catch(()=>{process.exitCode=1;});
+        return stopping;
+      };
       process.once('SIGINT',shutdown);process.once('SIGTERM',shutdown);
+      try {
+        stop=await start(batch,rows=>{if(!requested)emit(rows);},options);
+        if(requested)await shutdown();
+      } catch(e) {
+        process.removeListener('SIGINT',shutdown);process.removeListener('SIGTERM',shutdown);
+        throw e;
+      }
     }
   }catch(e){console.error(errorCode(e));process.exitCode=1;}
 }
