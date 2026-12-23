@@ -4,7 +4,7 @@ import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/fre
 import { unknown } from '../pilot/evidence.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
-import { describe } from './paired.mjs';
+import { describe, validPilotJudgment } from './paired.mjs';
 
 const candidate = (agent) => ({
   id: 'fixture-' + agent, agent, model: 'fixture-v1',
@@ -42,12 +42,7 @@ function consistent(rows) {
   return Array.isArray(rows) && rows.length === suite.evidence.length &&
     rows.every((r, i) => {
       const { caseId, group } = suite.evidence[i];
-      if (r?.caseId !== caseId || r.group !== group) return false;
-      const fields = [r.value, r.basis, r.references];
-      return r.status === 'completed'
-        ? fields.every(v => typeof v === 'boolean') &&
-          r.verdict === (fields.every(Boolean) ? 'pass' : 'fail')
-        : fields.every(v => v === null);
+      return r?.caseId === caseId && r.group === group && validPilotJudgment(r);
     });
 }
 

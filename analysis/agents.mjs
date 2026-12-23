@@ -5,7 +5,7 @@ import { isMain } from '../src/is-main.mjs';
 import { check, digest, groups, hash, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { planMatrix } from '../src/comparison-matrix.mjs';
-import { describe, study } from './paired.mjs';
+import { describe, study, validPilotJudgment } from './paired.mjs';
 
 const load = (name) =>
   JSON.parse(readFileSync(new URL('../pilot/results/' + name + '.json', import.meta.url)));
@@ -57,16 +57,7 @@ export function agentHistory(data = load('opencode'), baseline = load('models'))
     'ROUTE_COVERAGE'
   );
   for (const [i, row] of b.rows.entries()) {
-    check(
-      row.group === suite.evidence[i].group &&
-        row.verdict ===
-          (row.status !== 'completed'
-            ? 'unscored'
-            : row.value && row.basis && row.references
-              ? 'pass'
-              : 'fail'),
-      'AGENT_VERDICT'
-    );
+    check(row.group === suite.evidence[i].group && validPilotJudgment(row), 'AGENT_VERDICT');
   }
   const subset = (keep) => describe(a.rows.filter(keep), b.rows.filter(keep));
   return {

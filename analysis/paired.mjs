@@ -8,6 +8,15 @@ import { selectionJson } from '../src/frozen-selection.mjs';
 import { describe } from './pair-stats.mjs';
 export { describe };
 
+// Public financial pilot rows are typed observations, not truthy/falsy labels.
+export function validPilotJudgment(row) {
+  const fields = [row.value, row.basis, row.references];
+  if (row.status === 'completed') return fields.every(v => typeof v === 'boolean') &&
+    row.verdict === (fields.every(Boolean) ? 'pass' : 'fail');
+  return ['failed', 'missing', 'timeout'].includes(row.status) &&
+    fields.every(v => v === null) && row.verdict === 'unscored';
+}
+
 function verify(report, candidate) {
   check(
     report.schema === 'fundlix-pilot-report@1' &&
@@ -24,15 +33,7 @@ function verify(report, candidate) {
   for (const [i, r] of report.rows.entries()) {
     const src = suite.evidence[i];
     check(r.caseId === src.caseId && r.group === src.group, 'FROZEN_ORDER');
-    check(
-      r.verdict ===
-        (r.status !== 'completed'
-          ? 'unscored'
-          : r.value && r.basis && r.references
-            ? 'pass'
-            : 'fail'),
-      'VERDICT'
-    );
+    check(validPilotJudgment(r), 'VERDICT');
   }
 }
 

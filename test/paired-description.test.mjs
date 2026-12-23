@@ -104,3 +104,20 @@ test('reject changed controls, stale bindings, mixed populations and contradicto
     assert.throws(() => study(data));
   }
 });
+
+test('historical statistics reject invalid criterion types rather than treating text as a pass', () => {
+  const data = load('models'), row = data.reports.luna.rows.find(r => r.caseId === 'eps');
+  assert.deepEqual([row.value, row.basis, row.references, row.verdict], [false, true, true, 'fail']);
+  assert.equal(study(data).pairs[0].overall.left.passed, 15);
+  for (const value of ['false', 0, null, undefined]) {
+    row.value = value;
+    // Even a downstream verdict calculated with JavaScript truthiness must not validate itself.
+    row.verdict = value ? 'pass' : 'fail';
+    assert.throws(() => study(data), /VERDICT/);
+  }
+  const stopped = load('astra-stopped');
+  const missing = stopped.report.left.rows.find(r => r.status === 'missing');
+  assert.equal(missing.value, null);
+  missing.value = false;
+  assert.throws(() => study(stopped), /VERDICT/);
+});

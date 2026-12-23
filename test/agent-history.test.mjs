@@ -49,3 +49,12 @@ test('reject changed baseline, route evidence, order and verdict', () => {
     assert.throws(() => agentHistory(x));
   }
 });
+
+test('cross-agent statistics require actual booleans for completed criterion judgments', () => {
+  const x = load();
+  const row = x.report.rows.find(r => r.caseId === 'sales');
+  assert.deepEqual([row.value, row.basis, row.references, row.verdict], [true, true, true, 'pass']);
+  assert.equal(agentHistory(x).overall.right.passed, 19);
+  row.value = 'false';
+  assert.throws(() => agentHistory(x), /AGENT_VERDICT/);
+});
