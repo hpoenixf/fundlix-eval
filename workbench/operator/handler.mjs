@@ -10,7 +10,7 @@ const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
 const send=(body,status=200,type='application/json')=>new Response(type==='application/json'?JSON.stringify(body):body,{status,headers:{...headers,'content-type':type}});
 const problem=(code,status)=>send({error:code},status);
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
-const errorCode=e=>/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
+const errorCode=e=>typeof e?.message==='string'&&/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
 export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}){
   // authorize is the existing host's identity/capability check for ALL reads.
   // submit is the existing budget/supervisor admission path, not a provider.
@@ -123,8 +123,13 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
           started=true;running=true;
           // Supervisor takes ownership. Retain no separate run data; only a
           // transient operation error, while GET observes the durable markers.
-          const work=invoke(t,action,pin);
-          work.catch(e=>lastError.set(id,errorCode(e))).finally(()=>{running=false;release();});
+          const work=invoke(t,action,pin).catch(error=>{
+            const code=errorCode(error);lastError.set(id,code);
+            // The host supervisor may log its rejected promise. Never pass
+            // native stderr, arguments, configuration or original text.
+            throw Error(code);
+          });
+          work.catch(()=>{}).finally(()=>{running=false;release();});
           return work;
         }); } finally { accepting=false; }
       if(result!==true||!started)return problem('EXECUTION_NOT_AUTHORIZED',403);

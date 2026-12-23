@@ -370,7 +370,7 @@ test('operator view reads the existing two-model study and original pending Run 
 });
 
 test('authorized Study GUI freezes, runs and recovers through the same native writer', {skip:process.platform==='win32',timeout:30000},async t=>{
-  const x=fixture(t,['terra','luna'],false),controller=new AbortController(),admissions=[],inProgress=[];
+  const x=fixture(t,['terra','luna'],false),controller=new AbortController(),admissions=[],inProgress=[],rejections=[];
   const originalKey=process.env.ETF_OPENAI_API_KEY;process.env.ETF_OPENAI_API_KEY='test-only-credential';
   t.after(()=>{if(originalKey===undefined)delete process.env.ETF_OPENAI_API_KEY;else process.env.ETF_OPENAI_API_KEY=originalKey;});
   let admit=false,registered;
@@ -378,7 +378,7 @@ test('authorized Study GUI freezes, runs and recovers through the same native wr
   const submit=(meta,perform)=>{
     if(!admit)return false;
     admissions.push({action:meta.action,kind:meta.kind,maxAttempts:meta.maxAttempts});
-    inProgress.push(perform().catch(()=>{}));return true;
+    inProgress.push(perform().catch(error=>{rejections.push({message:error.message,stderr:error.stderr,cmd:error.cmd});}));return true;
   };
   const target={id:'study-new',label:'Fixture new Study',kind:'study',directory:x.state,checkout:x.repo,commit:x.sha,roles:['terra','luna']};
   const recordStudyPin=receipt=>{registered=receipt.studySha256;return true;};
@@ -452,6 +452,13 @@ test('authorized Study GUI freezes, runs and recovers through the same native wr
   assert.deepEqual(paired,same());
   assert.deepEqual(admissions,[{action:'first',kind:'study',maxAttempts:2},{action:'recover',kind:'study',maxAttempts:0},{action:'first',kind:'study',maxAttempts:1}]);
   assert.doesNotMatch(JSON.stringify(paired),/test-only-credential|107 USDm|not-for-parent/);
+  x.set('submit-error','luna');x.set('submit-error','terra');
+  assert.equal((await post('next',registered)).status,202);
+  const failed=await until(async()=>{const s=await get();return !s.working&&s.lastError&&s;});
+  assert.equal(failed.lastError,'CANDIDATE_COMMAND_FAILED');
+  assert.deepEqual(rejections.at(-1),{message:'CANDIDATE_COMMAND_FAILED',stderr:undefined,cmd:undefined});
+  assert.doesNotMatch(JSON.stringify(rejections),/not-for-parent|test-only-credential/);
+  assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
 });
 
 test('failed independent study pin registration preserves a recoverable frozen receipt without another freeze', async t=>{

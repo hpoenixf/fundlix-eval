@@ -24,6 +24,7 @@ if(op==='init'){
  const path=local('tasks/'+id+'.json');
  const behavior=existsSync(local('behavior'))?read(local('behavior'),'utf8'):'pass';
  if(op==='submit'){
+  if(behavior==='submit-error'){console.error('not-for-parent private stderr');process.exit(7);}
   const question=read(get('question'),'utf8');
   const definition={projectId,config,question,runId:id,sourceManifestSha256:null};
   save(path,JSON.stringify({definition}),{flag:'wx'});
