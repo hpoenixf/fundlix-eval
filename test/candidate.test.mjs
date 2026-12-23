@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { prepare } from '../src/prepare-cli-smoke.mjs';
@@ -165,4 +167,58 @@ for (const [name,rule] of [['legacy',candidateRule({schema:'fundlix-release-pref
     assert.equal(gateExit(summary,false,rule),0);
   }
   assert.equal(gateExit(valid,true,rule),0);
+});
+
+
+test('interrupt candidate work: stop local child, preserve consumed slot, only read back later',
+  {skip:process.platform==='win32',timeout:15000},async t=>{
+  const dir=mkdtempSync(join(realpathSync(tmpdir()),'eval-cancel-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const repo=join(dir,'repo'),example=join(dir,'request'),home=join(dir,'home');
+  for(const path of [repo,example,home]) mkdirSync(path);
+  mkdirSync(join(repo,'src'));
+  // Entire native CLI is a fictional local fixture: no network or provider package.
+  writeFileSync(join(repo,'src/research-cli.mjs'),`
+    import { appendFileSync } from 'node:fs';import { join } from 'node:path';
+    const args=process.argv.slice(2), op=args[1], arg=name=>args[args.indexOf(name)+1];
+    const project=arg('--project'),runId=arg('--run');
+    if(op==='submit') console.log(JSON.stringify({runId}));
+    else if(op==='work'){appendFileSync(join(project,'work-count'),runId+'\\n');setTimeout(()=>{},30000);}
+    else if(op==='report'){appendFileSync(join(project,'report-count'),runId+'\\n');process.exitCode=1;}
+    else process.exitCode=2;
+  `);
+  const git=(...args)=>execFileSync('git',['-C',repo,...args],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:home}}).trim();
+  git('init','-q');git('add','src/research-cli.mjs');git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
+  const candidateSha=git('rev-parse','HEAD'),version='9.0.2',request=JSON.stringify({candidateSha,version});
+  writeFileSync(join(example,'request.json'),request);
+  const run=join(home,'.fundlix-eval',version),batch=join(run,'batch'),project=join(run,'project');
+  mkdirSync(run,{recursive:true});mkdirSync(project);
+  const {tasks}=await prepare(batch,'fixture');
+  writeFileSync(join(run,'plan.json'),JSON.stringify({schema:'fundlix-release-preflight-plan@2',cases:tasks}));
+  writeFileSync(join(batch,'release-casebook.json'),load('v1.4-cli-cases-v2.json'));
+  writeFileSync(join(project,'project.json'),'{}');
+  writeFileSync(join(run,'freeze.json'),JSON.stringify({candidateSha,request:hash(request),frozen:fingerprint(run)}));
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
+  const args=[cli,'candidate','first',repo,example];
+  const env={PATH:process.env.PATH,HOME:home,ETF_OPENAI_API_KEY:'fictional-test-only'};
+  const child=spawn(process.execPath,args,{env,stdio:['ignore','pipe','pipe'],detached:true});
+  const exited=once(child,'exit');
+  t.after(()=>{try{process.kill(-child.pid,'SIGKILL');}catch(e){if(e.code!=='ESRCH')throw e;}});
+  for(let i=0;i<200&&!existsSync(join(project,'work-count'));i++)await delay(25);
+  assert.ok(existsSync(join(project,'work-count')),'local fixture work entered');
+  assert.ok(child.kill('SIGTERM'));
+  const [code,signal]=await exited;
+  // Project only contains the original consumed slot. The command owns local subprocesses.
+  assert.throws(()=>process.kill(-child.pid,0),{code:'ESRCH'});
+  assert.deepEqual([code,signal],[143,null]);
+  const first=tasks[0];
+  assert.equal(JSON.parse(readFileSync(join(run,first.caseId+'.attempt'))),first.runId);
+  assert.equal(existsSync(join(run,tasks[1].caseId+'.attempt')),false);
+  assert.equal(existsSync(join(run,first.caseId+'.readback')),false);
+  const before=readFileSync(join(project,'work-count'),'utf8');
+  const recovered=spawnSync(process.execPath,args,{env:{PATH:process.env.PATH,HOME:home},encoding:'utf8'});
+  assert.equal(recovered.status,0,recovered.stderr);
+  assert.equal(JSON.parse(recovered.stdout).retrieved,0);
+  assert.equal(readFileSync(join(project,'work-count'),'utf8'),before);
+  assert.ok(existsSync(join(project,'report-count')),'same Run readback attempted');
 });

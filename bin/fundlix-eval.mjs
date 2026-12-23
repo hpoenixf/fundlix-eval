@@ -63,6 +63,9 @@ if (['help', '-h', '--help'].includes(command)) {
   // so a stop signal reaches it instead of abandoning the gateway owner.
   const { agentsCli } = await import('../src/agents.mjs');
   await agentsCli(args);
+} else if (command === 'candidate') {
+  const { candidateCli } = await import('../integrations/candidate.mjs');
+  await candidateCli(args);
 } else if (command === 'observe') {
   // The long-running observer must receive supervisor signals in this process.
   const { observeCli } = await import('../integrations/observe.mjs');
@@ -70,8 +73,7 @@ if (['help', '-h', '--help'].includes(command)) {
 } else {
   const script = routes.get(command);
   if (script === 'prepare-cli-smoke' || script === 'cli') args.unshift(command);
-  const entry = script === 'pilot' ? '../pilot/cli.mjs'
-    : script === 'candidate' ? '../integrations/candidate.mjs' : '../src/' + script + '.mjs';
+  const entry = script === 'pilot' ? '../pilot/cli.mjs' : '../src/' + script + '.mjs';
   const path = fileURLToPath(new URL(entry, import.meta.url));
   const child = spawnSync(process.execPath, [path, ...args], { stdio: 'inherit' });
   if (child.error) throw child.error;

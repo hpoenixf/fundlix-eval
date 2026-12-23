@@ -1,5 +1,5 @@
 // Operator-only adapter. No imports from Fundlix or provider SDKs in the offline core.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
@@ -129,7 +129,9 @@ export function gateExit(summary, enabled = false, rule = legacyRule) {
       summary.minPassRateBps !== rule.minPassRateBps || summary.blocked !== 0 || summary.unscored !== 0))) ? 1 : 0;
 }
 
-export async function main([mode, checkout, example, ...flags]) {
+export async function main([mode, checkout, example, ...flags], {signal}={}) {
+  const ensureActive=()=>check(!signal?.aborted,'CANDIDATE_INTERRUPTED');
+  ensureActive();
   check(
     ['freeze', 'first', 'next', 'all', 'status'].includes(mode) &&
       checkout &&
@@ -171,8 +173,28 @@ export async function main([mode, checkout, example, ...flags]) {
       'CANDIDATE_CHANGED'
     );
   }
-  const cli = (args, env) =>
-    JSON.parse(command(process.execPath, ['src/research-cli.mjs', ...args], env));
+  // Unlike the bounded, local planning commands, the native CLI may dispatch a
+  // provider request. Stop its local process on interruption and await its
+  // exit before returning. The pre-existing attempt marker remains consumed.
+  const cli=async(args, env=clean)=>{
+    ensureActive();
+    const stdout=await new Promise((resolve,reject)=>{
+      const child=execFile(process.execPath,['src/research-cli.mjs',...args],{
+        cwd:repo,env,encoding:'utf8',timeout:90000,killSignal:'SIGKILL',maxBuffer:4*1024*1024
+      },(error,output)=>{
+        signal?.removeEventListener('abort',abort);
+        if(signal?.aborted)reject(Error('CANDIDATE_INTERRUPTED'));
+        else if(error)reject(error);
+        else resolve(output);
+      });
+      child.stdin.end(); // Match the prior noninteractive command contract.
+      const abort=()=>child.kill('SIGKILL');
+      signal?.addEventListener('abort',abort,{once:true});
+      if(signal?.aborted)abort();
+    });
+    ensureActive();
+    return JSON.parse(stdout);
+  };
   candidate();
   if (mode === 'freeze') {
     check(!existsSync(dir), 'ALREADY_RESERVED');
@@ -196,7 +218,7 @@ export async function main([mode, checkout, example, ...flags]) {
       writeFileSync(plan, runPlan('build'), { flag: 'wx', mode: 0o600 });
       runPlan('prepare-native', plan, batch, 'eval-' + randomUUID());
       const config = 'fixtures/research-cli-live-astra.json';
-      const init = cli(['project', 'init', '--project', project, '--config', config]);
+      const init = await cli(['project', 'init', '--project', project, '--config', config]);
       check(
         init.config.gateway.model === 'gpt-6.3-astra' &&
           init.config.limits.model === 1 &&
@@ -229,6 +251,7 @@ export async function main([mode, checkout, example, ...flags]) {
   const rows = [];
   const next = tasks.findIndex((t) => !existsSync(join(dir, t.caseId + '.attempt')));
   for (const [i, t] of tasks.entries()) {
+    ensureActive();
     const marker = (s) => join(dir, t.caseId + '.' + s);
     const route = ['--project', project, '--run', t.runId];
     const active =
@@ -242,7 +265,7 @@ export async function main([mode, checkout, example, ...flags]) {
       if (!existsSync(marker('attempt'))) check(key && key.trim() === key, 'CLI_API_KEY_ENV_REQUIRED');
       if (!existsSync(marker('reserved'))) {
         save(marker('reserved'), t.runId);
-        const submitted = cli([
+        const submitted = await cli([
           'run',
           'submit',
           ...route,
@@ -268,11 +291,12 @@ export async function main([mode, checkout, example, ...flags]) {
         save(marker('attempt'), t.runId);
         // Ambiguous completion consumes the slot. Only read-only report recovery is safe.
         try {
-          const work = cli(['run', 'work', ...route], { ...clean, ETF_OPENAI_API_KEY: key });
+          const work = await cli(['run', 'work', ...route], { ...clean, ETF_OPENAI_API_KEY: key });
           if (work.output?.runId === t.runId && work.output.status === 'completed')
             save(marker('sent'), t.runId);
         } catch {
           console.error('WORK_UNCONFIRMED', t.caseId);
+          ensureActive();
         }
       }
       if (
@@ -280,7 +304,7 @@ export async function main([mode, checkout, example, ...flags]) {
         (!existsSync(marker('readback')) || !existsSync(join(batch, t.reportFile)))
       ) {
         try {
-          const original = cli(['run', 'report', ...route, '--eval-batch', batch]);
+          const original = await cli(['run', 'report', ...route, '--eval-batch', batch]);
           const captured = await readJson(join(batch, t.reportFile));
           check(
             original.runId === t.runId && isDeepStrictEqual(original, captured.doc),
@@ -289,6 +313,7 @@ export async function main([mode, checkout, example, ...flags]) {
           if (!existsSync(marker('readback'))) save(marker('readback'), captured.sha256);
         } catch {
           console.error('REPORT_UNAVAILABLE', t.caseId);
+          ensureActive();
         }
       }
     }
@@ -304,6 +329,7 @@ export async function main([mode, checkout, example, ...flags]) {
     rows.push({ sent: !!score || existsSync(marker('sent')), score });
     if (active && mode === 'all' && i < rule.planned - 1) console.log(JSON.stringify(counts(rows, rule)));
   }
+  ensureActive();
   candidate();
   verify();
   const summary = counts(rows, rule);
@@ -311,9 +337,14 @@ export async function main([mode, checkout, example, ...flags]) {
   return gateExit(summary, flags.length > 0, rule);
 }
 
-if (isMain(import.meta)) {
+export async function candidateCli(args) {
+  const controller=new AbortController();
+  let interrupted=0;
+  const stop=code=>{if(!interrupted){interrupted=code; controller.abort();}};
+  const terminate=()=>stop(143), interrupt=()=>stop(130);
+  process.on('SIGTERM',terminate);process.on('SIGINT',interrupt);
   try {
-    process.exitCode = await main(process.argv.slice(2));
+    process.exitCode = await main(args,{signal:controller.signal});
   } catch (e) {
     console.error(
       /^[A-Z_]+$/.test(e.message)
@@ -323,5 +354,10 @@ if (isMain(import.meta)) {
           : 'CANDIDATE_COMMAND_FAILED'
     );
     process.exitCode = 2;
+  } finally {
+    process.off('SIGTERM',terminate);process.off('SIGINT',interrupt);
+    if(interrupted)process.exitCode=interrupted;
   }
 }
+
+if (isMain(import.meta)) await candidateCli(process.argv.slice(2));
