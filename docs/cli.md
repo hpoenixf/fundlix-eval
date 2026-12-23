@@ -83,6 +83,8 @@ node src/score-fundlix.mjs examples/cases.json /private/batch/manifest.json /pri
 
 The optional **new** output directory receives `result.md`, `result.json` and `provenance.json`; without it, the command prints a Markdown score only. Scores cover the declared batch, not unrelated questions in the casebook. Pending, failed and missing originals remain unscored, never zero. The offline importer checks the original text’s byte count/hash, matching publication fields, submitted prompt hash and rubric version. These are consistency checks, not authentication or evidence of a paid invocation. Usage is unknown unless separately observed by the original caller. Use `result.json` verdicts, not successful process exit, to determine pass/fail.
 
+Modern Fundlix `published-answer` readback includes a typed `publication.content` envelope. Eval also recomputes the receipt payload SHA-256 from the canonical `{type: 'text', text}` object, following the [Fundlix publication contract](https://github.com/hpoenixf/fundlix/blob/c349fa9f412cbb202f17909d0731af2c2485e3f4/src/artifacts/publication.mts). Historical untyped reports retain their original text digest checks; they do not establish the committed payload hash. Neither profile authenticates the model, provider, or host binding (whose inputs are not in this readback).
+
 ## Ten-case v1.4 CLI smoke
 
 The [frozen smoke casebook](../examples/native/v1.4-cli-cases-v2.json) tests short, fictional wealth and research scenarios with exact answer rules. It exercises original answer delivery and scoring, not general financial advice, file or data tools, or portfolio suitability.

@@ -83,6 +83,8 @@ node src/score-fundlix.mjs examples/cases.json /private/batch/manifest.json /pri
 
 最后一个参数可省略，默认只打印 Markdown。指定一个**尚不存在的目录**，即可得到评分表 `result.md`、逐项分数 `result.json`、摘要与来源 `provenance.json`。分母只含本次提交的题；未返回、失败或没有原报告都不计分，不按零分处理。工具核对原文长度与摘要、发布记录、清单题面摘要及题目和规则版本，但它不是调用凭证，不能证明某模型已计费。用量未另行确认时标为未知。命令正常退出表示读写成功，是否通过看报告 verdict。
 
+新版 Fundlix 的 `published-answer` 回读包含带 `type` 的 `publication.content`。Eval 依照[正式发布记录契约](https://github.com/hpoenixf/fundlix/blob/c349fa9f412cbb202f17909d0731af2c2485e3f4/src/artifacts/publication.mts)复算规范 `{type: 'text', text}` 的 payload SHA-256。历史无 `type` 的报告保留原文摘要检查，不能由此声称已核验发布载荷摘要。两种格式都不认证模型身份、供应商调用或宿主绑定（此回读缺少该绑定的完整输入）。
+
 ## v1.4 CLI 十题冒烟
 
 [冻结题库](../examples/native/v1.4-cli-cases-v2.json)覆盖停工储蓄、仓位、短期本金、收益口径、净值日期、穿透、记忆与持仓、入金、公告更正等虚构例子。它验证原答回读和固定规则评分，不代表通用投顾、真实行情或工具使用能力。

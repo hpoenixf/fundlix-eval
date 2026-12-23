@@ -136,3 +136,39 @@ test('CLI writes only complete separate files and refuses to overwrite prior out
   await assert.rejects(exec(process.execPath, [script, g.m, g.out]), (e) => /REPORT_ANSWER_INTEGRITY/.test(e.stderr) && !/confidential payload|f{64}/.test(e.stderr));
   await assert.rejects(stat(g.out), { code:'ENOENT' });
 });
+
+test('typed publication readback recomputes the committed text payload independent of the answer hash', async (t) => {
+  const modern = (r, text = r.answer.text) => {
+    r.answer = { ...r.answer, text, bytes: Buffer.byteLength(text), sha256: digest(text) };
+    // Deliberately supply properties in opposite order to the canonical Fundlix producer.
+    r.publication.content = { text, type: 'text' };
+    r.publication.receipt.payloadHash = digest(JSON.stringify({ type: 'text', text }));
+    return r;
+  };
+  const text = '发布正文 📈\r\n保留原始换行  ';
+  const valid = await arrange(t, r => modern(r, text));
+  assert.equal(answer(await adaptManifest(valid.m)).answer, text);
+  const changed = await arrange(t, r => {
+    modern(r, text);
+    const substituted = 'different manuscript';
+    r.answer = { ...r.answer, text: substituted, sha256: digest(substituted), bytes: Buffer.byteLength(substituted) };
+    r.publication.content.text = substituted;
+    return r; // Old committed payload digest was not reissued.
+  });
+  await assert.rejects(adaptManifest(changed.m), /REPORT_PUBLICATION_PAYLOAD/);
+  for (const mutate of [
+    r => { r.publication.receipt.payloadHash = '0'.repeat(64); },
+    r => { r.publication.content.type = 'image'; },
+    r => { r.publication.content.assessment = {}; },
+    r => { r.publication.receipt.payloadHash = digest(r.answer.text); }
+  ]) {
+    const f = await arrange(t, r => { modern(r, text); mutate(r); return r; });
+    await assert.rejects(adaptManifest(f.m), /REPORT_PUBLICATION_PAYLOAD/);
+  }
+  // Existing untyped fixtures are part of the historical replay contract and
+  // never acquire a new digest assertion or changed result/provenance shape.
+  const legacy = await arrange(t);
+  const evidence = await adaptManifest(legacy.m);
+  assert.equal(answer(evidence).answer, example.answer.text);
+  assert.equal(JSON.parse(evidence.provenanceJson).records[0].state, 'verified-original-text');
+});

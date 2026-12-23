@@ -49,6 +49,14 @@ export function project(spec, report, reportSha256) {
     r.schemaVersion === 'publication-receipt@1' && r.runId === spec.runId && r.rootId === spec.runId &&
     r.blockId === 'answer' && r.deliveryOrdinal === 1 && [1, 2, 3].includes(r.revision) &&
     valid(r.payloadHash, sha) && valid(r.bindingHash, sha), 'REPORT_PUBLICATION_BINDING');
+  // Modern publication@1 text readback carries a typed content envelope. Its
+  // payload hash is SHA-256(JSON.stringify({type: 'text', text})), independent
+  // of the raw answer hash. Keep legacy untyped historical reports replayable;
+  // that older profile cannot assert a verified payload hash.
+  if (Object.hasOwn(p.content, 'type')) {
+    require(fields(p.content, ['type', 'text']) && p.content.type === 'text' &&
+      r.payloadHash === digest(JSON.stringify({ type: 'text', text: a.text })), 'REPORT_PUBLICATION_PAYLOAD');
+  }
   return { row: { ...base, status: 'completed', answer: a.text },
     source: { ...source, state: 'verified-original-text', answerSha256: a.sha256 } };
 }
