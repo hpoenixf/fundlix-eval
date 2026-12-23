@@ -54,3 +54,17 @@ node --test test/native-data.test.mjs
 1. 对照清单摘要和题面逐字节摘要，复核原有授权、原生路径及每题唯一的 Run。按原始回执记录 sent 为 true、false 或 null，不因缺答而丢题。缺少本题记录时省略整行。无法核对的项不要用示例补齐。
 2. 私下保留原答与该 Run 的 [来源读回](https://github.com/hpoenixf/fundlix/blob/093e0b9a487cb60bb4a918dfbe1491570769fafb/src/data/public-sofr-profile.mjs)。将来源字段原样放到 calls，并按执行记录核对 effect。完整轨迹才标 complete。只有确实无调用时才能提交完整的空数组。citations 将正文标记、callId 与该次来源记录摘要绑定。原答和题面用原始 UTF-8 的 SHA-256，记录对象用 pilot/freeze.mjs 的 digest。没有轨迹时填 null。
 3. 保管人在复核后独立封存整份 operator-capture 对象的 digest。用 `node rules/native-data.mjs FILE PIN` 比对，不能用收到的文件现算摘要替代独立留存值。工具核对文件一致性，无法证明操作者身份、授权或轨迹完整性。仅可分享获准的汇总，输入文件不得入库。
+
+### 可选：发布日期口径独立复核（不改变三题原评分）
+
+历史日值的生效日期并不等于发布日期。原三题检查可验证来源、单位、同 Run 和原答，但其 `retrievedAt` 下界只是生效日。例如，给 `lookup` 伪造 2025-01-04 纽约时间的取回时间并更新派生引用摘要，原检查仍有 3/3 合格，而[已登记的 SOFR 历史发布证据](../examples/evidence/sofr-release-vintage/README.md)显示该 4.31% 观测在 2025-01-06 才发布。
+
+附加的[日期级策略](native-data-temporal-policy.json)与原冻结计划摘要绑定，独立输出 `fundlix-native-data-temporal-summary@1`，保留 `baselineCounts`，不改原计划、原结果或发布门禁。按 America/New_York 日历：早于发布日期的取回失败，同一发布日期无法由日级 ALFRED 记录证明精确盘中时间，记为 unknown；晚于发布日期仅记为日期相容，仍须先通过原证据检查。其余两题不变。不能把这一小样本推广为通用的日历或金融数据发布时间推断，也不能将日期相容等同于工具调用真实发生。
+
+```sh
+# 复用已获准的本地证据文件与独立 capture pin，无网络、无模型调用
+node rules/native-data-temporal.mjs FILE PIN
+node --test test/native-data-temporal.test.mjs
+```
+
+合成输入无需 pin，真实 operator-capture 继续要求来自独立保管的 pin；此报告不输出原答、调用参数或取回时间。当前仍没有与三题完整绑定的真实原答，#102 保留未完成。

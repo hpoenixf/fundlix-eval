@@ -1,0 +1,14 @@
+{
+  "schema": "fundlix-native-data-temporal-policy@1",
+  "planSha256": "9c2127038b49e8a0042d2c6ba27c88616a868b1e01dc5e15c94d17254bad3fa9",
+  "constraints": [
+    {
+      "caseId": "lookup",
+      "effectiveDate": "2025-01-03",
+      "publicationDate": "2025-01-06",
+      "timezone": "America/New_York",
+      "granularity": "date-only",
+      "source": "https://alfred.stlouisfed.org/release?rd=2025-01-06&rid=445"
+    }
+  ]
+}
