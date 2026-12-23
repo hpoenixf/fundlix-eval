@@ -162,7 +162,9 @@ Prepare a fresh v2 ten-case batch before answering. In a separate terminal, run
 case states, then changes as Fundlix reports arrive in the prebound
 `reports/<caseId>.report.json` locations. Producers should write a temporary
 file and rename it into place. A scan at startup and every five seconds also
-handles missed filesystem notifications. For a single scan or another consumer,
+handles missed filesystem notifications. If the filesystem does not support watchers
+or the OS watcher quota is full, the same five-second scan continues without notifications.
+Batch validation and access errors are not ignored. For a single scan or another consumer,
 run `npx fundlix-eval observe once /private/batch`. For a managed long-running
 process, invoke `node_modules/.bin/fundlix-eval observe watch /private/batch`
 directly so the observer receives the supervisor’s termination signal.

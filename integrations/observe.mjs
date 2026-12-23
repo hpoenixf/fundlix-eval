@@ -126,9 +126,15 @@ export async function start(directory, emit, {intervalMs=5000,casebookFile}={}) 
     }}finally{active=undefined;}})();
     return active;
   }
-  const watcher=watch(observer.reports,()=>void kick()), timer=setInterval(()=>void kick(),intervalMs);
-  watcher.on('error',()=>watcher.close()); // bounded scans still reconcile on unsupported filesystems.
-  const close=async()=>{closed=true;clearInterval(timer);watcher.close();await active;};
+  let watcher;
+  try { watcher=watch(observer.reports,()=>void kick()); }
+  catch(e) {
+    // File reads still work when native notifications are unsupported or their OS quota is full.
+    if (!['ENOSYS','ENOTSUP','ENOSPC','ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'].includes(e.code)) throw e;
+  }
+  watcher?.on('error',()=>watcher.close());
+  const timer=setInterval(()=>void kick(),intervalMs);
+  const close=async()=>{closed=true;clearInterval(timer);watcher?.close();await active;};
   try { await kick(); } catch(e) { await close(); throw e; }
   return close;
 }

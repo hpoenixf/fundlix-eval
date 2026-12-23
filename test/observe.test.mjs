@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
@@ -73,6 +75,43 @@ test('report-arrival changes pending to pass; duplicate notifications and restar
   assert.deepEqual(await readdir(join(batch,'live-scores')),files);
   assert.deepEqual(await readFile(fp),before);assert.ok(!before.includes('Remaining:'));
 });
+// Replace only fs.watch registration, not report reads, writes, timers or grading.
+async function withWatchError(t, code, callback) {
+  const stub=t.mock.method(fs, 'watch', () => { throw Object.assign(Error(code),{code}); });
+  syncBuiltinESMExports();
+  try { await callback(); assert.equal(stub.mock.callCount(),1); }
+  finally { stub.mock.restore(); syncBuiltinESMExports(); }
+}
+
+test('timer-only watch recovers from unsupported notifications or exhausted watcher quota',async t=>{
+  for(const code of ['ENOSYS','ENOTSUP','ENOSPC','ERR_FEATURE_UNAVAILABLE_ON_PLATFORM']){
+    const {batch,capture}=await context(t), events=[];
+    await withWatchError(t,code,async()=>{
+      const stop=await start(batch,rows=>events.push(rows),{intervalMs:25});
+      try{
+        assert.ok(events[0].every(row=>row.state==='pending'));
+        await capture(0,'Remaining: 285 tokens。');
+        for(let i=0;i<100 && events.at(-1)[0].state!=='pass';i++)await delay(20);
+        assert.equal(events.at(-1)[0].state,'pass');
+        assert.equal((await readdir(join(batch,'live-scores'))).length,1);
+      }finally{await stop();}
+      const delivered=events.length;
+      await capture(1,'not a valid answer');await delay(70);
+      assert.equal(events.length,delivered);
+      assert.equal((await readdir(join(batch,'live-scores'))).length,1);
+    });
+  }
+});
+
+test('timer fallback does not hide path and permission errors during watch registration',async t=>{
+  for(const code of ['ENOENT','EACCES']){
+    const {batch}=await context(t);
+    await withWatchError(t,code,async()=>{
+      await assert.rejects(start(batch,()=>assert.fail('unexpected ready status')),{code});
+    });
+  }
+});
+
 test('a bad original cannot poison another case; a published wrong answer is fail, not pending',async t=>{
   const {batch,capture}=await context(t);
   await capture(0,'Remaining: 285 tokens。',r=>{r.publication.receipt.runId='other-run';});

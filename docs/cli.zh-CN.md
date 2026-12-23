@@ -161,6 +161,7 @@ node src/score-fundlix.mjs --regrade \
 `npx fundlix-eval observe watch /private/batch`。它先输出十题各自的状态；
 各题原始报告写到清单规定的 `reports/<caseId>.report.json` 后，自动输出新的判断。
 写入方先写临时文件，再重命名到正式路径。启动时和每五秒的补扫会处理错过的文件通知。
+如果文件系统不支持监听或系统监听名额已满，仍按五秒补扫，无需重启。原有批次校验和访问错误不会被忽略。
 只看当前结果用 `npx fundlix-eval observe once /private/batch`。由服务管理器托管时，
 直接运行 `node_modules/.bin/fundlix-eval observe watch /private/batch`，使观察器直接收到停止信号。
 
