@@ -17,6 +17,8 @@ Prioritize real evaluation tasks: freeze questions, capture original answers, sc
 
 优先真实测评任务：定题、收原答、评分、定位失败。新增题目或适配器须对应明确用户任务、风险或现有缺口；优先复用现有评分与接口。合成教学或研究样例放测试或可选示例，不自动升级为一级正式能力；移除已发布接口前先核依赖与迁移。
 
+**CLI 与 GUI 是同一套测评的两个入口。** 选题、冻结、评分、执行、预算与重试策略只在共享核心或既有执行器维护；GUI 只处理输入、展示及端侧 I/O。改动这些路径须用同一题包、回答与种子比较 CLI/GUI 回执；离线回放不算模型实测，更不等于发布验收。Both interfaces must retain the same denominator, missing-answer semantics and immutable evidence.
+
 ## Open your PR from a fork / 从自己的 fork 提 PR
 
 1. For a starter issue, wait for the claim confirmation above. Then [fork Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/fork) to your own account. If you already have a fork, sync it instead of creating another. / 新手题先等认领确认，再 [Fork 本仓库](https://github.com/hpoenixf/fundlix-eval/fork) 到自己的账号；已有 fork 就同步，不需要重复创建。

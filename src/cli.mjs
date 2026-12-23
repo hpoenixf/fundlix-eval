@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { evaluate, questions, toMarkdown } from './evaluate.mjs';
+import { frozenPlan, scorePlan } from './scored-plan.mjs';
 import { readLocalJson } from './read-local-json.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
@@ -15,11 +16,7 @@ async function readPlan(bookPath, selectionPath) {
   const { verifySelection, selectionJson } = await import('./frozen-selection.mjs');
   const selection = await readJson(selectionPath);
   const cases = verifySelection(selection, book);
-  return { book: { schema: book.schema, cases }, scope: {
-    selectionSha256: createHash('sha256').update(selectionJson(selection)).digest('hex'),
-    casebookSha256: selection.casebookSha256, selectedCases: cases.length, totalCases: book.cases.length,
-    releaseEligible: false
-  } };
+  return frozenPlan(book, selection, cases, createHash('sha256').update(selectionJson(selection)).digest('hex'));
 }
 
 async function main(args) {
@@ -41,13 +38,8 @@ async function main(args) {
   if (fresh) args = args.slice(1);
   else if (args.length !== 3) throw Error('usage: node src/cli.mjs <cases.json> <answers.json> <output-directory>');
   const [casesPath, answersPath, out, selectionPath] = args;
-  const { book, scope } = await readPlan(casesPath, selectionPath);
-  const report = evaluate(book, await readJson(answersPath));
-  const receipt = scope ? { schema: 'fundlix-eval-frozen-result@1', scope, result: report } : report;
-  const notice = scope ? `Frozen selection: ${scope.selectedCases} of ${scope.totalCases} casebook cases. Not a release qualification.` : '';
-  const markdown = scope
-    ? `# Frozen sample score\n\n${notice}\n\nSelection SHA-256: ${scope.selectionSha256}\n\nFull casebook SHA-256: ${scope.casebookSha256}\n\n${toMarkdown(report)}`
-    : toMarkdown(report);
+  const plan = await readPlan(casesPath, selectionPath);
+  const { report, receipt, notice, markdown } = scorePlan(plan, await readJson(answersPath));
   // Reserve an entire report, not two independently writable files. No check-then-write race.
   if (fresh) {
     await mkdir(dirname(out), { recursive: true, mode: 0o700 });

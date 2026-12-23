@@ -85,6 +85,8 @@
     "src/report-ci.mjs",
     "src/read-local-json.mjs",
     "src/frozen-selection.mjs",
+    "src/selection-plan.mjs",
+    "src/scored-plan.mjs",
     "src/native-report-adapter.mjs",
     "src/prepare-cli-smoke.mjs",
     "src/score-fundlix.mjs",

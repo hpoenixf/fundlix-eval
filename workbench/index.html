@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer"><title>离线测评工作台 · Fundlix Eval</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script></head>
+<body><header><span>FUNDLIX <strong>EVAL</strong></span><span class="pill">本机离线评分</span></header>
+<main><p class="eyebrow">EVALUATION WORKBENCH</p><h1>让每个分数都能回到那道题。</h1>
+<p class="lead">选定题目，冻结这轮范围，再给已保存的回答打分。无需密钥，不会调用模型，也不会上传文件。</p>
+<p id="message" class="notice" role="status" aria-live="polite">正在载入工作台…</p>
+<section aria-labelledby="prepare-title"><p class="eyebrow">01 / PREPARE</p><h2 id="prepare-title">选择题包</h2>
+<div class="grid"><div><label for="pack">题包来源</label><select id="pack"></select></div>
+<div><label for="count">抽取题数</label><input id="count" type="number" min="1" step="1"></div>
+<div><label for="seed">抽样种子</label><input id="seed" value="trial-1" maxlength="128" autocomplete="off"></div></div>
+<div id="custom" hidden><label for="book-file">本机题包 · cases.json</label><input id="book-file" type="file" accept=".json,application/json"></div>
+<details><summary>使用 CLI 已有的冻结清单或分层计划</summary><label for="selection-file">可选：打开原来的 selection.json（核对题包；不另选题）</label><input id="selection-file" type="file" accept=".json,application/json"><label for="strata-file">可选：已有 strata.json（优先于上方题数）</label><input id="strata-file" type="file" accept=".json,application/json"></details>
+<button id="freeze" type="button">预检并冻结题目</button><div id="frozen" hidden><p id="scope"></p><details><summary>查看本轮题目</summary><ol id="questions"></ol></details>
+<button id="export-selection" type="button" class="secondary">下载冻结清单</button></div></section>
+<section aria-labelledby="score-title"><p class="eyebrow">02 / SCORE</p><h2 id="score-title">给这轮回答打分</h2>
+<label for="answers">答案来源</label><select id="answers"></select>
+<div id="answer-upload" hidden><label for="answer-file">本机回答 · answers.json（只含本轮题目）</label><input id="answer-file" type="file" accept=".json,application/json"></div>
+<p class="hint">不会补发未回答的题；缺答与失败单列为未评分。此结果不是发布资格。</p>
+<button id="score" disabled type="button">开始离线评分</button></section>
+<section id="results" hidden aria-labelledby="result-title"><p class="eyebrow">03 / RESULTS</p><h2 id="result-title" tabindex="-1">逐题结果</h2>
+<p id="origin"></p><div id="metrics" class="metrics"></div><div id="rows"></div>
+<button class="secondary" id="export-json" type="button">下载 JSON 回执</button><button class="secondary" id="export-md" type="button">下载 Markdown 报告</button></section>
+<section aria-labelledby="history-title"><p class="eyebrow">LOCAL HISTORY</p><h2 id="history-title">本机运行历史</h2><p class="hint">仅保留最近 20 次的时间和汇总计数。题目、原答、逐题结果及文件名均不保存。</p>
+<ol id="history"></ol><button class="secondary" id="clear" type="button">清空本机历史</button></section>
+<footer>Fundlix Eval · 离线工作台 不读取账户或执行器配置。</footer></main></body></html>

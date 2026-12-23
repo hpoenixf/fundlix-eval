@@ -22,6 +22,8 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [离线复现四种评测错误](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.zh-CN.md)
 
+[浏览器测评工作台](https://github.com/hpoenixf/fundlix-eval/tree/main/workbench) · 冻结题目，在本机给已保存的回答打分，导出与 CLI 相同的回执。
+
 <details>
 <summary>安装到项目并逐题查看／离线安装包</summary>
 

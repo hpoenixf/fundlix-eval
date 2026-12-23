@@ -22,6 +22,8 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [Replay four evaluation mistakes offline](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.md)
 
+[Browser workbench](https://github.com/hpoenixf/fundlix-eval/tree/main/workbench) · Freeze a case selection, score saved answers on your own device and export the same receipt as the CLI.
+
 <details>
 <summary>Project install, per-case output, and local tarballs</summary>
 
