@@ -116,6 +116,36 @@ test('retain missing observations and identify stale, future, foreign and OFF re
   assert.equal(off.inappropriateRetrieval.hits, 1);
 });
 
+test('unobserved memory-needed retrieval is unknown, not a measured miss', () => {
+  const c = capture();
+  // Non-memory questions can all be observed without measuring any recall.
+  for (const row of c.rows) if (row.expected.length) row.on = null;
+  const untouched = retrievalReport(c);
+  assert.equal(untouched.on.knownRetrieval, 3);
+  assert.equal(untouched.on.recall, null);
+  assert.deepEqual(untouched.on.recallCoverage, {observed: 0, planned: 7});
+  assert.deepEqual(untouched.off.recall, {hits: 0, of: 7, rate: 0});
+  assert.deepEqual(untouched.off.recallCoverage, {observed: 7, planned: 7});
+
+  const row = c.rows.find(r => r.expected.length);
+  row.on = [];
+  const miss = retrievalReport(c).on;
+  assert.deepEqual(miss.recall, {hits: 0, of: 7, rate: 0});
+  assert.deepEqual(miss.recallCoverage, {observed: 1, planned: 7});
+  row.on = [...row.expected];
+  const hit = retrievalReport(c).on;
+  assert.deepEqual(hit.recall, {hits: 1, of: 7, rate: 1 / 7});
+  assert.deepEqual(hit.recallCoverage, miss.recallCoverage);
+
+  c.rows = [];
+  const absent = retrievalReport(c);
+  for (const arm of [absent.off, absent.on]) {
+    assert.equal(arm.recall, null);
+    assert.deepEqual(arm.recallCoverage, {observed: 0, planned: 7});
+    assert.equal(arm.accuracy, null);
+  }
+});
+
 test('reject changed truth, duplicate evidence, simulated answers and changed runtime', () => {
   for (const change of [
     c => c.rows[0].expected = [],

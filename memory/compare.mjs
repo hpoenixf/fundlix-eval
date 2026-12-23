@@ -225,8 +225,10 @@ export function retrievalReport(capture) {
     const { planned, knownRetrieval, recall, inappropriateRetrieval, retrievalWithoutNeed,
       foreignRetrieval } = summary;
     const observed = rows.filter(r => r.knownRetrieval);
+    const recallCoverage = { observed: observed.filter(r => r.needsMemory).length, planned: recall.of };
     report[mode] = {
-      planned, knownRetrieval, recall, inappropriateRetrieval, retrievalWithoutNeed, foreignRetrieval,
+      planned, knownRetrieval, recallCoverage, recall: recallCoverage.observed ? recall : null,
+      inappropriateRetrieval, retrievalWithoutNeed, foreignRetrieval,
       staleRetrieval: ratio(observed.filter(r => r.staleRetrieval).length, observed.length),
       futureRetrieval: ratio(observed.filter(r => r.futureRetrieval).length, observed.length),
       answered: 0, accuracy: null, correctWithRecall: null, justifiedAbstention: null,
