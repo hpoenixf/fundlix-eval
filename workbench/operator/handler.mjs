@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises';
 import {main as candidate} from '../../integrations/candidate.mjs';
 import {main as study} from '../../integrations/study.mjs';
-const actions=new Set(['freeze','first','next','all']);
+const actions=new Set(['freeze','first','next','all','recover']);
 const assets=new Map([['','index.html'],['app.mjs','app.mjs'],['style.css','../style.css']]);
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
   'x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
@@ -11,7 +11,7 @@ const send=(body,status=200,type='application/json')=>new Response(type==='appli
 const problem=(code,status)=>send({error:code},status);
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 const errorCode=e=>/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
-export function operatorHandler({targets,authorize,submit,signal}){
+export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}){
   // authorize is the existing host's identity/capability check for ALL reads.
   // submit is the existing budget/supervisor admission path, not a provider.
   // With no such service, still supports legitimate freeze and reading results.
@@ -20,15 +20,34 @@ export function operatorHandler({targets,authorize,submit,signal}){
   for(const t of targets){
     const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
-      (kind==='study'?(!/^[a-f0-9]{64}$/.test(t.studySha256)||typeof t.directory!=='string'):
+      (kind==='study'?(typeof t.directory!=='string'||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
+        typeof recordStudyPin!=='function'||typeof t.checkout!=='string'||!/^[a-f0-9]{40}$/.test(t.commit)||!Array.isArray(t.roles))):
         (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
       throw Error('INVALID_ENROLLMENT');
-    enrolled.set(t.id,{...t,kind});
+    enrolled.set(t.id,{...t,kind,...(t.roles?{roles:[...t.roles]}:{})});
   }
-  async function invoke(t,action,expectedFrozen){
+  async function invoke(t,action,expectedFrozen,request){
     if(t.kind==='study'){
-      if(action!=='inspect')throw Error('STUDY_SUPERVISOR_REQUIRED');
-      return study(['inspect',t.directory,t.studySha256]);
+      if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256]):
+        study(['preview',t.directory,t.checkout,t.commit,...t.roles]);
+      if(action==='freeze'){
+        const receipt=await study(['freeze',t.directory,t.checkout,t.commit,...t.roles],()=>{},
+          {signal,expectedPreparationSha:expectedFrozen});
+        // Existing enrollment storage remains the authoritative independent pin.
+        // If registration fails the frozen directory remains; never freeze again.
+        let recorded=false;
+        try{recorded=await recordStudyPin({request,id:t.id,studySha256:receipt.studySha256})===true;}catch{}
+        if(!recorded){
+          const error=Error('STUDY_PIN_REGISTRATION_FAILED');
+          error.receipt={studySha256:receipt.studySha256};
+          throw error;
+        }
+        t.studySha256=receipt.studySha256;
+        return receipt;
+      }
+      if(t.studySha256!==expectedFrozen||typeof t.checkout!=='string')throw Error('STUDY_PREPARATION_CHANGED');
+      const mode=action==='all'?'rest':action,flags=mode==='recover'?[]:['--live'];
+      return study([mode,t.directory,t.studySha256,t.checkout,...flags],()=>{},{signal});
     }
     let data;
     const code=await candidate([action,t.checkout,t.planDir],{
@@ -54,11 +73,10 @@ export function operatorHandler({targets,authorize,submit,signal}){
     const match=/^api\/targets\/([a-z][a-z0-9-]{0,63})$/.exec(route),id=match?.[1],t=enrolled.get(id);
     if(!t||!await authorize(request,{operation:'view',id}))return problem('NOT_FOUND',404);
     if(request.method==='GET'){
-      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,dispatchAvailable:t.kind==='candidate'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,dispatchAvailable:typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
-    if(t.kind==='study')return problem('STUDY_SUPERVISOR_REQUIRED',403);
     // Must be a same-origin explicit user action. Host must also authenticate
     // the browser and enforce CSRF at its mount. No URL/body can select a path.
     if(request.headers.get('origin')!==url.origin||
@@ -80,22 +98,26 @@ export function operatorHandler({targets,authorize,submit,signal}){
     try {
       const {action,pin}=input;
       if(!await authorize(request,{operation:action,id}))return problem('UNAUTHORIZED',403);
-      const view=await invoke(t,'inspect'),unfrozen=view.schema==='fundlix-eval-candidate-unfrozen@1';
+      const view=await invoke(t,'inspect'),isStudy=t.kind==='study',
+        unfrozen=['fundlix-eval-candidate-unfrozen@1','fundlix-study-unfrozen@1'].includes(view.schema);
       if(action==='freeze'){
         if(!unfrozen||pin!==view.requestSha256)return problem('FROZEN_INPUT_CHANGED',409);
-        await invoke(t,'freeze');return send({view:await invoke(t,'inspect')});
+        await invoke(t,'freeze',pin,request);return send({view:await invoke(t,'inspect')});
       }
-      if(unfrozen||view.frozenSha256!==pin)return problem('FROZEN_INPUT_CHANGED',409);
-      if(typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
-      const canSend=row=>['not-started','submitted'].includes(row.state);
+      if(unfrozen||(isStudy?view.studySha256:view.frozenSha256)!==pin)return problem('FROZEN_INPUT_CHANGED',409);
+      if((!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
+      // Study reservation consumes a slot before submit. Candidate uses an
+      // attempt after submit, so a confirmed submission can still be dispatched.
+      const canSend=row=>isStudy?row.state==='not-started':['not-started','submitted'].includes(row.state);
       const untouched=view.slots.filter(canSend);
-      const maxAttempts=action==='all'?untouched.length:action==='next'?(untouched.length?1:0):canSend(view.slots[0])?1:0;
+      const maxAttempts=action==='recover'?0:action==='all'?untouched.length:action==='next'?(untouched.length?1:0):
+        isStudy?untouched.filter(row=>row.position===0).length:canSend(view.slots[0])?1:0;
       // The admission service owns host-side budget (incl. currency and reserved
       // release allocation), supervision and user intent. The operation invokes
       // exactly the same core with the original frozen identity under admission.
       // No automatic retry when admission fails or an attempt is ambiguous.
       let started=false,accepting=true,result;
-      try{ result=await submit({request,id,action,maxAttempts,frozenSha256:pin,view},
+      try{ result=await submit({request,id,kind:t.kind,action,maxAttempts,frozenSha256:pin,view},
         ()=>{
           if(started||!accepting)throw Error('DUPLICATE_ADMISSION');
           started=true;running=true;
@@ -107,7 +129,7 @@ export function operatorHandler({targets,authorize,submit,signal}){
         }); } finally { accepting=false; }
       if(result!==true||!started)return problem('EXECUTION_NOT_AUTHORIZED',403);
       return send({accepted:true},202);
-    }catch(e){return problem(errorCode(e),409);}
+    }catch(e){return errorCode(e)==='STUDY_PIN_REGISTRATION_FAILED'&&/^[a-f0-9]{64}$/.test(e.receipt?.studySha256)?send({error:errorCode(e),receipt:{studySha256:e.receipt.studySha256}},409):problem(errorCode(e),409);}
     finally{requestDone=true;release();}
   };
 }

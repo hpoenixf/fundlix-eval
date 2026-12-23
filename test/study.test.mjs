@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync as exec } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   mkdtempSync,
   realpathSync,
@@ -18,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { main as study, schedule } from '../integrations/study.mjs';
 import { operatorHandler } from '../workbench/operator/handler.mjs';
 const entry = fileURLToPath(new URL('../integrations/study.mjs', import.meta.url));
-function fixture(t, roles = ['terra']) {
+function fixture(t, roles = ['terra'],prepared=true) {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'model-study-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = join(dir, 'checkout'),
@@ -62,7 +65,7 @@ function fixture(t, roles = ['terra']) {
       })
     );
   const freeze = () => run(['freeze', state, repo, sha, ...roles]);
-  const pin = freeze().studySha256;
+  const pin = prepared?freeze().studySha256:null;
   const call = (op, ...extra) => run([op, state, pin, ...extra]);
   const live = (op) => run([op, state, pin, repo, '--live'], true);
   const set = (name, role = 'terra') => writeFileSync(join(state, role, 'behavior'), name);
@@ -70,7 +73,7 @@ function fixture(t, roles = ['terra']) {
     const f = join(state, role, 'calls');
     return existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').length : 0;
   };
-  return { repo, state, call, live, set, count, freeze, pin, run };
+  return { repo, state, call, live, set, count, freeze, pin, run,sha };
 }
 const reject = (f, msg) =>
   assert.throws(
@@ -364,4 +367,107 @@ test('operator view reads the existing two-model study and original pending Run 
   const bad=operatorHandler({...options,targets:[{...options.targets[0],studySha256:'0'.repeat(64)}]});
   assert.equal((await bad(new Request(url,{headers:{'x-fixture-auth':'allowed'}}))).status,409);
   reject(()=>x.call('inspect','extra'),'USAGE');
+});
+
+test('authorized Study GUI freezes, runs and recovers through the same native writer', {skip:process.platform==='win32',timeout:30000},async t=>{
+  const x=fixture(t,['terra','luna'],false),controller=new AbortController(),admissions=[],inProgress=[];
+  const originalKey=process.env.ETF_OPENAI_API_KEY;process.env.ETF_OPENAI_API_KEY='test-only-credential';
+  t.after(()=>{if(originalKey===undefined)delete process.env.ETF_OPENAI_API_KEY;else process.env.ETF_OPENAI_API_KEY=originalKey;});
+  let admit=false,registered;
+  const authorize=(request,op)=>request.headers.get('x-fixture-auth')==='allowed'&&(!op.id||op.id==='study-new');
+  const submit=(meta,perform)=>{
+    if(!admit)return false;
+    admissions.push({action:meta.action,kind:meta.kind,maxAttempts:meta.maxAttempts});
+    inProgress.push(perform().catch(()=>{}));return true;
+  };
+  const target={id:'study-new',label:'Fixture new Study',kind:'study',directory:x.state,checkout:x.repo,commit:x.sha,roles:['terra','luna']};
+  const recordStudyPin=receipt=>{registered=receipt.studySha256;return true;};
+  let handler=operatorHandler({targets:[target],authorize,submit,signal:controller.signal,recordStudyPin});
+  const server=createServer(async(req,res)=>{
+    try {
+      const options={method:req.method,headers:req.headers,...(req.method==='POST'?{body:req,duplex:'half'}:{})};
+      const result=await handler(new Request('http://'+req.headers.host+req.url,options));
+      res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
+    }catch{res.writeHead(500).end();}
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{controller.abort();server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port, url=origin+'/operator/api/targets/study-new',headers={'x-fixture-auth':'allowed'};
+  const get=async()=>{const r=await fetch(url,{headers});assert.equal(r.status,200,await r.clone().text());return r.json();};
+  const post=(action,pin)=>fetch(url,{method:'POST',headers:{...headers,'content-type':'application/json',origin},body:JSON.stringify({action,pin})});
+  const until=async fn=>{for(let i=0;i<200;i++){const value=await fn();if(value)return value;await delay(25);}throw Error('fixture timeout');};
+  const preview=(await get()).view;assert.equal(preview.schema,'fundlix-study-unfrozen@1');
+  assert.equal(preview.planned,60);assert.equal(existsSync(x.state),false);
+  const cliPreview=x.run(['preview',x.state,x.repo,x.sha,'terra','luna']);assert.deepEqual(cliPreview,preview);
+  assert.equal((await post('freeze','0'.repeat(64))).status,409);
+  const page=new Map();
+  class Element {children=[];dataset={};value='';textContent='';hidden=false;disabled=false;checked=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){this.children.push(option);if(!this.value)this.value=option.value;}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  let pagehide;
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init={})=>typeof input==='string'&&input.startsWith('./')?globals.fetch.value(new URL(input,origin+'/operator/'),{...init,headers:{...headers,...init.headers,...(init.method==='POST'?{origin}:{})}}):globals.fetch.value(input,init));
+  t.after(()=>{pagehide?.();for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);});
+  await import('../workbench/operator/app.mjs?study-runtime');
+  assert.equal(field('freeze').hidden,false);await field('freeze').onclick();
+  const initial=(await get()).view;assert.equal(initial.studySha256,registered);
+  const same=()=>x.run(['inspect',x.state,registered]);
+  assert.deepEqual(initial,same());assert.equal(initial.slots.length,60);
+  x.set('wait');
+  assert.equal((await post('first',registered)).status,403);
+  assert.equal(x.count(),0);
+  admit=true;
+  // This HTTP POST returns accepted while the original native child is still
+  // blocked in fictional work. The actual same Run remains readable.
+  field('confirm').checked=true;field('confirm').onchange();assert.equal(field('first').disabled,false);
+  field('first').onclick();
+  await until(()=>existsSync(join(x.state,'terra','work-pid')));
+  const workerPid=Number(readFileSync(join(x.state,'terra','work-pid'),'utf8'));
+  const running=await get();assert.equal(running.working,true);
+  assert.equal(running.view.slots[0].state,'send-unknown');
+  assert.equal(running.view.slots[0].runId,initial.slots[0].runId);
+  reject(()=>x.run(['next',x.state,registered,x.repo,'--live'],true),'STUDY_WRITER_BUSY');
+  controller.abort();await Promise.all(inProgress);
+  const stopped=await get();assert.equal(stopped.view.slots[0].state,'send-unknown');
+  assert.equal(x.count(),1);assert.equal(existsSync(x.state+'.writer'),false);assert.throws(()=>process.kill(workerPid,0),{code:'ESRCH'});
+  assert.deepEqual(stopped.view,same());
+  // Reconnect the same enrolled Study after a supervisor stop. Its durable
+  // host pin is reused; no new directory or first request is generated.
+  handler=operatorHandler({targets:[{...target,studySha256:registered}],authorize,submit});
+  x.set('pass');
+  await field('refresh').onclick();assert.equal(field('recover').disabled,false);
+  await field('recover').onclick();
+  const recovered=await until(async()=>{const s=await get();return !s.working&&s.view.slots[0].state==='scored'&&s.view;});
+  assert.equal(recovered.slots[0].runId,initial.slots[0].runId);
+  assert.equal(recovered.slots[0].verdict,'pass');assert.equal(x.count(),1);
+  await field('refresh').onclick();field('confirm').checked=true;field('confirm').onchange();
+  field('first').onclick();
+  const paired=await until(async()=>{const s=await get();return !s.working&&s.view.slots[1].state==='scored'&&s.view;});
+  assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
+  assert.deepEqual(paired,same());
+  assert.deepEqual(admissions,[{action:'first',kind:'study',maxAttempts:2},{action:'recover',kind:'study',maxAttempts:0},{action:'first',kind:'study',maxAttempts:1}]);
+  assert.doesNotMatch(JSON.stringify(paired),/test-only-credential|107 USDm|not-for-parent/);
+});
+
+test('failed independent study pin registration preserves a recoverable frozen receipt without another freeze', async t=>{
+  const x=fixture(t,['terra'],false);
+  let retainedPin;
+  const handle=operatorHandler({targets:[{id:'unregistered',label:'Fixture',kind:'study',directory:x.state,checkout:x.repo,commit:x.sha,roles:['terra']}],
+    authorize:()=>true,recordStudyPin:receipt=>{retainedPin=receipt.studySha256;return false;}});
+  const url='http://localhost/operator/api/targets/unregistered';
+  const initial=await (await handle(new Request(url))).json();
+  const post=()=>handle(new Request(url,{method:'POST',headers:{origin:'http://localhost','content-type':'application/json'},
+    body:JSON.stringify({action:'freeze',pin:initial.view.requestSha256})}));
+  const response=await post();assert.equal(response.status,409);
+  assert.deepEqual(await response.json(),{error:'STUDY_PIN_REGISTRATION_FAILED',receipt:{studySha256:retainedPin}});
+  const saved=readFileSync(join(x.state,'study.json'));
+  const same=x.run(['inspect',x.state,retainedPin]);assert.equal(same.slots.length,30);
+  assert.equal((await post()).status,409);
+  assert.deepEqual(readFileSync(join(x.state,'study.json')),saved);
+  assert.equal(x.count(),0);
 });

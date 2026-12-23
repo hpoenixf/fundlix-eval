@@ -31,6 +31,7 @@ if(op==='init'){
  }else if(op==='work'){
   assert.equal(process.env.ETF_OPENAI_API_KEY,'test-only-credential');
   appendFileSync(local('calls'),id+'\n');
+  if(behavior==='wait'){save(local('work-pid'),String(process.pid));await new Promise(r=>setTimeout(r,30000));}
   if(behavior==='lost'){console.error('not-for-parent');process.exit(1);}
   output({usageDiagnostics:[{normalized:{input:300,output:10},comparison:{
     model:behavior==='mismatch'?'another':config.gateway.model,

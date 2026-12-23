@@ -12,7 +12,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { isMain } from '../src/is-main.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
 import { adaptManifest } from '../src/native-report-adapter.mjs';
@@ -20,6 +20,7 @@ import { selectionJson } from '../src/frozen-selection.mjs';
 import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
 import { grade, compare } from '../pilot/report.mjs';
 import { unknown } from '../pilot/evidence.mjs';
+import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
 
 const routes = { luna: 'gpt-6-luna', terra: 'gpt-6.1-terra', astra: 'gpt-6.3-astra' };
 // Publish complete bytes without replacing another operator's reservation.
@@ -44,24 +45,17 @@ const clean = { HOME: homedir(), PATH: process.env.PATH };
 function checkout(repo, commit) {
   check(sha(commit) && realpathSync(repo) === repo, 'CHECKOUT');
   const git = (...args) =>
-    execFileSync('git', args, { cwd: repo, env: clean, encoding: 'utf8', stdio: 'pipe' }).trim();
+    execFileSync('git', args, { cwd: repo, env: {...clean,GIT_OPTIONAL_LOCKS:'0'}, encoding: 'utf8', stdio: 'pipe' }).trim();
   check(
     git('rev-parse', 'HEAD') === commit &&
       !git('status', '--porcelain', '--untracked-files=normal'),
     'CHECKOUT_CHANGED'
   );
 }
-function cli(repo, args, key) {
-  const env = key ? { ...clean, ETF_OPENAI_API_KEY: key } : clean;
-  return JSON.parse(
-    execFileSync(process.execPath, ['src/research-cli.mjs', ...args], {
-      cwd: repo,
-      env,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      maxBuffer: 4 * 1024 * 1024
-    })
-  );
+const ensureActive=signal=>check(!signal?.aborted,'STUDY_INTERRUPTED');
+function cli(repo,args,key,signal) {
+  const env=key?{...clean,ETF_OPENAI_API_KEY:key}:clean;
+  return nativeJson(repo,args,env,{signal,interrupted:'STUDY_INTERRUPTED'});
 }
 
 export function schedule(roles) {
@@ -103,7 +97,17 @@ const paths = (dir, role) => ({
   input: join(dir, role + '.config.json'),
   plan: join(dir, role + '.plan.json')
 });
-function freeze(path, repo, commit, roles) {
+function previewStudy(path,repo,commit,roles) {
+  schedule(roles);
+  checkout(repo,commit);
+  check(!existsSync(path),'ALREADY_RESERVED');
+  const requestSha256=digest({commit,roles,suiteSha256});
+  return {schema:'fundlix-study-unfrozen@1',requestSha256,candidateSha:commit,
+    models:roles.map(role=>({role,model:routes[role]})),planned:roles.length*suite.book.cases.length};
+}
+
+async function freeze(path, repo, commit, roles, signal) {
+  ensureActive(signal);
   const order = schedule(roles);
   checkout(repo, commit);
   mkdirSync(path, { mode: 0o700 });
@@ -121,7 +125,7 @@ function freeze(path, repo, commit, roles) {
   for (const role of roles) {
     const p = paths(dir, role);
     save(p.input, config(role));
-    const result = cli(repo, ['project', 'init', '--project', p.project, '--config', p.input]);
+    const result = await cli(repo, ['project', 'init', '--project', p.project, '--config', p.input],undefined,signal);
     const project = load(join(p.project, 'project.json'));
     check(
       same(project.config, result.config) &&
@@ -136,6 +140,7 @@ function freeze(path, repo, commit, roles) {
     check(same(baseline, common), 'RUNTIME_DEFAULTS_DIFFER');
     projects[role] = hash(bytes(join(p.project, 'project.json')));
   }
+  ensureActive(signal);
   controls.defaults = baseline;
   for (const role of roles) save(paths(dir, role).plan, makePlan(controls, role));
   for (const c of suite.book.cases)
@@ -369,22 +374,23 @@ async function stageReport(job, report) {
   }
 }
 
-async function collect(study, job, repo, recover, key) {
+async function collect(study, job, repo, recover, key,signal) {
   const { file, question, project, ticket, role } = job;
   const id = marker(study, job);
   const validate = () => {
+    ensureActive(signal);
     checkout(repo, study.controls.commit);
     study.verify();
   };
   const run = (action, extra = [], secret) =>
-    cli(repo, ['run', action, '--project', project, '--run', ticket.runId, ...extra], secret);
+    cli(repo, ['run', action, '--project', project, '--run', ticket.runId, ...extra], secret,signal);
   validate();
   const start = Date.now();
   if (!recover) {
     check(typeof key === 'string' && key.trim() === key && key.length, 'CLI_API_KEY_ENV_REQUIRED');
     save(file('reserved'), id);
     save(file('manifest'), manifest(job));
-    const receipt = run('submit', [
+    const receipt = await run('submit', [
       '--question',
       question,
       '--manifest',
@@ -401,9 +407,10 @@ async function collect(study, job, repo, recover, key) {
     save(file('work'), id);
     let work;
     try {
-      work = run('work', ['--usage-diagnostics'], key);
+      work = await run('work', ['--usage-diagnostics'], key);
     } catch {
-      /* Same-Run readback only. */
+      /* Same-Run readback only. An actual operator stop must stop here. */
+      ensureActive(signal);
     }
     let usage;
     try {
@@ -420,8 +427,9 @@ async function collect(study, job, repo, recover, key) {
   check(!existsSync(file('rejected')), 'REJECTED_CAPTURE');
   let report;
   try {
-    report = run('report');
+    report = await run('report');
   } catch {
+    ensureActive(signal);
     // Only a failed read is recoverable. Binding failures still stop immediately.
     if (!recover) throw Error('READBACK_UNAVAILABLE');
     return { role, caseId: ticket.caseId, status: 'pending', reason: 'READBACK_UNAVAILABLE' };
@@ -535,7 +543,7 @@ function projectStudyView(study,{snapshots,counts,arms}) {
     const s=snapshots[i];
     const state=!s?'not-started':s.rejected?'unverified-capture':s.result?'scored':
       s.started?'send-unknown':s.submitted?'submitted':'submission-unconfirmed';
-    return {role:job.role,caseId:job.ticket.caseId,runId:job.ticket.runId,state,
+    return {role:job.role,position:job.i,caseId:job.ticket.caseId,runId:job.ticket.runId,state,
       verdict:s?.result?.verdict??null,
       ...(s?.source?{evidence:{reportSha256:s.source.reportSha256,answerSha256:s.source.answerSha256}}:{})};
   });
@@ -555,19 +563,30 @@ function projectStudyView(study,{snapshots,counts,arms}) {
     models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs};
 }
 
-export async function main([mode, path, ...args], emit = () => {}) {
+export async function main([mode, path, ...args], emit = () => {},{signal,expectedPreparationSha}={}) {
+  ensureActive(signal);
   check(
     path &&
-      ['freeze', 'status', 'inspect', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
+      ['preview', 'freeze', 'status', 'inspect', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
     'USAGE'
   );
-  if (mode === 'freeze') {
+  if (mode === 'freeze'||mode==='preview') {
     const [repo, commit, ...roles] = args;
     check(repo && sha(commit), 'USAGE');
-    return freeze(resolve(path), realpathSync(repo), commit, roles);
+    const absolute=resolve(path),dir=join(realpathSync(dirname(absolute)),basename(absolute));
+    const checkoutPath=realpathSync(repo);
+    if(mode==='preview')return previewStudy(dir,checkoutPath,commit,roles);
+    if(expectedPreparationSha!==undefined)
+      check(previewStudy(dir,checkoutPath,commit,roles).requestSha256===expectedPreparationSha,'STUDY_PREPARATION_CHANGED');
+    const release=acquireWriter(dir+'.writer','STUDY_WRITER_BUSY');
+    try{return await freeze(dir,realpathSync(repo),commit,roles,signal);}
+    finally{release();}
   }
   const [pin, ...tail] = args;
-  const study = openStudy(realpathSync(path), pin);
+  const dir=realpathSync(path),mutating=['first','next','rest','recover'].includes(mode);
+  const release=mutating?acquireWriter(dir+'.writer','STUDY_WRITER_BUSY'):()=>{};
+  try {
+  const study = openStudy(dir, pin);
   const { controls, plans, jobs } = study;
   const { snapshots, counts, arms } = await summarize(study);
   if (mode === 'inspect') {
@@ -613,22 +632,32 @@ export async function main([mode, path, ...args], emit = () => {}) {
       job,
       repo,
       recover,
-      recover ? undefined : process.env.ETF_OPENAI_API_KEY
+      recover ? undefined : process.env.ETF_OPENAI_API_KEY,
+      signal
     );
     emit(event);
     if (event.reason === 'READBACK_UNAVAILABLE') unavailable = true;
     if (event.status === 'pending' && !recover) break;
   }
   check(!unavailable, 'READBACK_UNAVAILABLE');
+  ensureActive(signal);
   return (await summarize(study)).counts;
+  } finally {release();}
 }
 if (isMain(import.meta)) {
+  const controller=new AbortController();let interrupted=0;
+  const stop=code=>{if(!interrupted){interrupted=code;controller.abort();}};
+  const terminate=()=>stop(143),interrupt=()=>stop(130);
+  process.on('SIGTERM',terminate);process.on('SIGINT',interrupt);
   try {
-    const output = await main(process.argv.slice(2), (row) => console.error(JSON.stringify(row)));
+    const output = await main(process.argv.slice(2), (row) => console.error(JSON.stringify(row)),{signal:controller.signal});
     process.stdout.write(selectionJson(output));
   } catch (error) {
     // CLI exceptions may contain child stderr, arguments or private reports.
     console.error(/^[A-Z_]+$/.test(error?.message) ? error.message : 'STUDY_COMMAND_FAILED');
     process.exitCode = 2;
+  } finally {
+    process.off('SIGTERM',terminate);process.off('SIGINT',interrupt);
+    if(interrupted)process.exitCode=interrupted;
   }
 }

@@ -1,7 +1,7 @@
 // Operator-only adapter. No imports from Fundlix or provider SDKs in the offline core.
-import { execFile, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs';
+import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { isMain } from '../src/is-main.mjs';
 import { adaptManifest, adaptDerivedManifest, readJson, validRunId } from '../src/native-report-adapter.mjs';
 import { evaluate } from '../src/evaluate.mjs';
+import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -238,25 +239,7 @@ export async function main([mode, checkout, example, ...flags], {
   // Unlike the bounded, local planning commands, the native CLI may dispatch a
   // provider request. Stop its local process on interruption and await its
   // exit before returning. The pre-existing attempt marker remains consumed.
-  const cli=async(args, env=clean)=>{
-    ensureActive();
-    const stdout=await new Promise((resolve,reject)=>{
-      const child=execFile(process.execPath,['src/research-cli.mjs',...args],{
-        cwd:repo,env,encoding:'utf8',timeout:90000,killSignal:'SIGKILL',maxBuffer:4*1024*1024
-      },(error,output)=>{
-        signal?.removeEventListener('abort',abort);
-        if(signal?.aborted)reject(Error('CANDIDATE_INTERRUPTED'));
-        else if(error)reject(error);
-        else resolve(output);
-      });
-      child.stdin.end(); // Match the prior noninteractive command contract.
-      const abort=()=>child.kill('SIGKILL');
-      signal?.addEventListener('abort',abort,{once:true});
-      if(signal?.aborted)abort();
-    });
-    ensureActive();
-    return JSON.parse(stdout);
-  };
+  const cli=(args,env=clean)=>nativeJson(repo,args,env,{signal,timeout:90000,interrupted:'CANDIDATE_INTERRUPTED'});
   candidate();
   // CLI and an authorized host UI must not concurrently mutate one operator run.
   // Read-only inspect can return while the writer is running.
@@ -265,10 +248,7 @@ export async function main([mode, checkout, example, ...flags], {
     emit({schema:'fundlix-eval-candidate-unfrozen@1',version,candidateSha,requestSha256:hash(requestBytes)});
     return 0;
   }
-  if(mode!=='inspect'){
-    try { mkdirSync(writer,{mode:0o700}); }
-    catch(e){ if(e.code==='EEXIST')throw Error('CANDIDATE_WRITER_BUSY'); throw e; }
-  }
+  const release=mode==='inspect'?()=>{}:acquireWriter(writer,'CANDIDATE_WRITER_BUSY');
   try {
   if (mode === 'freeze') {
     check(!existsSync(dir), 'ALREADY_RESERVED');
@@ -405,7 +385,7 @@ export async function main([mode, checkout, example, ...flags], {
   emit(summary);
   return gateExit(summary, flags.length > 0, rule);
   } finally {
-    if(mode!=='inspect')rmdirSync(writer);
+    release();
   }
 }
 

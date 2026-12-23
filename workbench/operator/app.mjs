@@ -9,15 +9,16 @@ const route=()=> './api/targets/'+encodeURIComponent(el('target').value);
 async function request(path,options){
   const result=await fetch(path,{...options,cache:'no-store',credentials:'same-origin'});
   const value=await result.json();
-  if(!result.ok)throw Error(value.error||'读取失败');
+  if(!result.ok)throw Error((value.error||'读取失败')+(value.receipt?.studySha256?'；需登记原冻结指纹 '+value.receipt.studySha256:''));
   return value;
 }
 function paint(){
-  const view=current?.view,study=view?.schema==='fundlix-study-view@1',unfrozen=view?.schema==='fundlix-eval-candidate-unfrozen@1',frozen=!!view&&!unfrozen;
+  const view=current?.view,study=['fundlix-study-view@1','fundlix-study-unfrozen@1'].includes(view?.schema),
+    unfrozen=['fundlix-eval-candidate-unfrozen@1','fundlix-study-unfrozen@1'].includes(view?.schema),frozen=!!view&&!unfrozen;
   el('freeze').hidden=!unfrozen;el('freeze').disabled=busy;
   el('run').hidden=!frozen;el('report').hidden=!frozen;
-  el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?' · '+view.version:study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
-  el('execute-controls').hidden=study;el('study-pairs').hidden=!study;
+  el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?(study?' · '+view.planned+' 个计划回答 · '+view.models.map(m=>m.model).join(' / '):' · '+view.version):study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
+  el('execute-controls').hidden=study&&!current?.dispatchAvailable;el('study-pairs').hidden=!study;el('recover').hidden=!study;
   el('prepare-hint').textContent=unfrozen?'冻结只准备题目和校验输入，不消耗模型额度。':'';
   if(!frozen)return;
   const met=el('metrics');met.replaceChildren();
@@ -28,7 +29,11 @@ function paint(){
       box.append(node('strong',passed+'/'+planned),node('p','已提交 '+submitted+' · 已取回 '+retrieved+' · 待确认 '+pending+' · 有诊断 '+observedRequests));
       met.append(box);
     }
-    el('execution').textContent='读取已登记的多模型 Study；原目录仍由既有 study CLI 和宿主监督器推进。此页查看不触发任何模型。';
+    el('execution').textContent=current.dispatchAvailable?
+      '由主机预算和授权接纳后推进原 Study；只取回原答案不发送新请求。':'读取已登记的多模型 Study；未登记执行权限。此页查看不触发任何模型。';
+    const blocked=busy||current.working||!current.dispatchAvailable;
+    for(const action of allowed)el(action).disabled=blocked||!el('confirm').checked;
+    el('recover').disabled=blocked;el('first').textContent='开始各模型首题';
     const rows=el('rows');rows.replaceChildren();
     for(const row of view.slots){
       const details=node('details','');details.append(node('summary',row.role+' · '+row.caseId+' · '+labels[row.state]+(row.verdict?' · '+verdict[row.verdict]:'')),node('p','原 Run ID：'+row.runId));
@@ -55,6 +60,7 @@ function paint(){
       node('p','原答摘要 SHA-256：'+row.evidence.answerSha256),
       node('p','报告摘要 SHA-256：'+row.evidence.reportSha256));
     list.append(details);}
+  el('first').textContent='开始首题';
   const blocked=busy||current.working||!current.dispatchAvailable||!el('confirm').checked;
   for(const action of allowed)el(action).disabled=blocked;
   const threshold=view.summary.minQualified===undefined?'':'本轮至少 '+view.summary.minQualified+' 题通过（'+view.summary.minPassRateBps/100+'%），仍须满足原始证据与正式验收要求。';
@@ -67,7 +73,7 @@ async function refresh(){
 }
 async function act(action){
   if(!current||busy)return;
-  const g=generation,pin=current.view.frozenSha256||current.view.requestSha256;
+  const g=generation,pin=current.view.frozenSha256||current.view.studySha256||current.view.requestSha256;
   busy=true;el('confirm').checked=false;el('target').disabled=true;paint();message('操作已发起，进度来自原账本。');
   try{const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin})});
     if(g===generation){current={...current,...result,working:result.accepted===true};message(result.accepted?'已由主机接纳；刷新进度只读原账本。':'已取得该次操作后的原账本回执。');}}
@@ -77,6 +83,7 @@ async function act(action){
 el('target').onchange=()=>{generation++;current=null;el('confirm').checked=false;paint();refresh();};
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
 for(const action of allowed)el(action).onclick=()=>{if(el('confirm').checked)act(action);};
+el('recover').onclick=()=>act('recover');
 el('export').onclick=()=>{if(!current?.view?.frozenSha256&&!current?.view?.studySha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 try{const {targets}=await request('./api/targets');for(const target of targets)el('target').add(new Option(target.label,target.id));if(targets.length){await refresh();timer=setInterval(refresh,3000);}else message('尚无授权登记。');}
 catch(e){message('未取得授权候选：'+e.message,true);}

@@ -15,6 +15,7 @@ commit=f6f07c0ade981c93786b214d6100e4269978ffd7
 git clone https://github.com/hpoenixf/fundlix.git "$repo"
 git -C "$repo" checkout --detach "$commit"
 (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund)
+node integrations/study.mjs preview "$state" "$repo" "$commit" terra luna
 node integrations/study.mjs freeze "$state" "$repo" "$commit" terra luna > "$work/lock.json"
 pin=$(node -p 'require(process.argv[1]).studySha256' "$work/lock.json")
 node integrations/study.mjs status "$state" "$pin"
@@ -41,7 +42,7 @@ node integrations/study.mjs rest "$state" "$pin" "$repo" --live
 
 ## 中断与核验
 
-关闭原操作者后再恢复。同一目录使用一个操作者。已占位但未确认提交的条目保留，不自动重试。若进程在写完占位文件后、保存清单前退出，该题计入 pending，其他题照常可查。若已有提交或执行记录却缺清单，按证据不一致处理。写入中断可能留下 .writing- 临时目录，其中也可能包含敏感内容。work 开始前已有记号，之后即使执行结果未知也只允许读取同一 Run 的 report。recover 不会运行 work，恢复得到的原答没有可信的完整延迟，保留 null。对仍在执行的 Run 可以稍后再次只读恢复。遇到型号、Run 或原答校验冲突，先检查原始证据，不替换或删除标记。无法确认的费用保留未知。
+关闭原操作者后再恢复。同一目录使用一个操作者；CLI 和私有 GUI 共享状态目录旁的独占写者标记，查看不占写锁。正常退出及 SIGINT/SIGTERM 释放写锁，并停止本地主进程正在等待的 native 子进程；远端发送与计费仍可能未知，只能恢复原 Run。若整个进程被强制停止而遗留标记，宿主监督器必须确认原写者及后代均已停止后，只解除空写者标记，保留全部原始文件。已占位但未确认提交的条目保留，不自动重试。若进程在写完占位文件后、保存清单前退出，该题计入 pending，其他题照常可查。若已有提交或执行记录却缺清单，按证据不一致处理。写入中断可能留下 .writing- 临时目录，其中也可能包含敏感内容。work 开始前已有记号，之后即使执行结果未知也只允许读取同一 Run 的 report。recover 不会运行 work，恢复得到的原答没有可信的完整延迟，保留 null。对仍在执行的 Run 可以稍后再次只读恢复。遇到型号、Run 或原答校验冲突，先检查原始证据，不替换或删除标记。无法确认的费用保留未知。
 
 ```sh
 node integrations/study.mjs recover "$state" "$pin" "$repo"
@@ -61,7 +62,7 @@ status、inspect、report 和 pair 仅读取本地文件。submitted 计 CLI 确
 
 `node integrations/study.mjs inspect "$state" "$pin"` 复用原状态、原始报告适配器、原评分及对照规则，在无 Key 时读取同一试验的各款模型数、原 Run ID、逐题状态、判定与证据摘要。没有原始报告的已占位槽保持未知；此命令不恢复、不提交、不运行、不写入任何文件。配对缺乏可比观测时标记不可比较，保留独立每组计数。
 
-[私有工作台](../workbench/operator/README.md) 可由既有宿主登记此目录与锁定摘要，使用同一投影读取。私有 Study 不进公开比较页；投影不含原答和密钥。
+[私有工作台](../workbench/operator/README.md) 可由既有宿主登记此目录与锁定摘要，使用同一投影读取。若该宿主具备已授权的预算与监督服务，还可登记模型角色和 checkout，预检、冻结、推进和只取回原答。所有操作仍走同一个 Study main，不增第二个执行器。私有 Study 不进公开比较页；投影不含原答和密钥。
 
 ## 把自己的两组分数并排查看
 

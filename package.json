@@ -90,6 +90,7 @@
     "src/native-report-adapter.mjs",
     "src/prepare-cli-smoke.mjs",
     "src/score-fundlix.mjs",
+    "src/native-operator.mjs",
     "integrations/candidate.mjs",
     "integrations/observe.mjs",
     "examples/release/request.json",

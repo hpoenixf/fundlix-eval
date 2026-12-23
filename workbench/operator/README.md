@@ -14,9 +14,10 @@
 import { operatorHandler } from './workbench/operator/handler.mjs';
 
 const handle = operatorHandler({
-  targets: enrolledTargets, // Candidate [{id,label,checkout,planDir,requestSha256}] 或 Study [{id,label,kind:'study',directory,studySha256}]
+  targets: enrolledTargets, // Candidate 或预先批准的 Study（见下方）
   authorize: existingHostAuthorization,
   submit: existingBudgetedSupervisor, // optional; no stand-alone paid fallback
+  recordStudyPin: existingEnrollmentRegistry, // only if GUI may freeze an approved Study
   signal: existingSupervisorShutdownSignal
 });
 // Existing authenticated host mounts /operator/ and its child paths.
@@ -39,6 +40,10 @@ const handle = operatorHandler({
 
 当前范围是既有 Candidate 计划。[公开离线工作台](../README.md) 已支持自定义冻结题包、绑定记录与单因素横向对照。在线自定义题包/Agent 横评调度、独立预算与认证接入、完整授权原答阅读/配对历史仍须沿用已有 core、agents/observe 及同一宿主账本继续建设。不要用本页代替服务器的正式能力验证，或因 UI 准备好便改变 release gate。
 
-## 已有真实多模型 Study
+## 多模型 Study：同一原账本的完整入口
 
-登记 `kind:'study'` 及服务器预先核准的真实目录和 `studySha256`，可直接在同一操作页选择历史/正在运行的 Study，读取多模型按原计划的分母、逐题原 Run ID、评分和同条件配对。GUI 调用的是既有 `integrations/study.mjs inspect` 的只读 core，不接触原回答案，不写新目录或恢复请求。CLI 逐题作答与 recover 仍走既有脚本及已授权监督器；直到宿主有实际可用的 Study 调度和同一金额账本前，不设置另一个 GUI live 运行入口，防止重复计费。公开离线制品不包括此页和数据。
+登记已有 Study 时提供 `{id,label,kind:'study',directory,studySha256}` 即可只读查看实际多模型原账本；再登记经过审核的 `checkout` 并接已有 `submit` 才能推进。对尚未冻结、已批准的 Study，登记 `{id,label,kind:'study',directory,checkout,commit,roles}`，并提供已有独立登记存储的 `recordStudyPin({request,id,studySha256})` 回调：先用原 CLI preview 核对提交和角色；冻结调用同一个 Study main，返回 fresh immutable Study pin，宿主将它写回既有登记并返回 true。以后恢复同一 target 时复用该精确 pin。没有保存成功的 pin 不可发起运行；登记失败返回原冻结摘要回执并保留原目录，不会另建 Study 或重发。
+
+选定原 Study 后，明确启动各模型首题、推进一题或推进剩余范围。页面和 Study CLI 共用 native 异步调用端口、原题集/角色轮换、原评分、原目录和同一写者锁。既有 supervisor 负责实际节流和已授权的日金额额度；`kind:'study'` 与 release Candidate 必须使用正确的独立预算，不能占用发版专属。原 Study 没有额外固定输出/执行时限，因此只给最大请求次数还不构成金额保障，无法有界授权时宿主必须拒绝。已接纳运行 POST 202 后浏览器可持续 GET 原账本（GET 不写、不发）。显式「只取回原答」调用原 recover，准入最大新增模型请求为 0，不重新派发未知槽。已有研究的配对判定沿用原 compare；实际条件未完全核实、不可比或缺失均原样显示。
+
+运行状态、证据 hash 和配对摘要可导出；不含原答文本、不写第二份账本。真实 Loopback HTTP + 原 CLI mock fixture 同时核对 freeze、模型首题、中断、同 Run readback、写锁、另一模型首题、CLI inspect/GUI 逐字段一致；本地测试未真实扣费，不声称已上线服务器或真实发送。在未接入已有认证、登记与真实预算监督的地方，只保留合法的离线与原回执查看。
