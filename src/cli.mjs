@@ -18,8 +18,14 @@ async function main(args) {
     console.log(JSON.stringify(await example(args[1]), null, 2));
     return;
   }
-  if (args.length === 2 && args[0] === 'questions') {
-    console.log(JSON.stringify(questions(await readJson(args[1])), null, 2));
+  if (args[0] === 'questions' && (args.length === 2 || args.length === 3)) {
+    const book = await readJson(args[1]);
+    let selected = book;
+    if (args.length === 3) {
+      const { verifySelection } = await import('./frozen-selection.mjs');
+      selected = { schema: book.schema, cases: verifySelection(await readJson(args[2]), book) };
+    }
+    console.log(JSON.stringify(questions(selected), null, 2));
     return;
   }
   const fresh = args.length === 4 && args[0] === 'evaluate';

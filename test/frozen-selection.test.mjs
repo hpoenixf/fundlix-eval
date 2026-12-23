@@ -205,3 +205,28 @@ test('pair breakdown separates all five outcomes without changing archived repor
   const {outcomeBreakdown,...existing}=result;
   assert.deepEqual(existing,archived);
 });
+
+test('export only bound frozen questions, in comparison order and without scoring material', async t => {
+  const d = await workspace(t), bin = path('../bin/fundlix-eval.mjs');
+  const selectionPath = await create(d, 'matrix-demo');
+  const selected = await load(selectionPath);
+  const allFields = c => ({caseId:c.id, caseVersion:c.version, rubricVersion:c.rubric.version, prompt:c.prompt});
+  const ask = (...args) => node(bin, 'questions', ...args);
+  const before = (await ask(old)).stdout;
+  assert.equal(before, JSON.stringify(book.cases.map(allFields), null, 2)+'\n');
+  const rows = JSON.parse((await ask(old, selectionPath)).stdout);
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows, verifySelection(selected, book).map(allFields));
+  assert.equal(new Set(rows.map(q => q.caseId)).size, 5);
+
+  const changedBook = structuredClone(book), other = join(d, 'different.json');
+  const omitted = changedBook.cases.find(c => !rows.some(q => q.caseId === c.id));
+  omitted.rubric.criteria[0].label += ' revised';
+  await writeFile(other, JSON.stringify(changedBook));
+  const rejected = e => e.code === 1 && e.stdout === '' && e.stderr.includes('FROZEN_SELECTION_MISMATCH');
+  await assert.rejects(ask(other, selectionPath), rejected);
+  selected.strata[0].selected[0] = omitted.id;
+  await writeFile(selectionPath, JSON.stringify(selected));
+  await assert.rejects(ask(old, selectionPath), rejected);
+  await assert.rejects(ask(old, selectionPath, 'extra'), e => e.code === 2 && !e.stdout);
+});
