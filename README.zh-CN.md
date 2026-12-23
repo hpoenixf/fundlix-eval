@@ -2,22 +2,34 @@
 
 [English](README.md) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
-**用自己的题库评测任意 Agent、脚本或人工答复。** Eval 按整行答案和禁用短语评分，生成逐题 JSON 和 Markdown。独立使用只需 Node.js 22+，无需 Fundlix 仓库、Runtime、数据库、账户、模型密钥或第三方依赖。
+**给保存的原答评分，逐题看哪些命中、哪些触发红线，不重发原问题。**
+
+## 先离线跑一次
+
+Node.js 22+。在空目录运行；初次从 npm 下载，评分不联网，不用 Key、模型、账号或 Fundlix 主程序。
+
+```sh
+npx --yes --ignore-scripts @fundlix/eval@0.7.5
+```
+
+实际评分节选（合成题）：
+
+```text
+Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
+```
 
 [Fundlix 2.0 题库](docs/roadmap-2.0.md)含 64 道可自动判分题和 8 道开放复核题。安装后可从 `node_modules/@fundlix/eval/examples/roadmap/` 离线导出全量问题，或按 3 + 3 + 4 冻结十题。
 
 [离线复现四种评测错误](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.zh-CN.md)
 
-## 先离线跑一次
+<details>
+<summary>安装到项目并逐题查看／离线安装包</summary>
 
-在空目录只装一次，不用克隆仓库。安装需要访问 npm，下面都用同一个本地命令离线运行，先看六道合成题的评分。
-
-如果 0.7.5 尚未发布到 npm，可在已审查的 0.7.5 源码检出目录运行 `npm pack --ignore-scripts`，再到空消费目录执行 `npm install --save-exact --ignore-scripts /绝对路径/fundlix-eval-0.7.5.tgz`。跳过下面的 npm 在线安装命令，后续命令相同。
+不需要克隆仓库。使用源码预览时，在已审查的检出目录运行 `npm pack --ignore-scripts`，然后在消费目录安装生成的 tarball，后续命令不变。
 
 ```sh
 npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
 cli=./node_modules/.bin/fundlix-eval
-"$cli"
 ```
 
 想逐题查看分数和原因，接着在同一目录运行：
@@ -33,9 +45,11 @@ cli=./node_modules/.bin/fundlix-eval
 
 已有研究原答，可以从 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md) 导出后再评，不必重发问题；想取带来源和日期的数据，用 [Fundlix Data](https://github.com/hpoenixf/fundlix-data/blob/main/README.zh-CN.md)；要核对研发工单有没有验收文件，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。以上离线样例只需 Eval。
 
+</details>
+
 ### 试一下离线配对校准
 
-留在同一个目录，直接用刚装好的包。不用再安装，也不联网或请求模型。
+用上方“安装到项目”中的本地包。首屏的 npx 演示不会把包留在当前项目。装好后，这个示例不联网、不调用模型。
 
 ```sh
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs

@@ -2,22 +2,34 @@
 
 [简体中文](README.zh-CN.md) · [CLI guide](docs/cli.md) · [Contribute](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
-**Evaluate any agent, script or human response with your own cases.** Eval checks accepted lines and forbidden phrases and produces per-case JSON and Markdown. Standalone use requires only Node.js 22+. No Fundlix checkout, runtime, database, account, model key or third-party dependency is required.
+**Score saved answers case by case, with failures and vetoes visible, without asking the same question again.**
+
+## Try it offline
+
+Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout.
+
+```sh
+npx --yes --ignore-scripts @fundlix/eval@0.7.5
+```
+
+Excerpt from the actual synthetic scorecard:
+
+```text
+Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
+```
 
 [Fundlix 2.0 regression bank](docs/roadmap-2.0.md) · 64 Chinese exact-answer cases, 8 human-review scenarios and a reproducible ten-case selection. Find the installed fixtures under `node_modules/@fundlix/eval/examples/roadmap/`.
 
 [Replay four evaluation mistakes offline](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.md)
 
-## Try it offline
+<details>
+<summary>Project install, per-case output, and local tarballs</summary>
 
-Install once in an empty directory; no checkout is needed. The package download needs npm access. Everything below runs offline using the installed command, starting with a six-case scorecard.
-
-If the 0.7.5 tag has not yet published to npm, run `npm pack --ignore-scripts` in the reviewed 0.7.5 source checkout, then install the tarball from your empty consumer directory with `npm install --save-exact --ignore-scripts /absolute/path/fundlix-eval-0.7.5.tgz`. Skip the registry install line below; the remaining commands are identical.
+No checkout is needed. To review an unpublished version, run `npm pack --ignore-scripts` in the reviewed source checkout, then install the resulting tarball in the consumer directory and use the same commands below.
 
 ```sh
 npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
 cli=./node_modules/.bin/fundlix-eval
-"$cli"
 ```
 
 To keep the per-case report, run these commands in that same directory:
@@ -33,9 +45,11 @@ The six synthetic cases include one pass, one failure to meet the rubric, one ve
 
 Looking for the input rather than the grader? [Fundlix](https://github.com/hpoenixf/fundlix) can export a saved answer; [Fundlix Data](https://github.com/hpoenixf/fundlix-data) provides dated observations. To check whether a code change has supporting files, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is required for this example.
 
+</details>
+
 ### Try the paired calibration example
 
-Stay in the same directory and reuse the package you just installed. No second install, network access, or model key is needed.
+Use the package from the project-install instructions above. The one-line npx demo does not leave a local install here. Once installed, this example needs no network access or model key.
 
 ```sh
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
