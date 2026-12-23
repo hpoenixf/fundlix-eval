@@ -107,7 +107,7 @@ node analysis/routes.mjs compare "$out/plan.json" "$out/captures.json" > "$out/c
 node --test test/routes.test.mjs test/model-pilot.test.mjs
 ```
 
-30 道题共 90 个位置，六种先后顺序各五次。NO_ROUTE 表示没有登记可用版本，NO_CAPTURE 表示已有题票但没有证据。两者均保留 30 个缺失位置，准确率为 null。演练不会发出请求。
+30 道题共 90 个位置，六种先后顺序各五次。NO_ROUTE 表示没有登记可用版本，NO_CAPTURE 表示已有题票但没有证据。两者均保留 30 个缺失位置，准确率为 null。即使已经写入了配置摘要，若尝试列表仍是空的，也不算采集：不会生成该路的成绩或涉及它的配对统计。一次超时则算一次尝试，保留实测耗时和已知费用，但不据此给出答题准确率。演练不会发出请求。
 
 正式采集需先取得独立授权。给新试验分配唯一 studyId，使用 operator-capture 和经核实的具体供应商、版本，固定同一 Fundlix 构建、系统提示、工具、推理设置和限额的摘要。按 order 交替采集，按 plans 中各自的 Run 绑定[原始证据](../pilot/README.md)，在 evidence 下分别保存完整的 fundlix-pilot-evidence@1。供应商和版本用登记字符串的原始 UTF-8 摘要。缺失任务不重试。只接受实际观测齐全且与计划一致的对照。设置不同、无法核对或发生回退时保留原始记录，单列不可比原因，不能改写观测来通过校验。顺序、实际预算执行和供应商身份需要另行核实。不要提交原答和私有配置。
 

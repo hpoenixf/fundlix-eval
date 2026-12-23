@@ -229,3 +229,45 @@ test('diagnose CLI accepts unchanged files rejected by strict control comparison
   assert.equal(data.pairs[2].stats.both, 1);
   assert.doesNotMatch(JSON.stringify(data), /107 USDm|pilot-[a-f0-9]{24}/);
 });
+
+test('an empty envelope is not an observed model comparison (both evidence versions)', () => {
+  for (const inputs of [setup(true), extended()]) {
+    const [p, e] = inputs;
+    const intact = compareRoutes(p, e);
+    const empty = e.evidence.claude;
+    const omitted = new Set(empty.attempts.map(a => a.runId));
+    empty.attempts = [];
+    if (e.runtime) e.runtime = e.runtime.filter(r => !omitted.has(r.runId));
+    const output = compareRoutes(p, e);
+    assert.deepEqual(output.reports.claude, {
+      status: 'NO_CAPTURE', planned: 30, missing: 30, accuracy: null, report: null
+    });
+    assert.equal(output.planned, 90);
+    assert.equal(diagnoseRoutes(p, e).reports.claude.status, 'NO_CAPTURE');
+    assert.deepEqual(output.pairs.map(pair => pair.unpaired), [30, 30, 29]);
+    assert.deepEqual(output.pairs.map(pair => pair.stats), [null, null, intact.pairs[2].stats]);
+    const absent = structuredClone(e);
+    absent.evidence.claude = null;
+    const noEnvelope = compareRoutes(p, absent);
+    assert.deepEqual(noEnvelope.reports, output.reports);
+    assert.deepEqual(noEnvelope.pairs, output.pairs);
+    assert.notEqual(noEnvelope.evidenceSha256, output.evidenceSha256);
+    // Even an empty envelope must be bound to this plan and retain strict control checks.
+    empty.observed.providerSha256 = hash('other');
+    assert.throws(() => compareRoutes(p, e), /ROUTE_OR_CONTROL_MISMATCH/);
+  }
+});
+
+test('a timed-out attempt remains recorded without claiming an observed answer', () => {
+  const [p, e] = extended();
+  const a = e.evidence.claude.attempts.shift();
+  e.runtime = e.runtime.filter(r => r.runId !== a.runId);
+  const result = compareRoutes(p, e);
+  const claude = result.reports.claude;
+  assert.equal(claude.status, 'RECORDED');
+  assert.equal(claude.accuracy, null);
+  assert.deepEqual([claude.report.summary.attempted, claude.report.summary.timeout, claude.missing], [1, 1, 29]);
+  assert.equal(claude.report.summary.latencyMs.p95, 1000);
+  assert.equal(claude.report.summary.costMicrosUsd.total, 8);
+  assert.equal(result.pairs[0].stats.left.observedRate, null);
+});

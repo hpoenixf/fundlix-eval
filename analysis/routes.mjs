@@ -165,9 +165,12 @@ function analyze(frozen, captures, diagnostic) {
       };
       continue;
     }
-    reports[role] = { status: 'RECORDED', planned: report.summary.planned,
+    // An initialized envelope with no attempts has no outcomes to compare.
+    // A failed or timed-out attempt is still a record, even without an answer.
+    const attempted = report.summary.attempted > 0;
+    reports[role] = { status: attempted ? 'RECORDED' : 'NO_CAPTURE', planned: report.summary.planned,
       missing: report.summary.missing, accuracy: report.summary.completed ? report.summary.accuracy : null,
-      report };
+      report: attempted ? report : null };
   }
   for (const [i, left] of roles.entries()) {
     for (const right of roles.slice(i + 1)) {
