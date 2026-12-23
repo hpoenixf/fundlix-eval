@@ -60,6 +60,8 @@ export function compareCandidates(book, selection, config, captures) {
   const candidates = plan.candidates.map(({ id, agent, model }) => {
     const { summary, results } = evaluate(selected, byId.get(id) ?? empty);
     const rows = results.map(({ caseId, status, verdict }) => ({ caseId, status, verdict }));
+    const execution = { completed: 0, failed: 0, pending: 0, missing: 0 };
+    for (const { status } of rows) execution[status]++;
     return {
       id,
       agent,
@@ -67,7 +69,9 @@ export function compareCandidates(book, selection, config, captures) {
       summary,
       rows,
       strictRate: summary.pass / summary.total,
-      retrieved: rows.filter((x) => x.status === 'completed').length
+      observedPassRate: execution.completed ? summary.pass / execution.completed : null,
+      execution,
+      retrieved: execution.completed
     };
   });
   const scores = new Map(candidates.map((c) => [c.id, c.rows]));

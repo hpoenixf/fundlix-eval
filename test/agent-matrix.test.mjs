@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { collectCandidate, compareCandidates } from '../integrations/agent-matrix.mjs';
-import { freezeSelection, verifySelection } from '../src/frozen-selection.mjs';
+import { freezeSelection, selectionJson, verifySelection } from '../src/frozen-selection.mjs';
 
 const load = (name) =>
   JSON.parse(readFileSync(new URL('../examples/native/' + name + '.json', import.meta.url)));
@@ -88,4 +89,38 @@ test('reject changed plans and mixed evidence, never dispatch unknown candidates
     compare().candidates.every((c) => c.summary.unscored === 5),
     true
   );
+});
+
+test('candidate coverage separates unscored captures from genuinely wrong answers', async () => {
+  const failed = await collect('opencode-large', () => { throw Error('offline fixture'); });
+  const wrong = await collect('opencode-small', () => 'incorrect fixture answer');
+  const mixed = await collect('fundlix-small', () => 'incorrect fixture answer');
+  // A separately saved capture, not the callback runner, can record pending and absent slots.
+  const [first, second, third, fourth] = mixed.answers.answers;
+  first.answer = cases[0].rubric.criteria[0].acceptedLines[0];
+  delete third.answer;
+  third.status = 'pending';
+  delete fourth.answer;
+  fourth.status = 'failed';
+  fourth.reason = 'fixture';
+  mixed.answers.answers = [first, second, third, fourth];
+  const { captureSha256: before, ...record } = mixed;
+  mixed.captureSha256 = createHash('sha256').update(selectionJson(record)).digest('hex');
+  assert.notEqual(mixed.captureSha256, before);
+
+  const rows = new Map(compare(failed, wrong, mixed).candidates.map(c => [c.id, c]));
+  for (const [id, counts, observed, strict] of [
+    ['fundlix-large',  [0, 0, 0, 5], null, 0],
+    ['opencode-large', [0, 5, 0, 0], null, 0],
+    ['opencode-small', [5, 0, 0, 0], 0, 0],
+    ['fundlix-small',  [2, 1, 1, 1], 1 / 2, 1 / 5]
+  ]) {
+    const c = rows.get(id);
+    assert.equal(c.observedPassRate, observed);
+    assert.equal(c.strictRate, strict);
+    const [completed, failed, pending, missing] = counts;
+    assert.deepEqual(c.execution, {completed, failed, pending, missing});
+    assert.equal(c.retrieved, completed);
+    assert.equal(completed + failed + pending + missing, c.summary.total);
+  }
 });
