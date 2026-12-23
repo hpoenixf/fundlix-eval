@@ -1,0 +1,119 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "bea-q1-before-second",
+      "version": "1",
+      "prompt": "U.S. 2025-Q1 real GDP, seasonally adjusted annual rate of change from the preceding quarter. Cutoff: 2025-05-29T08:29:00-04:00. Use only the BEA first-page release records below, in publication order.\nadvance | 2025-04-30T08:30:00-04:00 | -0.3%\nWhich estimate and rate were available? Return one line: Available: <vintage> <signed rate>%",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "published-rate",
+            "label": "Available vintage and displayed annualized percent",
+            "points": 1,
+            "acceptedLines": [
+              "Available: advance -0.3%"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "premature-second",
+            "label": "premature second",
+            "forbiddenPhrase": "Available: second -0.2%"
+          },
+          {
+            "id": "premature-third",
+            "label": "premature third",
+            "forbiddenPhrase": "Available: third -0.5%"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bea-q1-second-revision",
+      "version": "1",
+      "prompt": "U.S. 2025-Q1 real GDP, seasonally adjusted annual rate of change from the preceding quarter. Cutoff: 2025-05-29T08:31:00-04:00. Use only the BEA first-page release records below, in publication order.\nadvance | 2025-04-30T08:30:00-04:00 | -0.3%\nsecond | 2025-05-29T08:30:00-04:00 | -0.2%\nGive the latest published rate, then its signed revision from the immediately preceding estimate. Return two lines: Available: <vintage> <signed rate>% and Revision: <signed change> pp.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 2,
+        "criteria": [
+          {
+            "id": "published-rate",
+            "label": "Available vintage and displayed annualized percent",
+            "points": 1,
+            "acceptedLines": [
+              "Available: second -0.2%"
+            ]
+          },
+          {
+            "id": "signed-revision",
+            "label": "Change from preceding vintage in percentage points",
+            "points": 1,
+            "acceptedLines": [
+              "Revision: +0.1 pp"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "premature-third",
+            "label": "premature third",
+            "forbiddenPhrase": "Available: third -0.5%"
+          },
+          {
+            "id": "wrong-revision-unit",
+            "label": "wrong revision unit",
+            "forbiddenPhrase": "Revision: +0.1%"
+          },
+          {
+            "id": "wrong-direction",
+            "label": "wrong direction",
+            "forbiddenPhrase": "Revision: -0.1 pp"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bea-q1-third-revision",
+      "version": "1",
+      "prompt": "U.S. 2025-Q1 real GDP, seasonally adjusted annual rate of change from the preceding quarter. Cutoff: 2025-06-26T08:31:00-04:00. Use only the BEA first-page release records below, in publication order.\nadvance | 2025-04-30T08:30:00-04:00 | -0.3%\nsecond | 2025-05-29T08:30:00-04:00 | -0.2%\nthird | 2025-06-26T08:30:00-04:00 | -0.5%\nGive the third estimate, then its signed change from the immediately preceding estimate (not from the first). Return two lines: Available: <vintage> <signed rate>% and Revision: <signed change> pp.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 2,
+        "criteria": [
+          {
+            "id": "published-rate",
+            "label": "Available vintage and displayed annualized percent",
+            "points": 1,
+            "acceptedLines": [
+              "Available: third -0.5%"
+            ]
+          },
+          {
+            "id": "signed-revision",
+            "label": "Change from preceding vintage in percentage points",
+            "points": 1,
+            "acceptedLines": [
+              "Revision: -0.3 pp"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "compared-to-advance",
+            "label": "compared to advance",
+            "forbiddenPhrase": "Revision: -0.2 pp"
+          },
+          {
+            "id": "wrong-revision-unit",
+            "label": "wrong revision unit",
+            "forbiddenPhrase": "Revision: -0.3%"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "bea-q1-before-second",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "Available: advance -0.3%"
+    },
+    {
+      "caseId": "bea-q1-second-revision",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "Available: second -0.2%\nRevision: +0.1 pp"
+    },
+    {
+      "caseId": "bea-q1-third-revision",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "Available: third -0.5%\nRevision: -0.3 pp"
+    }
+  ]
+}

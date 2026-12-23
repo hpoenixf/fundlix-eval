@@ -1,0 +1,29 @@
+{
+  "publisher": "U.S. Bureau of Economic Analysis",
+  "period": "2025-Q1",
+  "measure": "U.S. real GDP: change from preceding quarter, seasonally adjusted annual rate",
+  "precision": "one decimal percent as published",
+  "releases": [
+    {
+      "vintage": "advance",
+      "published": "2025-04-30T08:30:00-04:00",
+      "percent": -0.3,
+      "page": 1,
+      "url": "https://www.bea.gov/sites/default/files/2025-04/gdp1q25-adv.pdf"
+    },
+    {
+      "vintage": "second",
+      "published": "2025-05-29T08:30:00-04:00",
+      "percent": -0.2,
+      "page": 1,
+      "url": "https://www.bea.gov/sites/default/files/2025-05/gdp1q25-2nd.pdf"
+    },
+    {
+      "vintage": "third",
+      "published": "2025-06-26T08:30:00-04:00",
+      "percent": -0.5,
+      "page": 1,
+      "url": "https://www.bea.gov/sites/default/files/2025-06/gdp1q25-3rd.pdf"
+    }
+  ]
+}
