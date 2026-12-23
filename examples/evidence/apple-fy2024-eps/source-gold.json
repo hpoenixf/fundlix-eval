@@ -1,0 +1,12 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "apple-fy2024-diluted-eps",
+      "caseVersion": "1",
+      "rubricVersion": "2",
+      "status": "completed",
+      "answer": "USD 6.08/share | page 29"
+    }
+  ]
+}

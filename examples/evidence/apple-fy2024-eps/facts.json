@@ -1,0 +1,22 @@
+{
+  "issuer": "Apple Inc.",
+  "accession": "0000320193-24-000123",
+  "form": "10-K",
+  "filed": "2024-11-01",
+  "asOf": "2024-11-02T00:00:00Z",
+  "source": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm",
+  "index": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.htm",
+  "locator": "Item 8, Consolidated Statements of Operations, printed page 29, Earnings per share",
+  "unit": "USD per common share",
+  "observations": [
+    {
+      "periodEnd": "2024-09-28",
+      "diluted": "6.08",
+      "basic": "6.11"
+    },
+    {
+      "periodEnd": "2023-09-30",
+      "diluted": "6.13"
+    }
+  ]
+}

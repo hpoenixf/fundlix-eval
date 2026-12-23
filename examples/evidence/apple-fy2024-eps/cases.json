@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "apple-fy2024-diluted-eps",
+      "version": "1",
+      "prompt": "As of 2024-11-02 00:00 UTC, use Apple Inc.'s fiscal 2024 Form 10-K. On the consolidated statement of operations, what diluted earnings per share did Apple report for the fiscal year ended September 28, 2024, and on which printed page? Return one line: USD <two decimals>/share | page <number>. Use the annual report's printed pagination, not a browser page number.",
+      "rubric": {
+        "version": "2",
+        "lineMatch": "single-line-optional-terminal-zh-period",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "eps-and-source",
+            "label": "Diluted annual EPS with the page of the named statement",
+            "points": 1,
+            "acceptedLines": [
+              "USD 6.08/share | page 29"
+            ]
+          }
+        ],
+        "redLines": []
+      }
+    }
+  ]
+}

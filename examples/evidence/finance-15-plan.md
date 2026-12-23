@@ -35,6 +35,21 @@ The old IDs are template labels, not permission to recycle a score. New question
 
 - **nav:** [ADX](adx-fund-snapshot/README.md), December 2024 NAV vs exchange price with an issuer page and an SEC cross-check. Proposed primary slot: lookup. Its discount calculation and rejection of an inference from a top-ten list are useful same-source sensitivity checks; don't count those as two more independent groups.
 - **amendment:** [BEA Q1 2025](bea-gdp-vintages/README.md) has three time conditions. Use at most one primary revision question in the headline count; keep predecessor and release-boundary diagnostics tagged as related.
-- **The other 13 slots remain unfilled by independent real-source proposals here.** In particular “truncated” needs a different issuer or disclosure group if ADX fills “nav.” Synthetic historical snippets are useful grader controls; they do not fill this evidence gap. The [three original rehearsal families](paired-calibration/README.md) already informed setup; keep them disjoint from main scoring instead of retroactively calling them unseen.
+- **eps:** Apple's [fiscal 2024 Form 10-K](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm), printed p. 29, reports diluted EPS of **$6.08 per share**. The neighboring $6.11 is the same year's basic EPS; $6.13 is the prior year's diluted EPS. The [filing index](https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.htm) dates the filing to November 1, 2024, before the November 2 UTC cutoff. These are controls for one lookup slot, not three samples.
+- **The other 12 slots remain unfilled by independent real-source proposals here.** In particular “truncated” needs a different issuer or disclosure group if ADX fills “nav.” Synthetic historical snippets are useful grader controls; they do not fill this evidence gap. The [three original rehearsal families](paired-calibration/README.md) already informed setup; keep them disjoint from main scoring instead of retroactively calling them unseen.
 
 Before a run, freeze exact questions, source identities, cutoff policy, eligible excerpts, grader and selection hash. Publish the costs and limitations of each arm separately: an excerpt provided directly is not retrieved; a completed lookup is not proof of a correct answer. No model run, true retrieval outcome, external replication, or 15-case freeze is claimed by this plan.
+
+### Rehearse the EPS lookup
+
+The [source facts](apple-fy2024-eps/facts.json) retain numeric observations and a page locator, not a copy of the filing. Take only the [prompt](apple-fy2024-eps/cases.json) for a question-only runner; do not send the casebook or answer controls. The grader accepts a single line at the filing's reported precision (cents per share); one final Chinese full stop is optional.
+
+From the repository root with `@fundlix/eval@0.7.5` installed, choose a fresh output directory:
+
+```sh
+d=examples/evidence/apple-fy2024-eps
+fundlix-eval evaluate "$d/cases.json" "$d/source-gold.json" ./eps-out
+node --test test/apple-fy2024-eps.test.mjs
+```
+
+Expect one passing authored answer. The focused test substitutes the other share basis, the prior period, a wrong page, or a contradictory second line: each fails the same question. This prepares the source and scorer, not evidence that a model retrieved the page.
