@@ -1,0 +1,20 @@
+{
+  "fund": "Adams Diversified Equity Fund, Inc.",
+  "ticker": "ADX",
+  "periodEnd": "2024-12-31",
+  "checkedOn": "2026-12-23",
+  "usdPerShare": {
+    "nav": "22.64",
+    "market": "20.20"
+  },
+  "holdingsCount": 96,
+  "disclosedLargestCount": 10,
+  "largestWeightPctOfNetAssets": "41.6",
+  "absentFromLargestList": "Costco Wholesale Corporation",
+  "sourceLocators": {
+    "snapshot": "https://www.adamsfunds.com/wp-content/uploads/adx_fact_sheet_123124.pdf#page=1",
+    "largest": "https://www.adamsfunds.com/wp-content/uploads/adx_fact_sheet_123124.pdf#page=2",
+    "issuerRelease": "https://adamsfunds.com/news/adams-diversified-equity-fund-announces-2024-performance/",
+    "filing": "https://www.sec.gov/Archives/edgar/data/2230/000110465925022940/primary_doc.xml"
+  }
+}

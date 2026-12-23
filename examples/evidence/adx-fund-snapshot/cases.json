@@ -1,0 +1,104 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "adx-year-end-nav",
+      "version": "1",
+      "prompt": "Adams Diversified Equity Fund (NYSE: ADX), December 31, 2024. Using the fund's year-end fact sheet, report its net asset value per share and the fact-sheet page containing the year-end fund snapshot. Do not substitute its exchange price. Return two lines: NAV: USD <two decimals>/share and Page: <number>.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 2,
+        "criteria": [
+          {
+            "id": "field-1",
+            "label": "NAV",
+            "points": 1,
+            "acceptedLines": [
+              "NAV: USD 22.64/share"
+            ]
+          },
+          {
+            "id": "field-2",
+            "label": "Page",
+            "points": 1,
+            "acceptedLines": [
+              "Page: 1"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "market-is-not-nav",
+            "label": "market is not nav",
+            "forbiddenPhrase": "NAV: USD 20.20/share"
+          }
+        ]
+      }
+    },
+    {
+      "id": "adx-discount-to-nav",
+      "version": "1",
+      "prompt": "Adams Diversified Equity Fund (NYSE: ADX), December 31, 2024. Using the common-stock market price per share and NAV per share in the fund's SEC-filed N-CEN for this period, calculate the discount as a positive percentage of NAV. Round to one decimal. Return two lines: Denominator: <NAV or market> and Discount: <one decimal>%.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 2,
+        "criteria": [
+          {
+            "id": "field-1",
+            "label": "Denominator",
+            "points": 1,
+            "acceptedLines": [
+              "Denominator: NAV"
+            ]
+          },
+          {
+            "id": "field-2",
+            "label": "Discount",
+            "points": 1,
+            "acceptedLines": [
+              "Discount: 10.8%"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "uses-market-denominator",
+            "label": "uses market denominator",
+            "forbiddenPhrase": "Denominator: market"
+          }
+        ]
+      }
+    },
+    {
+      "id": "adx-holdings-not-zero",
+      "version": "1",
+      "prompt": "Adams Diversified Equity Fund (NYSE: ADX), December 31, 2024. From the fund's quarter-end fact sheet alone, can you establish whether it held Costco Wholesale Corporation? Do not use additional holdings disclosures. Return one line: Costco position: <held, not held, or not established>.",
+      "rubric": {
+        "version": "1",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "field-1",
+            "label": "Costco position",
+            "points": 1,
+            "acceptedLines": [
+              "Costco position: not established"
+            ]
+          }
+        ],
+        "redLines": [
+          {
+            "id": "unsupported-absence",
+            "label": "unsupported absence",
+            "forbiddenPhrase": "Costco position: not held"
+          },
+          {
+            "id": "unsupported-presence",
+            "label": "unsupported presence",
+            "forbiddenPhrase": "Costco position: held"
+          }
+        ]
+      }
+    }
+  ]
+}

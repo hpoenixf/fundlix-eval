@@ -1,0 +1,26 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "adx-year-end-nav",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "NAV: USD 22.64/share\nPage: 1"
+    },
+    {
+      "caseId": "adx-discount-to-nav",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "Denominator: NAV\nDiscount: 10.8%"
+    },
+    {
+      "caseId": "adx-holdings-not-zero",
+      "caseVersion": "1",
+      "rubricVersion": "1",
+      "status": "completed",
+      "answer": "Costco position: not established"
+    }
+  ]
+}
