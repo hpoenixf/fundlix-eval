@@ -178,6 +178,13 @@ test('model-only pair requires separate model revisions and rejects extra trace 
   const other = plan({ ...p.candidate, id: 'alternate', model: 'other-model' });
   const right = { ...e, attempts: [], planSha256: digest(other), observed: { ...e.observed } };
   assert.equal(compare(p, e, other, right).axis, 'model');
+  e.observed.providerSha256 = hash('provider-a');
+  right.observed.providerSha256 = hash('provider-b');
+  assert.throws(() => compare(p, e, other, right), /OBSERVED_CONTROL_MISMATCH/);
+  right.observed.providerSha256 = null;
+  assert.throws(() => compare(p, e, other, right), /OBSERVED_CONTROL_MISMATCH/);
+  right.observed.providerSha256 = e.observed.providerSha256;
+  assert.equal(compare(p, e, other, right).axis, 'model');
   e.observed.modelRevisionSha256 = right.observed.modelRevisionSha256 = hash('same');
   assert.throws(() => compare(p, e, other, right), /SAME_OBSERVED_MODEL/);
   e.attempts[0].rawTrace = 'private';

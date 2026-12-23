@@ -139,7 +139,8 @@ export function compare(leftPlan, leftEvidence, rightPlan, rightEvidence) {
   for (const k of [
     'toolsSha256',
     'decodingSha256',
-    ...(axis === 'agent' ? ['providerSha256', 'modelRevisionSha256'] : ['systemPromptSha256'])
+    'providerSha256',
+    ...(axis === 'agent' ? ['modelRevisionSha256'] : ['systemPromptSha256'])
   ]) {
     check(leftEvidence.observed[k] === rightEvidence.observed[k], 'OBSERVED_CONTROL_MISMATCH');
   }
