@@ -11,6 +11,12 @@ Run `npm pack --ignore-scripts` in this checkout and `npm install /absolute/path
 - **Collect answers.** Inspect `npx fundlix-eval --example answers`. Keep the three identity fields, drop prompt and add status. Use answer for completed, reason for failed and no extra fields for pending. Omitted rows count as missing. Duplicate, unknown or stale bindings invalidate the batch.
 - **Replay offline.** Run `npx fundlix-eval evaluate cases.json answers.json NEW_DIR`. The installed command reserves a new directory for both reports. If the directory already exists (even empty), it exits nonzero without changing it. Choose another directory for the replay. Save the original answers separately from the scores and matched rules. Version checks cannot authenticate content, so retain the original book.
 
+**Scoring a frozen handoff?** Use the same book and selection you issued:
+```sh
+npx fundlix-eval evaluate cases.json answers.json selected-report selection.json
+```
+Only selected cases are in the denominator. Missing selected answers stay unscored; an answer outside the selection rejects the batch before the directory is created. Keep the entire `fundlix-eval-frozen-result@1` receipt: `scope` records both fingerprints, selected and full counts, and `releaseEligible: false`. The sample scores are under `result`, not a full-book result or proof of live execution. This receipt is not input for `report-ci` or native release checks. Omit the selection for an ordinary full-book report.
+
 `@fundlix/eval/core` exposes pure scoring and an optional `runEvaluation(book, answer)`. It snapshots the book, then calls the callback once per question in order without retries. Throws and rejections become generic failed rows and execution continues. Blank, non-string or oversized returns (over 50,000 UTF-16 code units) abort the batch. The host controls cancellation, timeouts and any charges. Returned `answers` and `report` exist in memory only. Persist each answer in the host for long runs. The compatible root entry loads the native adapter only when calling `scoreFundlix`.
 
 ## Inspect native Data evidence offline

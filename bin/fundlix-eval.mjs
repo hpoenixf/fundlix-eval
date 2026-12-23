@@ -15,7 +15,7 @@ const usage = `Standalone (offline):
 fundlix-eval                         Run the six-case example
 fundlix-eval --example cases|answers
 fundlix-eval questions CASES.json [FROZEN_SELECTION.json]
-fundlix-eval evaluate CASES.json ANSWERS.json NEW_DIR   (must not already exist)
+fundlix-eval evaluate CASES.json ANSWERS.json NEW_DIR [FROZEN_SELECTION.json]   (must not already exist)
 fundlix-eval report-ci RESULT.json junit|summary
 
 Offline native Data evidence (no model or network):
@@ -68,7 +68,7 @@ Use --example instead of PLAN_DIR for the bundled b79f836 plan.`;
 
 if (['help', '-h', '--help'].includes(command)) {
   console.log(usage);
-} else if ((command === 'evaluate' && args.length !== 3) ||
+} else if ((command === 'evaluate' && ![3, 4].includes(args.length)) ||
   (command === 'offline' && args.length !== 0) ||
   (command === '--example' && args.length !== 1) ||
   (command === 'questions' && ![1, 2].includes(args.length)) ||

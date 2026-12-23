@@ -11,6 +11,12 @@
 - **收回答复**。用 `npx fundlix-eval --example answers` 查看格式。保留三个标识字段，移除 prompt，填写 status。completed 需要 answer，failed 需要 reason，pending 不加其他字段。缺行记 missing。重复、未知或版本不符会拒绝整批。
 - **离线重评**。运行 `npx fundlix-eval evaluate cases.json answers.json NEW_DIR`。安装版命令为两份报告创建一个新目录。已有目录（即使为空）都不写入，并以非零状态退出；再次评分时请选择另一个目录。结果只含评分及命中规则，另行保管原答。版本匹配不证明内容来源，请保留原题库。
 
+**只给答题方发了抽出的五题？** 回收答案时传入发题用的原题库和同一份清单：
+```sh
+npx fundlix-eval evaluate cases.json answers.json selected-report selection.json
+```
+五题就是评分分母。选中但未答的仍为未评分；混入未布置的题会拒绝整批，不建输出目录。请保留完整的 `fundlix-eval-frozen-result@1` 回执：`scope` 记录冻结清单和完整题库的指纹、选题数和全题数，以及 `releaseEligible: false`。`result` 中的成绩只描述这个样本，不是整本题库的成绩，也不证明实际调用过模型。这个回执不能用作 `report-ci` 输入或原生发版凭证。不传清单时仍生成普通全题报告。
+
 `@fundlix/eval/core` 提供纯评分和可选的 `runEvaluation(book, answer)`。后者在调用前复制题库，逐题串行调用一次，无自动重试。回调抛错或 Promise 拒绝时，记录通用失败原因并继续。返回空白、非文本或超过 50,000 个 UTF-16 码元的内容会中止整批。回调由宿主负责取消和超时，可能产生费用。返回的 `answers` 和 `report` 只在内存中，长任务请在宿主侧逐题保存。根入口兼容原 API，仅调用 `scoreFundlix` 时加载原生适配器。
 
 ## 离线核对原生 Data 证据

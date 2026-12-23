@@ -230,3 +230,54 @@ test('export only bound frozen questions, in comparison order and without scorin
   await assert.rejects(ask(old, selectionPath), rejected);
   await assert.rejects(ask(old, selectionPath, 'extra'), e => e.code === 2 && !e.stdout);
 });
+
+test('score only the issued frozen questions and retain the full-book denominator in a distinct receipt', async t => {
+  const d = await workspace(t), bin = path('../bin/fundlix-eval.mjs'), selectionPath = await create(d, 'matrix-demo');
+  const selection = await load(selectionPath), selected = verifySelection(selection, book);
+  const input = join(d, 'answers.json'), out = join(d, 'scored');
+  const answer = c => ({caseId:c.id, caseVersion:c.version, rubricVersion:c.rubric.version,
+    status:'completed', answer:c.rubric.criteria[0].acceptedLines[0]});
+  const answers = {schema:'fundlix-eval-answers@1',answers:selected.map(answer)};
+  await writeFile(input, JSON.stringify(answers));
+  const score = (...args) => node(bin, 'evaluate', old, input, ...args);
+  const full = join(d, 'full');
+  await score(full);
+  assert.deepEqual((await load(join(full, 'result.json'))).summary, {total:10, pass:5, fail:0, blocked:0, unscored:5});
+  const {stdout} = await score(out, selectionPath);
+  const receipt = await load(join(out, 'result.json'));
+  assert.equal(receipt.schema, 'fundlix-eval-frozen-result@1');
+  assert.equal(receipt.summary, undefined);
+  assert.deepEqual(receipt.scope, {selectionSha256:hash(selectionJson(selection)), casebookSha256:selection.casebookSha256,
+    selectedCases:5,totalCases:10,releaseEligible:false});
+  assert.deepEqual(receipt.result.summary, {total:5, pass:5, fail:0, blocked:0, unscored:0});
+  assert.deepEqual(receipt.result.results.map(r=>r.caseId), selected.map(c=>c.id));
+  assert.match(stdout, /5 of 10/);
+  const markdown = await readFile(join(out, 'result.md'), 'utf8');
+  assert.match(markdown, /5 of 10/);
+  assert.ok(markdown.includes(receipt.scope.selectionSha256) && markdown.includes(receipt.scope.casebookSha256));
+  for (const format of ['summary','junit']) await assert.rejects(node(bin, 'report-ci', join(out, 'result.json'), format),
+    e => e.code === 1 && e.stdout === '' && e.stderr.includes('INVALID_RESULT_OR_INPUT'));
+  await assert.rejects(node(path('../examples/contrib/coverage.mjs'), join(out, 'result.json')),
+    e => e.code === 1 && e.stdout === '' && e.stderr.includes('expected a fundlix-eval-result@1'));
+  // Even if a provenance file is supplied, the native reader rejects the sample schema.
+  await writeFile(join(out, 'provenance.json'), '{}');
+  await assert.rejects(node(bin, 'batch', 'pair', out, out),
+    e => e.code === 1 && e.stdout === '' && e.stderr.includes('INVALID_OR_UNBOUND_SCORE'));
+  const { gateExit } = await import('../integrations/candidate.mjs');
+  assert.equal(gateExit(receipt, true), 1);
+  answers.answers.pop();
+  await writeFile(input, JSON.stringify(answers));
+  const partial = join(d, 'partial');
+  await score(partial, selectionPath);
+  const missing = (await load(join(partial, 'result.json'))).result.results.at(-1);
+  assert.deepEqual([missing.status,missing.points], ['missing',null]);
+  answers.answers.push(answer(book.cases.find(c=>!selected.some(s=>s.id===c.id))));
+  await writeFile(input, JSON.stringify(answers));
+  const denied = join(d, 'denied');
+  await assert.rejects(score(denied, selectionPath), e=>e.code===1 && e.stdout==='' && /unknown case/.test(e.stderr));
+  await assert.rejects(readFile(denied), e=>e.code==='ENOENT');
+  const stale = {...selection,casebookSha256:'0'.repeat(64)};
+  await writeFile(selectionPath, JSON.stringify(stale));
+  await assert.rejects(score(denied, selectionPath), e=>e.code===1 && e.stdout==='' && /FROZEN_SELECTION_MISMATCH/.test(e.stderr));
+  await assert.rejects(readFile(denied), e=>e.code==='ENOENT');
+});
