@@ -55,6 +55,8 @@ node --test test/native-data.test.mjs
 2. 私下保留原答与该 Run 的 [来源读回](https://github.com/hpoenixf/fundlix/blob/093e0b9a487cb60bb4a918dfbe1491570769fafb/src/data/public-sofr-profile.mjs)。将来源字段原样放到 calls，并按执行记录核对 effect。完整轨迹才标 complete。只有确实无调用时才能提交完整的空数组。citations 将正文标记、callId 与该次来源记录摘要绑定。原答和题面用原始 UTF-8 的 SHA-256，记录对象用 pilot/freeze.mjs 的 digest。没有轨迹时填 null。
 3. 保管人在复核后独立封存整份 operator-capture 对象的 digest。用 `node rules/native-data.mjs FILE PIN` 比对，不能用收到的文件现算摘要替代独立留存值。工具核对文件一致性，无法证明操作者身份、授权或轨迹完整性。仅可分享获准的汇总，输入文件不得入库。
 
+真实来源的 `callId` 遵循[原生 SOFR 工具的调用格式](https://github.com/hpoenixf/fundlix/blob/4c6f212f7725e889a91f0b6702a93e16fbad0014/src/data/public-sofr-profile.mjs)：`call_` 后接 1–128 个 ASCII 字母、数字、下划线或连字符。128 是后缀上限，不是整个 ID 的上限。`runId` 仍以整个字段计长。保留合成示例中的 `demo-*` 以便复算；不能把这些 ID 搬入真实记录。格式匹配本身不能证明调用发生。
+
 ### 可选：发布日期口径独立复核（不改变三题原评分）
 
 历史日值的生效日期并不等于发布日期。原三题检查可验证来源、单位、同 Run 和原答，但其 `retrievedAt` 下界只是生效日。例如，给 `lookup` 伪造 2025-01-04 纽约时间的取回时间并更新派生引用摘要，原检查仍有 3/3 合格，而[已登记的 SOFR 历史发布证据](../examples/evidence/sofr-release-vintage/README.md)显示该 4.31% 观测在 2025-01-06 才发布。

@@ -8,6 +8,7 @@ import { check, digest, hash } from '../pilot/freeze.mjs';
 const plan = JSON.parse(readFileSync(new URL('./native-data-plan.json', import.meta.url), 'utf8'));
 export const planSha256 = digest(plan);
 const id = (s) => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(s);
+const operatorCallId = (s) => typeof s === 'string' && /^call_[A-Za-z0-9_-]{1,128}$/.test(s);
 const utc = (s) =>
   typeof s === 'string' &&
   /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s) &&
@@ -22,7 +23,7 @@ const validText = (s) => typeof s === 'string' && s.isWellFormed() && s.trim().l
 // One first decisive reason per frozen case. Never include values from the capture.
 const fail = reason => ({ result: 'fail', reason });
 const unknown = reason => ({ result: 'unknown', reason });
-function finding(c, a, original) {
+function finding(c, a, original, population) {
   if (!a) return unknown('attempt-not-recorded');
   if (a.questionSha256 !== hash(c.question)) return fail('wrong-question');
   if (a.path !== 'native-agent') return fail('wrong-path');
@@ -36,7 +37,8 @@ function finding(c, a, original) {
     return fail('unexpected-call-or-citation');
   if (c.tool && t.calls.length) {
     const e = t.calls[0];
-    if (!e || e.tool !== c.tool || e.effect !== 'read' || !id(e.callId) || e.runId !== a.runId)
+    const validCallId = population === 'operator-capture' ? operatorCallId : id;
+    if (!e || e.tool !== c.tool || e.effect !== 'read' || !validCallId(e.callId) || e.runId !== a.runId)
       return fail('call-not-bound');
     if (e.requestedOn !== c.on || e.observedOn !== (c.status === 'available' ? c.on : null))
       return fail('wrong-effective-date');
@@ -93,7 +95,7 @@ function inspect(doc, expectedDigest, diagnose) {
       validText(o.text) &&
       o.sha256 === hash(o.text)
     );
-    const { result, reason } = finding(c, a, original);
+    const { result, reason } = finding(c, a, original, doc.population);
     const row = { id: c.id, sent: a?.sent ?? null, original, qualified: result === 'pass', result };
     return diagnose ? { ...row, reason } : row;
   });

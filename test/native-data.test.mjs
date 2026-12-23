@@ -180,3 +180,44 @@ test('complete evidence of no required call differs from partial evidence; priva
   assert.equal(diagnoseNative(empty).qualified, 0);
   assert.equal(diagnoseNative(empty).unknown, 3);
 });
+
+// Constructed controls for the operator-format validator; not model or transport evidence.
+function operatorIdControl(index, callId, runId = 'local-control') {
+  const d = fixture(), a = d.attempts[index], call = a.trace.calls[0];
+  d.population = 'operator-capture';
+  d.attempts = [a];
+  a.runId = a.original.runId = a.trace.runId = call.runId = runId;
+  call.callId = a.trace.citations[0].callId = callId;
+  a.trace.citations[0].sourceSha256 = digest(call);
+  return d;
+}
+
+test('operator call IDs match the SOFR host on both available and missing reads', () => {
+  for (const [index, id] of ['lookup', 'missing'].entries()) {
+    for (const [callId, valid] of [
+      ['call_a', true], ['call_A-0_', true], ['call_' + 'a'.repeat(123), true],
+      ['call_' + 'a'.repeat(124), true], ['call_' + 'a'.repeat(128), true],
+      ['lookup', false], ['call_', false], ['CALL_a', false], ['call_a.', false],
+      ['call_' + 'a'.repeat(129), false]
+    ]) {
+      const doc = operatorIdControl(index, callId), pin = digest(doc);
+      const row = diagnoseNative(doc, pin).cases.find(r => r.id === id);
+      assert.deepEqual([row.qualified, row.reason], [valid, valid ? 'qualified' : 'call-not-bound']);
+      assert.equal(inspectNative(doc, pin).qualified, Number(valid));
+    }
+  }
+});
+
+test('the call-ID suffix bound neither relaxes run IDs nor replaces citation and capture binding', () => {
+  const callId = 'call_' + 'z'.repeat(128);
+  const tooLong = operatorIdControl(0, callId, 'r'.repeat(129));
+  assert.throws(() => inspectNative(tooLong, digest(tooLong)), /ATTEMPT_BINDING/);
+  const doc = operatorIdControl(0, callId, 'r'.repeat(128));
+  assert.throws(() => diagnoseNative(doc), /CAPTURE_BINDING/);
+  assert.equal(diagnoseNative(doc, digest(doc)).qualified, 1);
+  doc.attempts[0].trace.citations[0].callId = 'call_other';
+  const report = diagnoseNative(doc, digest(doc));
+  assert.equal(report.cases[0].reason, 'citation-not-bound');
+  assert.ok(!JSON.stringify(report).includes(callId));
+  assert.equal(inspectNative(fixture()).qualified, 3);
+});
