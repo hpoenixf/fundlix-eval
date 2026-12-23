@@ -54,6 +54,28 @@ test('permuted casebook, strata and candidate order yields exactly the same froz
   assert.deepEqual(chosen.strata.map(s=>s.selected.length),[2,2,1]);
   assert.equal(verifySelection(chosen,book).length,5);
 });
+test('custom rubric revisions can freeze and plan without becoming native smoke profiles', async t => {
+  const d = await workspace(t), custom = await load(v2);
+  for (const c of custom.cases) c.rubric.version = '3';
+  const bookPath = join(d, 'custom.json'), selectedPath = join(d, 'selection.json');
+  await writeFile(bookPath, JSON.stringify(custom));
+  const selected = await output('freeze', bookPath, strata, 'custom');
+  assert.equal(selected.rubricVersion, '3');
+  assert.equal(verifySelection(selected, custom).length, 5);
+  await writeFile(selectedPath, selectionJson(selected));
+  const matrix = await output('matrix', bookPath, selectedPath, path('../examples/native/agent-model-matrix.json'));
+  assert.equal(matrix.rubricVersion, '3');
+  assert.equal(matrix.plannedResultSlots, 20);
+  await assert.rejects(node(prep, 'prepare-frozen', join(d, 'native'), 'custom', selectedPath),
+    e => e.stderr.includes('INVALID_FROZEN_SELECTION'));
+  custom.cases[0].rubric.version = '4';
+  assert.throws(() => freezeSelection(custom, plan, 'custom'), /MIXED_OR_UNSUPPORTED_RUBRIC/);
+  for (const v of ['0', '03', 3]) {
+    for (const c of custom.cases) c.rubric.version = v;
+    assert.throws(() => freezeSelection(custom, plan, 'custom'), /positive integer string/);
+  }
+});
+
 test('a missing candidate or underfilled required stratum fails, as do overrides of frozen choices', ()=>{
   const missing=structuredClone(plan);missing.strata[2].candidates=[];
   assert.throws(()=>freezeSelection(book,missing,'seed'),/MISSING_STRATUM_COVERAGE/);

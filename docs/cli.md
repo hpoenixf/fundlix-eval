@@ -65,6 +65,8 @@ For an already sealed v1 batch, `node src/cli-batch.mjs regrade "$batch"` create
 
 ## Freeze a stratified comparison sample
 
+For your own casebook, `batch freeze` and `batch matrix` accept any single positive-integer rubric revision written as a string (for example, `"3"`). Use the same revision for every case in the book; changing it requires a new selection. `prepare-frozen` is a separate handoff for the bundled native v1/v2 books, and `batch regrade` only replays the documented v1-to-v2 punctuation change.
+
 [This public plan](../examples/native/frozen-strata.json) chooses five fictional questions across three required groups. Freeze it before collecting answers. The same seed gives the same manifest bytes even if case, group or candidate order changes. An underfilled group fails instead of borrowing cases from another group.
 
 ```sh

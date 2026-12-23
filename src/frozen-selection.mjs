@@ -26,7 +26,9 @@ export function freezeSelection(book, plan, seed) {
   require(typeof seed==='string' && /^[A-Za-z0-9._-]{1,128}$/.test(seed),'INVALID_SELECTION_SEED');
   evaluate(book,{schema:'fundlix-eval-answers@1',answers:[]});
   const versions = new Set(book.cases.map(c=>c.rubric.version));
-  require(versions.size===1 && ['1','2'].includes(book.cases[0].rubric.version),'MIXED_OR_UNSUPPORTED_RUBRIC');
+  // evaluate() already validates each rubric version. The selection records one shared revision,
+  // independent of the two built-in native smoke books.
+  require(versions.size===1,'MIXED_OR_UNSUPPORTED_RUBRIC');
   require(shape(plan,['schema','strata']) && plan.schema===planSchema && Array.isArray(plan.strata) &&
     plan.strata.length>=1 && plan.strata.length<=200,'INVALID_STRATA_PLAN');
   const cases = new Map(book.cases.map(c=>[c.id,c])), used = new Set(), unique = new Set();

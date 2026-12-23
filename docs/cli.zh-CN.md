@@ -65,6 +65,8 @@ node src/cli-batch.mjs score "$batch"
 
 ## 冻结分层对照题
 
+自建题库可以用 `batch freeze` 和 `batch matrix`；整本题库的评分规则须使用同一个正整数字符串版本，如 `"3"`。修订后重新冻结，不复用旧选择。`prepare-frozen` 只用于内置的 v1/v2 原生冒烟题库；`batch regrade` 只回放既定的 v1 到 v2 句号规则变更。
+
 [公开分层样例](../examples/native/frozen-strata.json)从三组虚构题里抽五题。先定种子再收答案：同一种子下，即使题库、分组或候选列表换顺序，也生成一模一样的清单。任何一组没凑足就报错，不向别组借题。
 
 ```sh
