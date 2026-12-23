@@ -11,6 +11,12 @@ Pick one [open starter issue](https://github.com/hpoenixf/fundlix-eval/issues?q=
 - AI-assisted and human-written PRs use the same evidence. Report Node version, exact local command, expected vs actual output, number passed/failed/skipped, and anything not tested. Never post keys, real captures, raw answers or private client data. Use fictional fixtures; no networking, billing or grading retries.
 - Run `npm test` after the focused test. Preserve existing frozen tasks, snapshots and source types; do not alter a rubric to make the demonstration pass.
 
+## Keep the product focused / 产品减法
+
+Prioritize real evaluation tasks: freeze questions, capture original answers, score them, and explain failures. Add cases or adapters only when they cover a documented user task, risk, or genuine gap; reuse the existing scorer and interfaces. Fixture-based teaching and research examples belong in tests or optional examples, not new first-class product features. Preserve published interfaces and explain migration before removing them.
+
+优先真实测评任务：定题、收原答、评分、定位失败。新增题目或适配器须对应明确用户任务、风险或现有缺口；优先复用现有评分与接口。合成教学或研究样例放测试或可选示例，不自动升级为一级正式能力；移除已发布接口前先核依赖与迁移。
+
 ## Open your PR from a fork / 从自己的 fork 提 PR
 
 1. For a starter issue, wait for the claim confirmation above. Then [fork Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/fork) to your own account. If you already have a fork, sync it instead of creating another. / 新手题先等认领确认，再 [Fork 本仓库](https://github.com/hpoenixf/fundlix-eval/fork) 到自己的账号；已有 fork 就同步，不需要重复创建。

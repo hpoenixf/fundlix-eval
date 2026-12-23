@@ -47,29 +47,6 @@ Looking for the input rather than the grader? [Fundlix](https://github.com/hpoen
 
 </details>
 
-### Try the paired calibration example
-
-Use the package from the project-install instructions above. The one-line npx demo does not leave a local install here. Once installed, this example needs no network access or model key.
-
-```sh
-example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
-node "$example" demo
-node "$example" packet
-```
-
-The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results (current source guide)](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
-
-### Try memory use and paired latency offline
-
-`"$cli" memory demo` runs ten fictional cases to distinguish recall from correct use; `"$cli" memory example > memory-pair.json` and `"$cli" memory compare memory-pair.json` reproduce the score. `"$cli" pilot demo` reports paired latency only for completed pairs with measured times, preserving missing and incomplete counts. Neither exercise calls a model.
-
-## Compare agents on the same model
-
-Run `npx fundlix-eval agents doctor` to list providers, protocols and credential variable names.
-To check local routing, download and verify Magpie with `npx fundlix-eval agents enable`, then run
-`npx fundlix-eval agents check` with simulated replies. Neither step calls a model.
-[Live collection](docs/cli.md#optional-agent-comparisons) requires separate confirmation.
-
 ## Connect an agent
 
 ```js
@@ -97,6 +74,34 @@ cli=./node_modules/.bin/fundlix-eval
 ```
 
 The first command scores one synthetic native report (1/1). The second writes a ten-case synthetic batch under `demo-cli-batch/`; its `provider.realRequests` is 0. Neither command calls a model or needs a Fundlix checkout. [Native report guide](docs/cli.md#score-a-fundlix-cli-report).
+
+<details>
+<summary>Optional research examples and agent comparison adapters</summary>
+
+### Try the paired calibration example
+
+Use the package from the project-install instructions above. The one-line npx demo does not leave a local install here. Once installed, this example needs no network access or model key.
+
+```sh
+example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
+node "$example" demo
+node "$example" packet
+```
+
+The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results (current source guide)](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
+
+### Try memory use and paired latency offline
+
+`"$cli" memory demo` runs ten fictional cases to distinguish recall from correct use; `"$cli" memory example > memory-pair.json` and `"$cli" memory compare memory-pair.json` reproduce the score. `"$cli" pilot demo` reports paired latency only for completed pairs with measured times, preserving missing and incomplete counts. Neither exercise calls a model.
+
+## Compare agents on the same model
+
+Run `npx fundlix-eval agents doctor` to list providers, protocols and credential variable names.
+To check local routing, download and verify Magpie with `npx fundlix-eval agents enable`, then run
+`npx fundlix-eval agents check` with simulated replies. Neither step calls a model.
+[Live collection](docs/cli.md#optional-agent-comparisons) requires separate confirmation.
+
+</details>
 
 ## How a real evaluation works
 

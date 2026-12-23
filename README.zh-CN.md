@@ -47,28 +47,6 @@ cli=./node_modules/.bin/fundlix-eval
 
 </details>
 
-### 试一下离线配对校准
-
-用上方“安装到项目”中的本地包。首屏的 npx 演示不会把包留在当前项目。装好后，这个示例不联网、不调用模型。
-
-```sh
-example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
-node "$example" demo
-node "$example" packet
-```
-
-这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。安装完成后不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果（当前源码指南）](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
-
-### 离线评测记忆与配对耗时
-
-`"$cli" memory demo` 用十个虚构案例区分记忆召回和正确使用；`"$cli" memory example > memory-pair.json` 与 `"$cli" memory compare memory-pair.json` 可重复评分。`"$cli" pilot demo` 仅对双方完成且有实测耗时的题目计算配对差值，保留未完成和缺测数量。两个演示均不调用模型。
-
-## 同一模型换不同 Agent
-
-运行 `npx fundlix-eval agents doctor` 查看支持的供应商、协议和 Key 变量名。检查不会发出模型请求。
-需要验证本地转发时，先用 `npx fundlix-eval agents enable` 下载并校验 Magpie，再用
-`npx fundlix-eval agents check` 跑模拟回执。实际采集需另行确认，详见[横评指南](docs/cli.zh-CN.md#按需启用-agent-横评)。
-
 ## 接入自己的 Agent
 
 ```js
@@ -96,6 +74,33 @@ cli=./node_modules/.bin/fundlix-eval
 ```
 
 第一条命令为一份合成原生报告评分（1/1），第二条在 `demo-cli-batch/` 下保存十道合成题的结果，`provider.realRequests` 为 0。这两条命令不用克隆 Fundlix，也不调用模型。[原生报告指南](docs/cli.zh-CN.md#直接评测-fundlix-cli-运行结果)。
+
+<details>
+<summary>可选研究样例与 Agent 横评适配器</summary>
+
+### 试一下离线配对校准
+
+用上方“安装到项目”中的本地包。首屏的 npx 演示不会把包留在当前项目。装好后，这个示例不联网、不调用模型。
+
+```sh
+example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
+node "$example" demo
+node "$example" packet
+```
+
+这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。安装完成后不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果（当前源码指南）](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
+
+### 离线评测记忆与配对耗时
+
+`"$cli" memory demo` 用十个虚构案例区分记忆召回和正确使用；`"$cli" memory example > memory-pair.json` 与 `"$cli" memory compare memory-pair.json` 可重复评分。`"$cli" pilot demo` 仅对双方完成且有实测耗时的题目计算配对差值，保留未完成和缺测数量。两个演示均不调用模型。
+
+## 同一模型换不同 Agent
+
+运行 `npx fundlix-eval agents doctor` 查看支持的供应商、协议和 Key 变量名。检查不会发出模型请求。
+需要验证本地转发时，先用 `npx fundlix-eval agents enable` 下载并校验 Magpie，再用
+`npx fundlix-eval agents check` 跑模拟回执。实际采集需另行确认，详见[横评指南](docs/cli.zh-CN.md#按需启用-agent-横评)。
+
+</details>
 
 ## 一次真实评测怎么做
 
