@@ -304,9 +304,9 @@ async function snapshot(study, job) {
       started && !saved && same(load(file('rejected')), marker(study, job)),
       'REJECTION_CHANGED'
     );
-    return { submitted, row: attempt(job, null, null), pending: false };
+    return { submitted, started, rejected:true, row: attempt(job, null, null), pending: false };
   }
-  if (!saved) return { submitted, row: null, pending: true };
+  if (!saved) return { submitted, started, row: null, pending: true };
   const stored = load(file('score'));
   const captured = existsSync(file('report.json')) ? await original(job) : null;
   check(captured && started, 'REPORT_WITHOUT_WORK');
@@ -323,7 +323,7 @@ async function snapshot(study, job) {
     }),
     'SNAPSHOT_CHANGED'
   );
-  return { submitted, row, pending: false, usage };
+  return { submitted, started, row, pending: false, usage, result:stored.result, source:captured.source };
 }
 
 function telemetry(work, role) {
@@ -527,10 +527,38 @@ async function summarize(study) {
   return { snapshots, counts, arms };
 }
 
+// Public-source, host-private read adapter. It exposes only the exact original
+// slots, validated score metadata and pair counts, not answer text or config.
+function projectStudyView(study,{snapshots,counts,arms}) {
+  const {controls,plans,jobs,pin}=study;
+  const slots=jobs.map((job,i)=>{
+    const s=snapshots[i];
+    const state=!s?'not-started':s.rejected?'unverified-capture':s.result?'scored':
+      s.started?'send-unknown':s.submitted?'submitted':'submission-unconfirmed';
+    return {role:job.role,caseId:job.ticket.caseId,runId:job.ticket.runId,state,
+      verdict:s?.result?.verdict??null,
+      ...(s?.source?{evidence:{reportSha256:s.source.reportSha256,answerSha256:s.source.answerSha256}}:{})};
+  });
+  const pairs=[];
+  for(const [i,left] of controls.roles.entries())for(const right of controls.roles.slice(i+1)) {
+    try {
+      const p=compare(plans[left],arms[left],plans[right],arms[right]);
+      pairs.push({left,right,state:'comparable',axis:p.axis,byGroup:p.byGroup,
+        pairedLatencyMs:p.pairedLatencyMs,unverifiedControls:p.unverifiedControls});
+    } catch(error) {
+      // Do not manufacture a pair from unmatched observations. Keep both
+      // independent model counts readable; pair CLI retains its own error.
+      pairs.push({left,right,state:'unavailable',reason:/^[A-Z_]+$/.test(error.message)?error.message:'PAIR_UNAVAILABLE'});
+    }
+  }
+  return {schema:'fundlix-study-view@1',studySha256:pin,candidateSha:controls.commit,
+    models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs};
+}
+
 export async function main([mode, path, ...args], emit = () => {}) {
   check(
     path &&
-      ['freeze', 'status', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
+      ['freeze', 'status', 'inspect', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
     'USAGE'
   );
   if (mode === 'freeze') {
@@ -542,6 +570,10 @@ export async function main([mode, path, ...args], emit = () => {}) {
   const study = openStudy(realpathSync(path), pin);
   const { controls, plans, jobs } = study;
   const { snapshots, counts, arms } = await summarize(study);
+  if (mode === 'inspect') {
+    check(!tail.length,'USAGE');
+    return projectStudyView(study,{snapshots,counts,arms});
+  }
   if (mode === 'status') {
     check(!tail.length, 'USAGE');
     return counts;

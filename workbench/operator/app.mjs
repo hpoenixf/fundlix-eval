@@ -13,13 +13,39 @@ async function request(path,options){
   return value;
 }
 function paint(){
-  const view=current?.view,unfrozen=view?.schema==='fundlix-eval-candidate-unfrozen@1',frozen=!!view&&!unfrozen;
+  const view=current?.view,study=view?.schema==='fundlix-study-view@1',unfrozen=view?.schema==='fundlix-eval-candidate-unfrozen@1',frozen=!!view&&!unfrozen;
   el('freeze').hidden=!unfrozen;el('freeze').disabled=busy;
   el('run').hidden=!frozen;el('report').hidden=!frozen;
-  el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?' · '+view.version:' · 冻结 SHA-256 '+view.frozenSha256):'';
+  el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?' · '+view.version:study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
+  el('execute-controls').hidden=study;el('study-pairs').hidden=!study;
   el('prepare-hint').textContent=unfrozen?'冻结只准备题目和校验输入，不消耗模型额度。':'';
   if(!frozen)return;
   const met=el('metrics');met.replaceChildren();
+  if(study){
+    for(const model of view.models){
+      const box=node('div',model.role+' · '+model.model);box.className='metric';
+      const {planned,submitted,retrieved,passed,pending,observedRequests}=model.summary;
+      box.append(node('strong',passed+'/'+planned),node('p','已提交 '+submitted+' · 已取回 '+retrieved+' · 待确认 '+pending+' · 有诊断 '+observedRequests));
+      met.append(box);
+    }
+    el('execution').textContent='读取已登记的多模型 Study；原目录仍由既有 study CLI 和宿主监督器推进。此页查看不触发任何模型。';
+    const rows=el('rows');rows.replaceChildren();
+    for(const row of view.slots){
+      const details=node('details','');details.append(node('summary',row.role+' · '+row.caseId+' · '+labels[row.state]+(row.verdict?' · '+verdict[row.verdict]:'')),node('p','原 Run ID：'+row.runId));
+      if(row.evidence)details.append(node('p','原报告 SHA-256：'+row.evidence.reportSha256),node('p','原答 SHA-256：'+(row.evidence.answerSha256??'无核实原答')));
+      rows.append(details);
+    }
+    const pairs=el('study-pairs');pairs.replaceChildren(node('h3','Study 配对'));
+    for(const pair of view.pairs){
+      const block=node('div',pair.left+' vs '+pair.right+' · '+(pair.state==='comparable'?'同研究配对':'不可比较：'+pair.reason));block.className='pair-row';
+      if(pair.state==='comparable'){
+        if(pair.unverifiedControls)block.append(node('p','实际调用条件尚未全部核实。'));
+        for(const [group,v] of Object.entries(pair.byGroup))block.append(node('p',group+'：左独胜 '+v.leftWins+' · 右独胜 '+v.rightWins+' · 同判 '+v.ties+' · 未配对 '+v.unpaired));
+      }
+      pairs.append(block);
+    }
+    return;
+  }
   for(const [key,label] of [['planned','冻结'],['sent','确认完成'],['retrieved','已取回证据'],['passed','通过'],['blocked','拦截'],['unscored','未评分']]){
     if(view.summary[key]===undefined)continue;const box=node('div',label);box.className='metric';box.append(node('strong',view.summary[key]));met.append(box);
   }
@@ -51,7 +77,7 @@ async function act(action){
 el('target').onchange=()=>{generation++;current=null;el('confirm').checked=false;paint();refresh();};
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
 for(const action of allowed)el(action).onclick=()=>{if(el('confirm').checked)act(action);};
-el('export').onclick=()=>{if(!current?.view?.frozenSha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+el('export').onclick=()=>{if(!current?.view?.frozenSha256&&!current?.view?.studySha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 try{const {targets}=await request('./api/targets');for(const target of targets)el('target').add(new Option(target.label,target.id));if(targets.length){await refresh();timer=setInterval(refresh,3000);}else message('尚无授权登记。');}
 catch(e){message('未取得授权候选：'+e.message,true);}
 window.addEventListener('pagehide',()=>clearInterval(timer));

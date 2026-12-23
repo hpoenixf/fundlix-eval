@@ -8,12 +8,12 @@
 <section><p class="eyebrow">01 / SCOPE</p><h2>评测任务</h2><label for="target">已登记候选</label><select id="target"></select><p id="scope"></p>
 <button type="button" id="freeze" hidden>预检并冻结</button><p id="prepare-hint" class="hint"></p></section>
 <section id="run" hidden><p class="eyebrow">02 / RUN</p><h2>运行与原答进度</h2>
-<div id="metrics" class="metrics"></div><p class="hint" id="execution"></p>
+<div id="metrics" class="metrics"></div><p class="hint" id="execution"></p><div id="execute-controls">
 <label for="confirm">执行会调用登记模型，可能计费。主机按已有授权和预算接纳；本页不保存密钥。</label>
 <input type="checkbox" id="confirm"><span>我确认本次明确启动（不会自动重试）。</span><br>
 <button id="first" type="button">开始首题</button><button id="next" type="button">推进一题</button><button id="all" type="button">推进冻结范围</button>
-<button id="refresh" type="button" class="secondary">刷新原账本</button></section>
+</div><button id="refresh" type="button" class="secondary">刷新原账本</button></section>
 <section id="report" hidden><p class="eyebrow">03 / RESULTS</p><h2>逐题证据与分数</h2><p class="hint">缺失或无法核对原答的题留在冻结分母内。未知不是未发；该槽不能重用。</p>
-<div id="rows"></div><button id="export" class="secondary" type="button">导出运行摘要 JSON</button></section>
+<div id="rows"></div><div id="study-pairs" hidden></div><button id="export" class="secondary" type="button">导出运行摘要 JSON</button></section>
 <footer>不会生成第二份运行账本。此处仅为经授权登记的 Candidate 流程；其他题包可在离线工作台预检并评分。</footer>
 </main></body></html>

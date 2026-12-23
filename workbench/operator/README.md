@@ -14,7 +14,7 @@
 import { operatorHandler } from './workbench/operator/handler.mjs';
 
 const handle = operatorHandler({
-  targets: enrolledCandidates, // [{id,label,checkout,planDir,requestSha256}]
+  targets: enrolledTargets, // Candidate [{id,label,checkout,planDir,requestSha256}] 或 Study [{id,label,kind:'study',directory,studySha256}]
   authorize: existingHostAuthorization,
   submit: existingBudgetedSupervisor, // optional; no stand-alone paid fallback
   signal: existingSupervisorShutdownSignal
@@ -38,3 +38,7 @@ const handle = operatorHandler({
 `node --test test/operator-workbench.test.mjs test/candidate.test.mjs` 使用没有联网能力的本地 mock native planner/CLI。通过真实 loopback HTTP、实际浏览器事件模块（确定性 DOM 适配器）完成 freeze → first → grade → next 中断；逐字段比对 CLI 与 GUI。同一 Run ID 重连和三次刷新无新增提交；直接 CLI 并行写被拒、未知证据不计入通过。这个测试不声称真实模型已调用，不算真实服务器验收。
 
 当前范围是既有 Candidate 计划。[公开离线工作台](../README.md) 已支持自定义冻结题包、绑定记录与单因素横向对照。在线自定义题包/Agent 横评调度、独立预算与认证接入、完整授权原答阅读/配对历史仍须沿用已有 core、agents/observe 及同一宿主账本继续建设。不要用本页代替服务器的正式能力验证，或因 UI 准备好便改变 release gate。
+
+## 已有真实多模型 Study
+
+登记 `kind:'study'` 及服务器预先核准的真实目录和 `studySha256`，可直接在同一操作页选择历史/正在运行的 Study，读取多模型按原计划的分母、逐题原 Run ID、评分和同条件配对。GUI 调用的是既有 `integrations/study.mjs inspect` 的只读 core，不接触原回答案，不写新目录或恢复请求。CLI 逐题作答与 recover 仍走既有脚本及已授权监督器；直到宿主有实际可用的 Study 调度和同一金额账本前，不设置另一个 GUI live 运行入口，防止重复计费。公开离线制品不包括此页和数据。

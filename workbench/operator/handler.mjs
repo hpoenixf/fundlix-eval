@@ -2,6 +2,7 @@
 // store credentials, or invent a second ledger. Mount only behind host auth.
 import {readFile} from 'node:fs/promises';
 import {main as candidate} from '../../integrations/candidate.mjs';
+import {main as study} from '../../integrations/study.mjs';
 const actions=new Set(['freeze','first','next','all']);
 const assets=new Map([['','index.html'],['app.mjs','app.mjs'],['style.css','../style.css']]);
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
@@ -17,12 +18,18 @@ export function operatorHandler({targets,authorize,submit,signal}){
   if(typeof authorize!=='function'||!Array.isArray(targets)||targets.length===0)throw Error('HOST_AUTHORIZATION_REQUIRED');
   const enrolled=new Map(),inFlight=new Map(),lastError=new Map();
   for(const t of targets){
+    const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
-      !/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')
+      (kind==='study'?(!/^[a-f0-9]{64}$/.test(t.studySha256)||typeof t.directory!=='string'):
+        (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
       throw Error('INVALID_ENROLLMENT');
-    enrolled.set(t.id,{...t});
+    enrolled.set(t.id,{...t,kind});
   }
   async function invoke(t,action,expectedFrozen){
+    if(t.kind==='study'){
+      if(action!=='inspect')throw Error('STUDY_SUPERVISOR_REQUIRED');
+      return study(['inspect',t.directory,t.studySha256]);
+    }
     let data;
     const code=await candidate([action,t.checkout,t.planDir],{
       expectedRequestSha:t.requestSha256,expectedFrozen,signal:action==='inspect'?undefined:signal,emit:v=>{data=v;}
@@ -47,10 +54,11 @@ export function operatorHandler({targets,authorize,submit,signal}){
     const match=/^api\/targets\/([a-z][a-z0-9-]{0,63})$/.exec(route),id=match?.[1],t=enrolled.get(id);
     if(!t||!await authorize(request,{operation:'view',id}))return problem('NOT_FOUND',404);
     if(request.method==='GET'){
-      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,dispatchAvailable:typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,dispatchAvailable:t.kind==='candidate'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
+    if(t.kind==='study')return problem('STUDY_SUPERVISOR_REQUIRED',403);
     // Must be a same-origin explicit user action. Host must also authenticate
     // the browser and enforce CSRF at its mount. No URL/body can select a path.
     if(request.headers.get('origin')!==url.origin||

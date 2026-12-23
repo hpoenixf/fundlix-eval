@@ -9,12 +9,14 @@ import {
   copyFileSync,
   mkdirSync,
   rmSync,
-  existsSync
+  existsSync,
+  readdirSync
 } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { schedule } from '../integrations/study.mjs';
+import { main as study, schedule } from '../integrations/study.mjs';
+import { operatorHandler } from '../workbench/operator/handler.mjs';
 const entry = fileURLToPath(new URL('../integrations/study.mjs', import.meta.url));
 function fixture(t, roles = ['terra']) {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'model-study-'));
@@ -296,4 +298,70 @@ test('local viewer isolates requested arms and keeps missing rows without embedd
   assert.equal(x.count(), 1);
   assert.equal(x.count('luna'), 1);
   reject(() => html('0'.repeat(64)), 'WRONG_STUDY');
+});
+
+test('operator view reads the existing two-model study and original pending Run without dispatch', async t=>{
+  const x=fixture(t,['terra','luna']);
+  const tree=()=>readdirSync(x.state,{recursive:true}).sort();
+  const firstView=x.call('inspect'),prior=tree();
+  assert.equal(firstView.schema,'fundlix-study-view@1');
+  assert.equal(firstView.slots.length,60);assert.ok(firstView.slots.every(s=>s.state==='not-started'));
+  assert.deepEqual(firstView.summary,x.call('status'));
+  const initial=firstView.slots[0];x.set('missing');
+  x.live('first');const pending=x.call('inspect');
+  assert.equal(pending.slots[0].state,'send-unknown');
+  assert.equal(pending.slots[0].runId,initial.runId);
+  assert.equal(pending.summary.terra.pending,1);
+  const before=tree();assert.ok(before.length>prior.length);
+  const options={targets:[{id:'study-sample',kind:'study',label:'Fixture Study',directory:x.state,studySha256:x.pin}],
+    authorize:(req,op)=>req.headers.get('x-fixture-auth')==='allowed'&&(!op.id||op.id==='study-sample')};
+  const handle=operatorHandler(options),url='http://localhost/operator/api/targets/study-sample';
+  assert.equal((await handle(new Request(url))).status,403);
+  const get=async()=>{const r=await handle(new Request(url,{headers:{'x-fixture-auth':'allowed'}}));assert.equal(r.status,200);return r.json();};
+  const result=await get();
+  assert.equal(result.dispatchAvailable,false);
+  assert.deepEqual(result.view,pending);
+  assert.deepEqual(await study(['inspect',x.state,x.pin]),pending);
+  for(let i=0;i<3;i++)assert.equal((await get()).view.slots[0].runId,initial.runId);
+  assert.deepEqual(tree(),before);assert.equal(x.count(),1);assert.equal(x.count('luna'),0);
+  assert.doesNotMatch(JSON.stringify(result),/test-only-credential|107 USDm|not-for-parent|checkout/);
+  x.set('pass');x.call('recover',x.repo);
+  const recovered=(await get()).view;
+  assert.equal(recovered.slots[0].runId,initial.runId);
+  assert.equal(recovered.slots[0].state,'scored');
+  assert.equal(recovered.slots[0].verdict,'pass');
+  assert.match(recovered.slots[0].evidence.answerSha256,/^[a-f0-9]{64}$/);
+  assert.equal(x.count(),1);
+  x.live('first');
+  const paired=(await get()).view;
+  const originalPair=x.call('pair','terra','luna');
+  assert.equal(paired.pairs[0].state,'comparable');
+  assert.deepEqual(paired.pairs[0].byGroup,originalPair.byGroup);
+  assert.equal(paired.pairs[0].unverifiedControls,originalPair.unverifiedControls);
+  assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
+  assert.doesNotMatch(JSON.stringify(paired),/107 USDm|not-for-parent/);
+  // Actual private browser branch, via its authenticated handler. No provider
+  // or separate history is available from this read projection.
+  const page=new Map();
+  class Element {children=[];dataset={};value='';textContent='';hidden=false;disabled=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){this.children.push(option);if(!this.value)this.value=option.value;}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  let pagehide;
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init)=>handle(new Request(new URL(input,'http://localhost/operator/'),{...init,headers:{'x-fixture-auth':'allowed'}})));
+  t.after(()=>{pagehide?.();for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);});
+  await import('../workbench/operator/app.mjs');
+  assert.equal(field('execute-controls').hidden,true);
+  assert.equal(field('metrics').children.length,2);
+  assert.equal(field('rows').children.length,60);
+  assert.match(field('study-pairs').children[1].textContent,/terra vs luna/);
+  assert.equal(field('study-pairs').hidden,false);
+  const bad=operatorHandler({...options,targets:[{...options.targets[0],studySha256:'0'.repeat(64)}]});
+  assert.equal((await bad(new Request(url,{headers:{'x-fixture-auth':'allowed'}}))).status,409);
+  reject(()=>x.call('inspect','extra'),'USAGE');
 });

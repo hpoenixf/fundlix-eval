@@ -51,11 +51,17 @@ node integrations/study.mjs pair "$state" "$pin" terra luna > "$work/pair.json"
 node --test test/study.test.mjs
 ```
 
-status、report 和 pair 仅读取本地文件。submitted 计 CLI 确认提交的任务，不推断远端调用成功或扣费。retrieved 计已核验原答，passed 计严格合格。pending 表示尚无最终评分快照。observedRequests 仅计带已核验同次响应诊断的记录。所有计划题保留在分母。若一组没有可核实的诊断，可能无法进行同条件配对，请分别读取单组报告并保留未知项。
+status、inspect、report 和 pair 仅读取本地文件。submitted 计 CLI 确认提交的任务，不推断远端调用成功或扣费。retrieved 计已核验原答，passed 计严格合格。pending 表示尚无最终评分快照。observedRequests 仅计带已核验同次响应诊断的记录。所有计划题保留在分母。若一组没有可核实的诊断，可能无法进行同条件配对，请分别读取单组报告并保留未知项。
 
 如果中断时已有原始报告但还没有分数，recover 会重新读取同一 Run，按统一序列化后的字节核对报告。遇到 READBACK_CHANGED 立即停止，保留本地文件供核查。若仅有某份报告暂时读不到，recover 会继续处理其他待取回的 Run，最后以 READBACK_UNAVAILABLE 退出（退出码 2）。用 status 查看已保存进度，稍后可再次 recover。已经评分的题不会重新请求报告。
 
 状态目录和独立锁定摘要用于检测本地内容漂移。操作者必须信任所执行的整个 checkout、工作目录、依赖及本机环境。哈希不能证明远端推理发生，也无法抵御能同时重写全部证据及锁定摘要的操作者。采集命令不发布原答、不执行 Judge、不修改十题候选流程或包接口。
+
+## 只读查看已有 Study 的运行进度
+
+`node integrations/study.mjs inspect "$state" "$pin"` 复用原状态、原始报告适配器、原评分及对照规则，在无 Key 时读取同一试验的各款模型数、原 Run ID、逐题状态、判定与证据摘要。没有原始报告的已占位槽保持未知；此命令不恢复、不提交、不运行、不写入任何文件。配对缺乏可比观测时标记不可比较，保留独立每组计数。
+
+[私有工作台](../workbench/operator/README.md) 可由既有宿主登记此目录与锁定摘要，使用同一投影读取。私有 Study 不进公开比较页；投影不含原答和密钥。
 
 ## 把自己的两组分数并排查看
 
