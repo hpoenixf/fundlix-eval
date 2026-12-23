@@ -1,7 +1,7 @@
 // Compare a separately recorded submission sequence with frozen tickets.
 // Neither the order of saved answers nor completion timestamps prove submission order.
 import { isMain } from '../src/is-main.mjs';
-import { compareRoutes } from './routes.mjs';
+import { diagnoseRoutes } from './routes.mjs';
 import { gradeCapture } from '../memory/compare.mjs';
 import { check, digest } from '../pilot/freeze.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
@@ -13,9 +13,14 @@ function schedule(plan, capture) {
     return { planned: plan.tickets.length, tickets: plan.tickets, attempts: capture.attempts };
   }
   check(plan.schema === 'fundlix-route-plan@1', 'UNSUPPORTED_PLAN');
-  const { planned } = compareRoutes(plan, capture);
+  // Observed control drift disqualifies scores, not the identity of a submitted ticket.
+  // Diagnostics still reject a damaged plan, capture, Run binding or runtime envelope.
+  const { planned, reports } = diagnoseRoutes(plan, capture);
+  const exceptions = Object.entries(reports)
+    .filter(([, r]) => r.mismatched?.length || r.unknown?.length)
+    .map(([role, { status, mismatched, unknown }]) => [role, { status, mismatched, unknown }]);
   return {
-    planned,
+    planned, routeControlExceptions: exceptions.length ? Object.fromEntries(exceptions) : null,
     tickets: plan.order.flatMap(({ caseId, roles }) => roles.flatMap(role =>
       plan.plans[role]?.tickets.filter(t => t.caseId === caseId) ?? [])),
     attempts: Object.values(capture.evidence).flatMap(e => e?.attempts ?? [])
@@ -23,13 +28,14 @@ function schedule(plan, capture) {
 }
 
 export function auditOrder(plan, capture, journal = null) {
-  const { planned, tickets, attempts } = schedule(plan, capture);
+  const { planned, tickets, attempts, routeControlExceptions } = schedule(plan, capture);
   const planSha256 = digest(plan);
   const position = new Map(tickets.map((t, i) => [t.runId, i + 1]));
   const captured = new Set(attempts.map(a => a.runId));
   const base = {
     schema: 'fundlix-order-audit@1', population: plan.config.population,
     planSha256, evidenceSha256: digest(capture), planned, ticketed: tickets.length,
+    ...(routeControlExceptions ? { routeControlExceptions } : {}),
     unavailable: planned - tickets.length, captured: captured.size, missing: planned - captured.size
   };
   if (journal === null) return { ...base, journalSha256: null, status: 'UNKNOWN', recorded: null };

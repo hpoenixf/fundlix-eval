@@ -97,6 +97,58 @@ test('audit order across routes without inferring submissions from role or captu
   assert.throws(() => auditOrder(p, e, journal), /UNPLANNED_RUN/);
 });
 
+test('a control mismatch suppresses comparison, not independent submission-order evidence', () => {
+  const [p, e] = extended();
+  const ids = ['claude', 'gpt', 'deepseek'].map(role => e.evidence[role].attempts[0].runId);
+  const journal = { schema: 'fundlix-submissions@1', planSha256: digest(p), runIds: ids };
+  const clean = auditOrder(p, e, journal);
+  assert.equal(clean.status, 'PARTIAL');
+  assert.equal(Object.hasOwn(clean, 'routeControlExceptions'), false);
+
+  e.runtime[0].limitsSha256 = hash('drifted cap');
+  e.evidence.gpt.observed.providerSha256 = null;
+  e.evidence.gpt.unknownReason = 'not-recorded';
+  assert.throws(() => compareRoutes(p, e), /ROUTE_OR_CONTROL_MISMATCH/);
+  const exceptions = {
+    claude: { status: 'INCOMPARABLE', mismatched: ['limitsSha256'], unknown: [] },
+    gpt: { status: 'UNVERIFIED', mismatched: [], unknown: ['providerSha256'] }
+  };
+  const partial = auditOrder(p, e, journal);
+  assert.equal(partial.status, 'PARTIAL');
+  assert.deepEqual(partial.routeControlExceptions, exceptions);
+  assert.equal(partial.withoutSubmission, 1); // The second Claude attempt is not in the journal.
+  assert.equal(auditOrder(p, e).status, 'UNKNOWN');
+  for (const [sequence, reason] of [[[ids[2], ids[1]], 'OUT_OF_ORDER'], [[ids[0], ids[0]], 'REPEATED_RUN']]) {
+    const audited = auditOrder(p, e, { ...journal, runIds: sequence });
+    assert.equal(audited.status, 'DEVIATION');
+    assert.equal(audited.firstDeviation.reason, reason);
+    assert.deepEqual(audited.routeControlExceptions, exceptions);
+    assert.doesNotMatch(JSON.stringify(audited), /107 USDm|pilot-|accuracy|reportSha256/);
+  }
+  assert.throws(() => auditOrder(p, e, { ...journal, runIds: ['foreign'] }), /UNPLANNED_RUN/);
+  e.runtime.pop();
+  assert.throws(() => auditOrder(p, e, journal), /RUNTIME_COVERAGE/);
+});
+
+test('full journal order can match while the model comparison remains ineligible', () => {
+  const [p, e] = setup(true);
+  for (const [role, lane] of Object.entries(e.evidence)) {
+    lane.attempts = p.plans[role].tickets.map(({ caseId, runId }) =>
+      ({ caseId, runId, status:'failed', answer:null, answerSha256:null,
+        latencyMs:null, costMicrosUsd:null, costEvidence:'unknown', handling:null }));
+  }
+  const journal = { schema:'fundlix-submissions@1', planSha256:digest(p),
+    runIds:p.order.flatMap(({roles}, i) => roles.map(role => p.plans[role].tickets[i].runId)) };
+  e.evidence.deepseek.observed.toolsSha256 = hash('different tools');
+  const result = auditOrder(p, e, journal);
+  assert.deepEqual([result.status, result.distinct, result.withoutCapture, result.withoutSubmission],
+    ['MATCH', 90, 0, 0]);
+  assert.equal(result.routeControlExceptions.deepseek.status, 'INCOMPARABLE');
+  assert.throws(() => compareRoutes(p, e), /ROUTE_OR_CONTROL_MISMATCH/);
+  e.evidence.deepseek.attempts[0].runId = 'wrong';
+  assert.throws(() => auditOrder(p, e, journal), /RUN_BINDING/);
+});
+
 test('diagnostics isolate a changed route and preserve the two comparable cohorts', () => {
   const [p, e] = setup(true);
   const before = compareRoutes(p, e);

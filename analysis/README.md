@@ -117,6 +117,8 @@ node --test test/routes.test.mjs test/memory-capture.test.mjs
 
 planned 保留全部 90 或 20 个位置。unavailable 是未分配题票的位置数。missing 是没有尝试记录的位置数，包含 unavailable。withoutCapture 统计有提交日志但没有尝试记录的不同 Run，withoutSubmission 统计反向缺口。repeated 统计多出的提交次数。日志与计划不匹配或含未知 Run 时拒绝核对。核对结果无法认证日志完整性或供应商是否实际执行。
 
+例如：供应商配置与计划不一致，同时第二次提交跑到了第一次前面。严格模型对比应拒绝出分；顺序审计仍可从独立日志报告 `DEVIATION`。若有观测到的控制差异或未知项，`routeControlExceptions` 列出受影响路线及字段名，不含原答；`MATCH` 只表示提交顺序相符，不能证明路线可比、答案正确或实际调用了模型。题票、Run 或日志绑定损坏仍会拒绝审计。
+
 ## 首次可见偏差（独立合成研究）
 
 [六阶段合成配对轨迹及单步替换](trace-study/README.md) 复用上述冻结题目和既有评分器。按题/重复定位“首次能看到什么不同”，遇到缺失保持未知；不把这四题的诊断演示混入已发布的模型数据。
