@@ -1,8 +1,10 @@
 import { retain } from './npm-release.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 
@@ -21,7 +23,7 @@ try {
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
-    'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
+    'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
@@ -113,6 +115,44 @@ try {
   assert.equal(batch.scoring.pass, 10);
   assert.equal(batch.total, 10);
   assert.equal(batch.provider.realRequests, 0);
+  // The optional observer advertised in the installed docs must also run from
+  // the cold package, not the source checkout. It consumes only saved originals.
+  assert.match(cli('--help'), /observe once\|watch/);
+  for (const name of ['docs/cli.md','docs/cli.zh-CN.md']) {
+    const guide=readFileSync(join(cwd,'node_modules/@fundlix/eval',name),'utf8');
+    assert.ok(guide.includes('npx fundlix-eval observe once /private/batch'));
+  }
+  const original=readFileSync(join(cwd,'demo-cli-batch','reports','lantern-envelope.report.json'));
+  const observed=JSON.parse(cli('observe','once','demo-cli-batch'));
+  assert.equal(observed.schema,'fundlix-observed-status@1');
+  assert.equal(observed.rows.length,10);
+  assert.ok(observed.rows.every(r=>r.state==='pass'));
+  const directory=join(cwd,'demo-cli-batch','live-scores');
+  const observerFiles=readdirSync(directory).sort();
+  assert.equal(observerFiles.length,10);
+  const scores=observerFiles.map(name=>readFileSync(join(directory,name)));
+  assert.deepEqual(JSON.parse(cli('observe','once','demo-cli-batch')),observed);
+  assert.deepEqual(readdirSync(directory).sort(),observerFiles);
+  assert.deepEqual(observerFiles.map(name=>readFileSync(join(directory,name))),scores);
+  assert.deepEqual(readFileSync(join(cwd,'demo-cli-batch','reports','lantern-envelope.report.json')),original);
+  if (process.platform !== 'win32') {
+    const child=spawn(process.execPath,[join(cwd,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'),'observe','watch','demo-cli-batch'],
+      {cwd,stdio:['ignore','pipe','pipe'],detached:true});
+    const closed=once(child,'close');
+    const lines=createInterface({input:child.stdout});
+    const timeout=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL');}catch{}},10000);
+    try {
+      const [line]=await Promise.race([once(lines,'line'),closed.then(()=>{throw Error('OBSERVER_EXITED_BEFORE_READY');})]);
+      assert.deepEqual(JSON.parse(line),observed);
+      assert.ok(child.kill('SIGTERM'));
+      assert.deepEqual(await closed,[0,null]);
+      assert.throws(()=>process.kill(-child.pid,0),{code:'ESRCH'});
+    } finally {clearTimeout(timeout);lines.close();try{process.kill(-child.pid,'SIGKILL');}catch{}}
+  }
+
+  assert.throws(()=>cli('observe','once','demo-cli-batch','--casebook','../secret.json'),
+    error=>error.status===1 && error.stderr.trim()==='INVALID_CASEBOOK_PATH');
+
   const base = 'node_modules/@fundlix/eval/examples/';
   const roadmap = base + 'roadmap/';
   assert.equal(JSON.parse(cli('questions', roadmap + 'fundlix-2.0-v1.json')).length, 64);

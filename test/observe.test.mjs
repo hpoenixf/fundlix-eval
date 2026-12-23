@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -213,4 +215,22 @@ test('recompute saved verdicts and refuse modified question bytes and Run bindin
     assert.equal(row.reason,file.endsWith('.txt')?'QUESTION_CHANGED':'INVALID_V2_BINDINGS');
     await writeFile(path,before);
   }
+});
+
+
+for (const signal of ['SIGTERM','SIGINT']) test('installed-style CLI watch handles '+signal+' without orphaning a child',
+  {skip:process.platform==='win32',timeout:10000},async t=>{
+  const {batch}=await context(t);
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
+  const child=spawn(process.execPath,[cli,'observe','watch',batch],{stdio:['ignore','pipe','pipe'],detached:true});
+  const closed=once(child,'close');
+  const lines=createInterface({input:child.stdout});
+  t.after(()=>{lines.close();try{process.kill(-child.pid,'SIGKILL');}catch(e){if(e.code!=='ESRCH')throw e;}});
+  const [line]=await Promise.race([once(lines,'line'),closed.then(()=>{throw Error('OBSERVER_EXITED_BEFORE_READY');})]);
+  assert.equal(JSON.parse(line).rows.length,10);
+  assert.ok(child.kill(signal)); // signal only the command, not its process group
+  const [code,killedBy]=await closed;
+  assert.deepEqual([code,killedBy],[0,null]);
+  // No descendants can remain in the process group after successful shutdown.
+  assert.throws(()=>process.kill(-child.pid,0),{code:'ESRCH'});
 });

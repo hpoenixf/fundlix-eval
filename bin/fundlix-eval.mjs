@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const [command = 'offline', ...args] = process.argv.slice(2);
 const routes = new Map([
   ['offline', 'cli'], ['--example', 'cli'], ['questions', 'cli'],
-  ['agents', 'agents'], ['candidate', 'candidate'], ['pilot', 'pilot'],
+  ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
   ...['prepare', 'prepare-v2', 'prepare-frozen', 'seal'].map(name => [name, 'prepare-cli-smoke'])
@@ -42,6 +42,7 @@ fundlix-eval prepare DIR PREFIX [EXISTING_RUN_ID]
 fundlix-eval prepare-v2 DIR PREFIX
 fundlix-eval prepare-frozen DIR PREFIX SELECTION.json
 fundlix-eval seal DIR [manifest.NAME.json]
+fundlix-eval observe once|watch DIR [--casebook BASENAME.json]
 fundlix-eval candidate freeze|status CHECKOUT PLAN_DIR [--gate (status only)]
 fundlix-eval candidate first|next|all CHECKOUT PLAN_DIR (live, may incur charges)
 Use --example instead of PLAN_DIR for the bundled b79f836 plan.`;
@@ -54,6 +55,10 @@ if (['help', '-h', '--help'].includes(command)) {
   !routes.has(command) || (command === 'demo' && args.length) || (command === 'score' && !args.length)) {
   console.error(usage);
   process.exitCode = 2;
+} else if (command === 'observe') {
+  // The long-running observer must receive supervisor signals in this process.
+  const { observeCli } = await import('../integrations/observe.mjs');
+  await observeCli(args);
 } else {
   const script = routes.get(command);
   if (script === 'prepare-cli-smoke' || script === 'cli') args.unshift(command);

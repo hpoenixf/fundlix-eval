@@ -137,12 +137,14 @@ Use the unchanged v1 submission manifest and original report files. The tool ver
 
 ### Observe published original reports as they arrive (optional)
 Prepare a fresh v2 ten-case batch before answering. In a separate terminal, run
-`node integrations/observe.mjs watch /private/batch`. It first emits all ten
+`npx fundlix-eval observe watch /private/batch`. It first emits all ten
 case states, then changes as Fundlix reports arrive in the prebound
 `reports/<caseId>.report.json` locations. Producers should write a temporary
 file and rename it into place. A scan at startup and every five seconds also
 handles missed filesystem notifications. For a single scan or another consumer,
-run `node integrations/observe.mjs once /private/batch`.
+run `npx fundlix-eval observe once /private/batch`. For a managed long-running
+process, invoke `node_modules/.bin/fundlix-eval observe watch /private/batch`
+directly so the observer receives the supervisor’s termination signal.
 
 For a custom release plan, materialize all 10, 20 or 30 frozen v2 cases in
 manifest order as `release-casebook.json` inside the batch directory before

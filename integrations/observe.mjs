@@ -132,14 +132,23 @@ export async function start(directory, emit, {intervalMs=5000,casebookFile}={}) 
   try { await kick(); } catch(e) { await close(); throw e; }
   return close;
 }
-if (isMain(import.meta)) {
-  const [mode,batch,...extra]=process.argv.slice(2);
+export async function observeCli(args) {
+  const [mode,batch,...extra]=args;
   try {
     check(batch && (extra.length===0 || (extra.length===2 && extra[0]==='--casebook')) &&
       ['once','watch'].includes(mode),'USAGE');
     const options={casebookFile:extra[1]};
     const emit=rows=>console.log(JSON.stringify({schema:'fundlix-observed-status@1',rows}));
     if(mode==='once')emit(await (await observe(batch,options)).reconcile());
-    else {const stop=await start(batch,emit,options);process.once('SIGINT',stop);process.once('SIGTERM',stop);}
+    else {
+      const stop=await start(batch,emit,options);
+      // Both direct source invocation and the installed command own this same
+      // process. A supervisor can terminate it without orphaning a watcher.
+      let stopping=false;
+      const shutdown=()=>{if(!stopping){stopping=true;void stop().catch(()=>{process.exitCode=1;});}};
+      process.once('SIGINT',shutdown);process.once('SIGTERM',shutdown);
+    }
   }catch(e){console.error(errorCode(e));process.exitCode=1;}
 }
+
+if (isMain(import.meta)) await observeCli(process.argv.slice(2));

@@ -137,10 +137,11 @@ node src/score-fundlix.mjs --regrade \
 
 ### 原答落盘后自动评（可选）
 先按 v2 绑定本批十道题，再在独立终端运行
-`node integrations/observe.mjs watch /private/batch`。它先输出十题各自的状态；
+`npx fundlix-eval observe watch /private/batch`。它先输出十题各自的状态；
 各题原始报告写到清单规定的 `reports/<caseId>.report.json` 后，自动输出新的判断。
 写入方先写临时文件，再重命名到正式路径。启动时和每五秒的补扫会处理错过的文件通知。
-只看当前结果用 `node integrations/observe.mjs once /private/batch`。
+只看当前结果用 `npx fundlix-eval observe once /private/batch`。由服务管理器托管时，
+直接运行 `node_modules/.bin/fundlix-eval observe watch /private/batch`，使观察器直接收到停止信号。
 
 自定义发版题包须在发题前按清单顺序将全部冻结的 v2 题（10、20 或 30 道）写入批次目录下的
 `release-casebook.json`，并把该文件的字节 SHA-256 写入原始

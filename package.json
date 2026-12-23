@@ -85,6 +85,7 @@
     "src/prepare-cli-smoke.mjs",
     "src/score-fundlix.mjs",
     "integrations/candidate.mjs",
+    "integrations/observe.mjs",
     "examples/release/request.json",
     "examples/release/changes.json",
     "docs/candidate.md",
