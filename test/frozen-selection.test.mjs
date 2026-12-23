@@ -128,6 +128,17 @@ test('same frozen manifest pairs scored native reports and similarly rebound v2 
   assert.deepEqual([replay.left.pass,replay.right.pass],[1,1]);
   assert.deepEqual(replay.outcomeBreakdown,{bothPass:1,leftWins:0,rightWins:0,neitherPass:0,unpaired:4});
   assert.notEqual(replay.appliedRubricSha256,paired.appliedRubricSha256);
+  const regradeFile=join(rr.outputDirectory,'provenance.json');
+  const regradeOriginal=await readFile(regradeFile);
+  const changedRegrade=JSON.parse(regradeOriginal);
+  assert.equal(changedRegrade.records[0].rubricVersion,'1');
+  changedRegrade.records[0].rubricVersion='2';
+  try {
+    await writeFile(regradeFile,JSON.stringify(changedRegrade));
+    await assert.rejects(node(cli,'pair',lr.outputDirectory,rr.outputDirectory),e=>
+      e.stderr.trim().endsWith('PAIR_RUN_BINDING_INVALID') && e.stdout==='');
+  } finally {await writeFile(regradeFile,regradeOriginal);}
+  assert.deepEqual(await output('pair',lr.outputDirectory,rr.outputDirectory),replay);
   await assert.rejects(node(cli,'pair',l.outputDirectory,rr.outputDirectory),e=>e.stderr.includes('PAIR_RUBRIC_MISMATCH'));
   const c=await lane(d,'other',await create(d,'another-seed'),'three');
   const different=await output('score',c.batch);
@@ -150,6 +161,13 @@ test('native pair refuses reused Run slots even when the score directory is copi
   const answer=first.rubric.criteria[0].acceptedLines[0];
   for (const input of [a,b]) {
     await put(input.batch,input.tasks[0],answer);
+    for (const [index,status,code] of [[1,'failed','TOOL_FAILED'],[2,'active',null],[3,'cancelled','CANCELLED']]) {
+      const task=input.tasks[index];
+      const file=join(input.batch,task.reportFile);
+      await put(input.batch,task,answer);
+      const report=await load(file);
+      await writeFile(file,JSON.stringify({...report,status,code}));
+    }
     await node(prep,'seal',input.batch);
   }
   const l=await output('score',a.batch), r=await output('score',b.batch);
@@ -163,7 +181,29 @@ test('native pair refuses reused Run slots even when the score directory is copi
       e.stderr.trim().endsWith('PAIR_RUN_REUSED') && e.stdout==='');
   }
   const filepath=join(r.outputDirectory,'provenance.json');
-  const right=await load(filepath);
+  const original=await readFile(filepath);
+  const right=JSON.parse(original);
+  assert.deepEqual(right.records.map(record=>record.state).sort(),
+    ['cancelled','failed','no-report','unresolved','verified-original-text']);
+  const installed=path('../bin/fundlix-eval.mjs');
+  const clean=await node(installed,'batch','pair',l.outputDirectory,r.outputDirectory);
+  for (const [mutate,code] of [
+    [record=>Object.assign(record,{state:'no-report',reportSha256:null,answerSha256:null}), 'PAIR_RUN_BINDING_INVALID'],
+    [record=>{record.answerSha256=null}, 'PAIR_RUN_BINDING_INVALID'],
+    [record=>{record.reportSha256=null}, 'PAIR_RUN_BINDING_INVALID'],
+    [record=>{record.promptSha256='f'.repeat(64)}, 'PAIR_PROMPT_MISMATCH'],
+    [record=>{record.caseVersion='9'}, 'PAIR_RUN_BINDING_INVALID'],
+    [record=>{record.rubricVersion='9'}, 'PAIR_RUN_BINDING_INVALID']
+  ]) {
+    const changed=structuredClone(right);
+    mutate(changed.records.find(record=>record.state==='verified-original-text'));
+    try {
+      await writeFile(filepath,JSON.stringify(changed));
+      await assert.rejects(node(installed,'batch','pair',l.outputDirectory,r.outputDirectory), e=>
+        e.stderr.trim().endsWith(code) && e.stdout==='');
+    } finally { await writeFile(filepath,original); }
+  }
+  assert.equal((await node(installed,'batch','pair',l.outputDirectory,r.outputDirectory)).stdout,clean.stdout);
   right.records.at(-1).runId=a.tasks[0].runId;
   await writeFile(filepath,JSON.stringify(right));
   // A reused pending slot (even mapped to a different case) isn't an independent planned comparison.
@@ -182,6 +222,12 @@ test('a directly prepared v2 selection uses v2 and a five-case denominator', asy
   assert.equal(result.rubricVersion,'2');
   assert.equal(result.scoring.unscored,5);
   assert.equal(result.provider.realRequests,null);
+  const y=await lane(d,'v2-other',join(d,'v2-preview-selection.json'),'v2-other');
+  const second=await output('score',y.batch);
+  const pair=await output('pair',result.outputDirectory,second.outputDirectory);
+  assert.equal(pair.total,5);
+  assert.equal(pair.scoredOnBoth,0);
+  assert.equal(pair.outcomeBreakdown.unpaired,5);
   const bad=join(d,'invalid.json'); await writeFile(bad,'null');
   await assert.rejects(node(prep,'prepare-frozen',join(d,'refused'),'v2-demo',bad),
     e=>e.stderr.includes('INVALID_FROZEN_SELECTION'));

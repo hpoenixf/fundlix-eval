@@ -12,6 +12,7 @@ import { freezeSelection, pairFrozen, selectionJson } from './frozen-selection.m
 import { matrixMarkdown, planMatrix } from './comparison-matrix.mjs';
 import { readJson } from './native-report-adapter.mjs';
 import { validateResult } from './report-ci.mjs';
+import { terminalZhPeriodMode } from './evaluate.mjs';
 
 const path = name => fileURLToPath(new URL(name, import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -129,18 +130,40 @@ async function demo(directory) {
   return score(directory);
 }
 
-function nativeRunIds(caseIds, provenance) {
-  const expected = new Set(caseIds), runs = new Set();
+// The original report adapter binds each declared Run and its original
+// question/capture to one result row. A matching result digest alone cannot
+// make an unrelated or absent capture into evidence for a completed answer.
+function nativeRunBindings({ result, provenance }) {
+  const expected = new Map(result.results.map(row => [row.caseId, row]));
+  const runs = new Set(), prompts = new Map();
+  const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+  const regrade = provenance.regrade;
   if (provenance.schema !== 'fundlix-eval-native-provenance@1' ||
-      !Array.isArray(provenance.records) || provenance.records.length !== expected.size)
+      !Array.isArray(provenance.records) || provenance.records.length !== expected.size ||
+      (regrade !== undefined && (regrade?.mode !== terminalZhPeriodMode ||
+        regrade.originalRubricVersion !== '1' || regrade.appliedRubricVersion !== '2')))
     throw Error('PAIR_RUN_BINDING_INVALID');
   for (const record of provenance.records) {
-    if (!expected.delete(record?.caseId) || typeof record.runId !== 'string' ||
-        !/^[a-z0-9][a-z0-9._:-]{0,127}$/.test(record.runId) || runs.has(record.runId))
+    const row = expected.get(record?.caseId);
+    if (!row || typeof record.runId !== 'string' ||
+        !/^[a-z0-9][a-z0-9._:-]{0,127}$/.test(record.runId) || runs.has(record.runId) ||
+        !sha(record.promptSha256) || record.caseVersion !== row.caseVersion ||
+        record.rubricVersion !== (regrade?.originalRubricVersion ?? row.rubricVersion) ||
+        (regrade !== undefined && regrade.appliedRubricVersion !== row.rubricVersion))
       throw Error('PAIR_RUN_BINDING_INVALID');
+    const state = record.state;
+    const status = state === 'verified-original-text' ? 'completed'
+      : state === 'no-report' || state === 'unresolved' ? 'pending'
+      : state === 'failed' || state === 'cancelled' ? 'failed' : null;
+    if (status !== row.status ||
+        (state === 'no-report' ? record.reportSha256 !== null : !sha(record.reportSha256)) ||
+        (state === 'verified-original-text' ? !sha(record.answerSha256) : record.answerSha256 !== null))
+      throw Error('PAIR_RUN_BINDING_INVALID');
+    expected.delete(record.caseId);
     runs.add(record.runId);
+    prompts.set(record.caseId, record.promptSha256);
   }
-  return runs;
+  return { runs, prompts };
 }
 
 async function main(args) {
@@ -168,9 +191,10 @@ async function main(args) {
     const paired = pairFrozen(left,right,{includeOutcomeBreakdown:true});
     // Compare declared Run slots, including unscored ones. Independent runs
     // can have identical answer text or scores.
-    const leftRuns = nativeRunIds(left.provenance.selection.caseIds, left.provenance);
-    if ([...nativeRunIds(right.provenance.selection.caseIds, right.provenance)].some(id => leftRuns.has(id)))
-      throw Error('PAIR_RUN_REUSED');
+    const leftNative = nativeRunBindings(left), rightNative = nativeRunBindings(right);
+    if ([...rightNative.runs].some(id => leftNative.runs.has(id))) throw Error('PAIR_RUN_REUSED');
+    if ([...leftNative.prompts].some(([id, prompt]) => rightNative.prompts.get(id) !== prompt))
+      throw Error('PAIR_PROMPT_MISMATCH');
     process.stdout.write(json(paired));
     return;
   }
