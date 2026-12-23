@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { main as study, schedule } from '../integrations/study.mjs';
 import { operatorHandler } from '../workbench/operator/handler.mjs';
+import { nodeOperator } from '../workbench/operator/node-http.mjs';
 const entry = fileURLToPath(new URL('../integrations/study.mjs', import.meta.url));
 function fixture(t, roles = ['terra'],prepared=true) {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'model-study-'));
@@ -383,16 +384,12 @@ test('authorized Study GUI freezes, runs and recovers through the same native wr
   const target={id:'study-new',label:'Fixture new Study',kind:'study',directory:x.state,checkout:x.repo,commit:x.sha,roles:['terra','luna']};
   const recordStudyPin=receipt=>{registered=receipt.studySha256;return true;};
   let handler=operatorHandler({targets:[target],authorize,submit,signal:controller.signal,recordStudyPin});
-  const server=createServer(async(req,res)=>{
-    try {
-      const options={method:req.method,headers:req.headers,...(req.method==='POST'?{body:req,duplex:'half'}:{})};
-      const result=await handler(new Request('http://'+req.headers.host+req.url,options));
-      res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));
-    }catch{res.writeHead(500).end();}
-  });
+  let mount;
+  const server=createServer((req,res)=>mount(req,res));
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>{controller.abort();server.closeAllConnections();server.close();});
   const origin='http://127.0.0.1:'+server.address().port, url=origin+'/operator/api/targets/study-new',headers={'x-fixture-auth':'allowed'};
+  mount=nodeOperator(request=>handler(request),{origin});
   const get=async()=>{const r=await fetch(url,{headers});assert.equal(r.status,200,await r.clone().text());return r.json();};
   const post=(action,pin)=>fetch(url,{method:'POST',headers:{...headers,'content-type':'application/json',origin},body:JSON.stringify({action,pin})});
   const until=async fn=>{for(let i=0;i<200;i++){const value=await fn();if(value)return value;await delay(25);}throw Error('fixture timeout');};
@@ -425,7 +422,7 @@ test('authorized Study GUI freezes, runs and recovers through the same native wr
   // This HTTP POST returns accepted while the original native child is still
   // blocked in fictional work. The actual same Run remains readable.
   field('confirm').checked=true;field('confirm').onchange();assert.equal(field('first').disabled,false);
-  field('first').onclick();
+  await field('first').onclick();
   await until(()=>existsSync(join(x.state,'terra','work-pid')));
   const workerPid=Number(readFileSync(join(x.state,'terra','work-pid'),'utf8'));
   const running=await get();assert.equal(running.working,true);
@@ -446,7 +443,7 @@ test('authorized Study GUI freezes, runs and recovers through the same native wr
   assert.equal(recovered.slots[0].runId,initial.slots[0].runId);
   assert.equal(recovered.slots[0].verdict,'pass');assert.equal(x.count(),1);
   await field('refresh').onclick();field('confirm').checked=true;field('confirm').onchange();
-  field('first').onclick();
+  await field('first').onclick();
   const paired=await until(async()=>{const s=await get();return !s.working&&s.view.slots[1].state==='scored'&&s.view;});
   assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
   assert.deepEqual(paired,same());

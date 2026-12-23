@@ -3,7 +3,7 @@ const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=
 const allowed=['first','next','all'];
 const labels={'not-started':'未执行',submitted:'已提交','submission-unconfirmed':'提交待核对','send-unknown':'发送未知 · 不重发','sent-awaiting-readback':'等待原答','no-scored-readback':'原答不可评分','unverified-capture':'证据未通过核对',scored:'已评分'};
 const verdict={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
-let current=null,busy=false,generation=0,timer;
+let current=null,busy=false,generation=0,readEpoch=0,readSequence=0,disposed=false,timer;
 const message=(value,error=false)=>{el('message').textContent=value;el('message').dataset.error=String(error);};
 const route=()=> './api/targets/'+encodeURIComponent(el('target').value);
 async function request(path,options){
@@ -66,25 +66,56 @@ function paint(){
   const threshold=view.summary.minQualified===undefined?'':'本轮至少 '+view.summary.minQualified+' 题通过（'+view.summary.minPassRateBps/100+'%），仍须满足原始证据与正式验收要求。';
   el('execution').textContent=threshold+(current.dispatchAvailable?'通过主机已有预算与权限检查后方可执行。':'尚无已授权执行入口，可以冻结或查看 CLI 的原运行。');
 }
-async function refresh(){
-  const g=generation;if(!el('target').value)return;
-  try{const value=await request(route());if(g!==generation)return;current=value;paint();if(!busy)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);}
-  catch(e){if(g===generation&&!busy)message('暂时未取到运行回执：'+e.message,true);}
+async function refresh({quiet=false}={}){
+  if(disposed||!el('target').value)return;
+  const g=generation,epoch=readEpoch,sequence=++readSequence;
+  const valid=()=>!disposed&&g===generation&&epoch===readEpoch&&sequence===readSequence;
+  try{
+    const value=await request(route());
+    if(!valid())return;
+    current=value;paint();
+    if(!busy&&!quiet)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);
+  }catch(e){if(valid()&&!busy&&!quiet)message('暂时未取到运行回执：'+e.message,true);}
 }
 async function act(action){
-  if(!current||busy)return;
+  if(disposed||!current||busy)return;
   const g=generation,pin=current.view.frozenSha256||current.view.studySha256||current.view.requestSha256;
-  busy=true;el('confirm').checked=false;el('target').disabled=true;paint();message('操作已发起，进度来自原账本。');
-  try{const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin})});
-    if(g===generation){current={...current,...result,working:result.accepted===true};message(result.accepted?'已由主机接纳；刷新进度只读原账本。':'已取得该次操作后的原账本回执。');}}
-  catch(e){message('未确认操作结果：'+e.message+'。只刷新原运行，不自动重发。',true);}
-  finally{busy=false;el('target').disabled=false;paint();refresh();}
+  const active=()=>!disposed&&g===generation;
+  // A GET begun before this operation cannot override its returned identity.
+  // Reads during a long operation are useful, but the receipt invalidates those
+  // in flight too. A fresh GET then reconciles the original durable run.
+  readEpoch++;busy=true;el('confirm').checked=false;el('target').disabled=true;paint();message('操作已发起，进度来自原账本。');
+  try{
+    const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin})});
+    if(active()){readEpoch++;current={...current,...result,working:result.accepted===true};message(result.accepted?'已由主机接纳；刷新进度只读原账本。':'已取得该次操作后的原账本回执。');}
+  }catch(e){if(active()){readEpoch++;message('未确认操作结果：'+e.message+'。只刷新原运行，不自动重发。',true);}}
+  finally{
+    if(active()){busy=false;el('target').disabled=false;paint();await refresh({quiet:true});}
+  }
 }
-el('target').onchange=()=>{generation++;current=null;el('confirm').checked=false;paint();refresh();};
+el('target').onchange=()=>{generation++;readEpoch++;current=null;busy=false;el('confirm').checked=false;paint();refresh();};
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
-for(const action of allowed)el(action).onclick=()=>{if(el('confirm').checked)act(action);};
+for(const action of allowed)el(action).onclick=()=>el('confirm').checked?act(action):undefined;
 el('recover').onclick=()=>act('recover');
 el('export').onclick=()=>{if(!current?.view?.frozenSha256&&!current?.view?.studySha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-try{const {targets}=await request('./api/targets');for(const target of targets)el('target').add(new Option(target.label,target.id));if(targets.length){await refresh();timer=setInterval(refresh,3000);}else message('尚无授权登记。');}
-catch(e){message('未取得授权候选：'+e.message,true);}
-window.addEventListener('pagehide',()=>clearInterval(timer));
+async function loadTargets(){
+  const g=generation;
+  try{
+    const {targets}=await request('./api/targets');
+    if(disposed||g!==generation)return;
+    for(const target of targets)el('target').add(new Option(target.label,target.id));
+    if(targets.length){
+      await refresh();
+      if(!disposed&&g===generation)timer=setInterval(refresh,3000);
+    }else message('尚无授权登记。');
+  }catch(e){if(!disposed&&g===generation)message('未取得授权候选：'+e.message,true);}
+}
+// Attach lifetime handlers before the first network read, not after it.
+window.addEventListener('pagehide',()=>{disposed=true;generation++;readEpoch++;clearInterval(timer);});
+window.addEventListener('pageshow',()=>{
+  if(!disposed)return;
+  disposed=false;busy=false;el('target').disabled=false;el('confirm').checked=false;
+  if(!el('target').value)loadTargets();
+  else{refresh();timer=setInterval(refresh,3000);}
+});
+await loadTargets();

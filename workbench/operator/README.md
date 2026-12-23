@@ -24,6 +24,8 @@ const handle = operatorHandler({
 // Pass its Fetch Request to handle(request) and return the Response as-is.
 ```
 
+已有 Node HTTP 宿主不必重新编写 Fetch 适配逻辑：引入 `nodeOperator(handle, {origin: approvedPublicHttpsOrigin})`（`workbench/operator/node-http.mjs`），仅在既有授权宿主的 `/operator/` 路由调用其 `(req,res)`。配置中的 HTTPS origin 由宿主提供，不能使用请求 Host 或 Forwarded 主机字段；只有本机测试允许 HTTP loopback。拒绝绝对地址、路径规范化/穿越、重复斜线、query 路径与超限 POST。身份仍由已有授权 hook 验证，不能凭客户端声明或未验证的代理头放行；宿主可将已有中间件验证后的会话/主体作为第三参数 `mount(req,res,verifiedContext)`，它只传给包装的 `(request,context)` 回调，不写进请求头/正文。包装回调可使用 WeakMap 将该上下文交给原 `authorize(request,operation)` 等宿主 hook。宿主自己负责 TLS、会话、边界及限流。该桥不启动端口，不实现第二套身份、预算或执行逻辑。
+
 这是宿主适配面，不是一个可直接暴露公网的独立 HTTP 服务，也不提供配置中的账号、密钥或通用任意脚本执行。没有宿主认证与预算监督的地方只应部署原来的无网络离线工作台。
 
 `submit(admission, execute)` 接收原 view、id、action、maxAttempts、frozenSha256 及已认证 Request；宿主先用既有服务做准入，然后由其监督器调用一次 `execute()` 取得 Promise。准入成功且已调用后返回 `true`，不用等任务完成；拒绝时不调用并返回 false。不得延后调用已返回的回调或重复调用。宿主监督持续持有该 Promise，断线不自动重跑，失败/关停保留原 attempt。页面的 POST 对已接纳运行返回 202，GET 仅核对原账本；原始报告私留，JSON 导出仅包含原 Run ID、状态、评分和证据摘要。

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
+import { createServer, request as nodeRequest } from 'node:http';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, mkdtempSync, realpathSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { operatorHandler } from '../workbench/operator/handler.mjs';
+import { nodeOperator } from '../workbench/operator/node-http.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const from=name=>fileURLToPath(new URL(name,import.meta.url));
@@ -74,15 +75,12 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   const submit=(admission,work)=>{if(!admit)return false;admissions.push({action:admission.action,maxAttempts:admission.maxAttempts});
     const p=work();operations.push(p.catch(()=>{}));assert.throws(work,/DUPLICATE_ADMISSION/);return true;};
   const handler=operatorHandler({targets:[expected],authorize,submit,signal:ctrl.signal});
-  const server=createServer(async(req,res)=>{
-    const url='http://'+req.headers.host+req.url;
-    try{const options={method:req.method,headers:req.headers,...(req.method==='POST'?{body:req,duplex:'half'}:{})};
-      const result=await handler(new Request(url,options));res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));}
-    catch{res.writeHead(500).end();}
-  });
+  let mount;
+  const server=createServer((req,res)=>mount(req,res));
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>{ctrl.abort();server.closeAllConnections();server.close();});
   const origin='http://127.0.0.1:'+server.address().port,url=origin+'/operator/',headers={'x-fixture-auth':'allowed'},target=url+'api/targets/sample';
+  mount=nodeOperator(handler,{origin});
   const get=async()=>{const r=await fetch(target,{headers});assert.equal(r.status,200);return r.json();};
   const post=async(action,pin,extra={},overrides={})=>fetch(target,{method:'POST',headers:{...headers,'content-type':'application/json',origin,...overrides},body:JSON.stringify({action,pin,...extra})});
   assert.equal((await fetch(url)).status,403);
@@ -91,6 +89,7 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   assert.deepEqual(await (await fetch(url+'api/targets',{headers})).json(),{targets:[{id:'sample',label:'Fixture only'}]});
   const initial=await get();assert.equal(initial.view.schema,'fundlix-eval-candidate-unfrozen@1');assert.equal(existsSync(join(home,'.fundlix-eval')),false);
   assert.equal((await post('freeze',hash(request),{checkout:'/no/such/path'})).status,400);
+  assert.equal((await post('freeze',hash(request),{extra:'x'.repeat(1500)})).status,400);
   assert.equal((await post('freeze',hash(request),{},{origin:'https://other.invalid'})).status,403);
   assert.equal((await post('freeze','0'.repeat(64))).status,409);
   // Execute the shipped browser event handlers through the real loopback HTTP
@@ -108,15 +107,33 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   globalThis.document={getElementById:field,createElement:()=>new Element()};
   globalThis.window={addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}};
   globalThis.Option=class{constructor(text,value){this.text=text;this.value=value;}};
+  // Hold an already produced GET response until a later action/read has
+  // completed. No sleep and no fake state: the origin actually served it.
+  let delayedRead;
+  const holdRead=()=>{
+    let arrived,release;
+    const captured=new Promise(resolve=>{arrived=resolve;});
+    const wait=new Promise(resolve=>{release=resolve;});
+    delayedRead={arrived,wait};return {captured,release};
+  };
   globalThis.fetch=(input,init={})=>{
-    if(typeof input==='string'&&input.startsWith('./'))return saved.fetch(new URL(input,url),{...init,
-      headers:{...headers,...init.headers,...(init.method==='POST'?{origin}:{})}});
+    if(typeof input==='string'&&input.startsWith('./')){
+      const response=saved.fetch(new URL(input,url),{...init,headers:{...headers,...init.headers,...(init.method==='POST'?{origin}:{})}});
+      if(delayedRead&&input==='./api/targets/sample'&&!init.method){
+        const delayed=delayedRead;delayedRead=null;
+        return response.then(async value=>{delayed.arrived();await delayed.wait;return value;});
+      }
+      return response;
+    }
     return saved.fetch(input,init);
   };
   t.after(()=>{pagehide?.();for(const [key,value] of Object.entries(saved))if(value===undefined)delete globalThis[key];else globalThis[key]=value;});
   await import('../workbench/operator/app.mjs');
   assert.equal(field('freeze').hidden,false);assert.equal(field('run').hidden,true);
+  const stale=holdRead(),staleRequest=field('refresh').onclick();await stale.captured;
   await field('freeze').onclick();
+  stale.release();await staleRequest; // old "unfrozen" response arrives after new freeze
+  assert.equal(field('run').hidden,false);
   const {view}=await get();assert.equal(view.slots.length,10);assert.ok(view.slots.every(row=>row.state==='not-started'));
   assert.equal(field('run').hidden,false);assert.equal(field('first').disabled,true);
   assert.match(field('scope').textContent,new RegExp(view.frozenSha256));
@@ -135,7 +152,7 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   assert.deepEqual((await get()).view,view);
   admit=true;
   field('confirm').checked=true;field('confirm').onchange();
-  assert.equal(field('first').disabled,false);field('first').onclick();
+  assert.equal(field('first').disabled,false);await field('first').onclick();
   await until(async()=>{const v=await get();return !v.working&&v.view.slots[0].state==='scored'&&v;});
   const score=await get();assert.equal(score.view.slots[0].verdict,'pass');assert.equal(count().length,1);
   assert.equal(score.view.slots[0].evidence.points,1);
@@ -144,7 +161,7 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   await field('refresh').onclick();
   assert.equal(field('rows').children.length,10);assert.match(field('rows').children[0].children[1].textContent,/原 Run ID/);
   field('confirm').checked=true;field('confirm').onchange();assert.equal(field('next').disabled,false);
-  field('next').onclick();await until(()=>count().length===2);
+  await field('next').onclick();await until(()=>count().length===2);
   const during=await get();assert.equal(during.working,true);assert.equal(during.view.slots[1].state,'send-unknown');
   // Shared writer excludes direct CLI execution while GUI has a live slot.
   const competing=viaCLI('status');assert.equal(competing.status,2);assert.match(competing.stderr,/CANDIDATE_WRITER_BUSY/);
@@ -156,4 +173,54 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   assert.deepEqual(JSON.parse(viaCLI('inspect').stdout),after.view);assert.equal(count().length,2);
   assert.ok(!JSON.stringify(after).includes('synthetic-fixture-only'));assert.ok(!JSON.stringify(after).includes('Remaining: 285'));
   assert.deepEqual(admissions,[{action:'first',maxAttempts:1},{action:'next',maxAttempts:1}]);
+  // Simulate page teardown while a real response is pending. Once the page
+  // hides, the late result must not attempt any DOM write or start a new GET.
+  const late=holdRead(),lateRequest=field('refresh').onclick();await late.captured;
+  pagehide();delete globalThis.document;late.release();await lateRequest;
+});
+
+test('standard Node mount uses configured public origin and refuses spoofed paths or forwarded origin',async t=>{
+  assert.throws(()=>nodeOperator(()=>new Response(),{origin:'http://public.invalid'}),/INVALID_OPERATOR_ORIGIN/);
+  assert.throws(()=>nodeOperator(()=>new Response(),{origin:'https://eval.example.invalid/other'}),/INVALID_OPERATOR_ORIGIN/);
+  const seen=[],mount=nodeOperator((request,principal)=>{
+    seen.push({principal,url:request.url,host:request.headers.get('host'),forwarded:request.headers.get('x-forwarded-host'),
+      cookie:request.headers.get('cookie')});
+    if(request.url.endsWith('fail'))throw Error('not-for-parent secret child stderr');
+    return new Response('{}',{headers:{'content-type':'application/json'}});
+  },{origin:'https://eval.example.invalid'});
+  const server=createServer((req,res)=>mount(req,res,{fixtureIdentity:'owner'}));server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const call=path=>new Promise((resolve,reject)=>{
+    const req=nodeRequest({hostname:'127.0.0.1',port:server.address().port,path,
+      headers:{host:'evil.invalid','x-forwarded-host':'evil.invalid','cookie':'fixture=owner'}},res=>{
+      let data='';res.setEncoding('utf8');res.on('data',chunk=>data+=chunk);res.on('end',()=>resolve({status:res.statusCode,data}));
+    });req.on('error',reject);req.end();
+  });
+  assert.equal((await call('/operator/api/targets')).status,200);
+  assert.deepEqual(seen,[{principal:{fixtureIdentity:'owner'},url:'https://eval.example.invalid/operator/api/targets',host:'eval.example.invalid',forwarded:null,cookie:'fixture=owner'}]);
+  for(const path of ['http://evil.invalid/operator/','/operator/../operator/api/targets','/operator/%2e%2e/operator/','/operator//api/targets','/operator/?path=/private','//evil.invalid/operator/']){
+    assert.equal((await call(path)).status,404,path);
+  }
+  assert.equal(seen.length,1);
+  const failed=await call('/operator/fail');
+  assert.deepEqual(failed,{status:500,data:JSON.stringify({error:'OPERATOR_REQUEST_FAILED'})});
+});
+
+test('operator page can leave during its very first target read without mutating a disposed DOM',async t=>{
+  const saved=Object.fromEntries(['document','window','Option','fetch'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const install=(key,value)=>Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  t.after(()=>{for(const [key,description] of Object.entries(saved))if(description===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,description);});
+  const elements=new Map(),field=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);};
+  let hide,readStarted,answer;
+  const started=new Promise(resolve=>{readStarted=resolve;});
+  const gate=new Promise(resolve=>{answer=resolve;});
+  install('document',{getElementById:field});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')hide=fn;}});
+  install('fetch',()=>{readStarted();return gate;});
+  const loading=import('../workbench/operator/app.mjs?initial-disposal');
+  await started;
+  assert.equal(typeof hide,'function');
+  hide();delete globalThis.document;
+  answer(new Response(JSON.stringify({targets:[{id:'fixture',label:'Owner'}]})));
+  await loading;
 });
