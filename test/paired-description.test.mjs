@@ -121,3 +121,24 @@ test('historical statistics reject invalid criterion types rather than treating 
   missing.value = false;
   assert.throws(() => study(stopped), /VERDICT/);
 });
+
+test('an archived pair cannot promote absent controls to verified by dropping the reason', () => {
+  const archived = load('models');
+  assert.ok(study(archived).pairs.every(p => p.unverifiedControls));
+  for (const reason of [undefined, null, 'synthetic']) {
+    const doc = structuredClone(archived);
+    for (const report of Object.values(doc.reports)) {
+      assert.equal(report.observed.decodingSha256, null);
+      if (reason === undefined) delete report.unknownReason;
+      else report.unknownReason = reason;
+    }
+    assert.throws(() => study(doc), reason === 'synthetic' ? /POPULATION_MISMATCH/ : /OBSERVATION_INVALID/);
+  }
+  // A complete declared comparison is still representable; this is a constructed control, not a live result.
+  const complete = structuredClone(archived);
+  for (const report of Object.values(complete.reports)) {
+    report.observed.decodingSha256 = '1'.repeat(64);
+    report.unknownReason = null;
+  }
+  assert.ok(study(complete).pairs.every(p => !p.unverifiedControls));
+});

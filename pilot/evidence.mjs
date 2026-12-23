@@ -13,6 +13,22 @@ const observedFields = [
 ];
 export const unknown = Object.fromEntries(observedFields.map((k) => [k, null]));
 
+// An archive projects the same observation fields as the original envelope.
+export function validateObserved(obs, unknownReason, sourceType) {
+  check(
+    shape(obs, observedFields) &&
+      Object.values(obs).every((x) => x === null || hex(x)) &&
+      (Object.values(obs).includes(null)
+        ? ['unavailable', 'not-recorded', 'synthetic'].includes(unknownReason)
+        : unknownReason === null),
+    'OBSERVATION_INVALID'
+  );
+  // A synthetic declaration cannot be scored or published as operator capture.
+  // This is consistency of declared populations, not authentication of execution.
+  check(unknownReason !== 'synthetic' ||
+    sourceType === 'synthetic-fixture', 'POPULATION_MISMATCH');
+}
+
 // Validate the pre-submission ticket independently from the returned attempt.
 // A missing row is expanded from the plan. A conflicting one is never ignored.
 export function validate(frozen, envelope) {
@@ -25,19 +41,7 @@ export function validate(frozen, envelope) {
       envelope.attempts.length <= 30,
     'EVIDENCE_BINDING'
   );
-  const obs = envelope.observed;
-  check(
-    shape(obs, observedFields) &&
-      Object.values(obs).every((x) => x === null || hex(x)) &&
-      (Object.values(obs).includes(null)
-        ? ['unavailable', 'not-recorded', 'synthetic'].includes(envelope.unknownReason)
-        : envelope.unknownReason === null),
-    'OBSERVATION_INVALID'
-  );
-  // A synthetic declaration cannot be scored or published as operator capture.
-  // This is consistency of declared populations, not authentication of execution.
-  check(envelope.unknownReason !== 'synthetic' ||
-    frozen.candidate.sourceType === 'synthetic-fixture', 'POPULATION_MISMATCH');
+  validateObserved(envelope.observed, envelope.unknownReason, frozen.candidate.sourceType);
   const rows = new Map();
   for (const a of envelope.attempts) {
     check(

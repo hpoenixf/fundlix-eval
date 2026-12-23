@@ -58,3 +58,10 @@ test('cross-agent statistics require actual booleans for completed criterion jud
   row.value = 'false';
   assert.throws(() => agentHistory(x), /AGENT_VERDICT/);
 });
+
+test('the independent archived agent arm must declare its unknown observation controls', () => {
+  const data = load();
+  assert.equal(data.report.observed.modelRevisionSha256, null);
+  data.report.unknownReason = null;
+  assert.throws(() => agentHistory(data), /OBSERVATION_INVALID/);
+});

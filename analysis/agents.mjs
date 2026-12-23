@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
 import { check, digest, groups, hash, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
+import { validateObserved } from '../pilot/evidence.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { planMatrix } from '../src/comparison-matrix.mjs';
 import { describe, study, validPilotJudgment } from './paired.mjs';
@@ -22,6 +23,7 @@ export function agentHistory(data = load('opencode'), baseline = load('models'))
     sourceType: 'operator-capture',
     configSha256: digest(controls)
   };
+  validateObserved(b.observed, b.unknownReason, candidate.sourceType);
   const matrix = planMatrix(suite.book, suite.selection, {
     schema: 'fundlix-eval-matrix-config@1',
     candidates: ['fundlix', 'opencode'].map((agent) => ({

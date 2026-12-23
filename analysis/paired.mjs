@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
 import { check, digest, groups, hash, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
+import { validateObserved } from '../pilot/evidence.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 
 import { describe } from './pair-stats.mjs';
@@ -18,6 +19,7 @@ export function validPilotJudgment(row) {
 }
 
 function verify(report, candidate) {
+  validateObserved(report.observed, report.unknownReason, candidate.sourceType);
   check(
     report.schema === 'fundlix-pilot-report@1' &&
       report.suiteSha256 === suiteSha256 &&
