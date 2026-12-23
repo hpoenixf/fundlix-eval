@@ -41,6 +41,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The workbench is a separate public static application. Retain exactly
+      # its allowlisted assets, plus the existing public comparison report.
+      - name: Build public evaluation workbench
+        if: matrix.node == '24.24.0' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          workbench_dir="$RUNNER_TEMP/fundlix-eval-workbench"
+          node workbench/build.mjs "$workbench_dir"
+          node analysis/view.mjs > "$workbench_dir/comparison.html"
+          (
+            cd "$workbench_dir"
+            files=(app.mjs browser-plan.mjs comparison.html evaluate.mjs index.html packets.mjs scored-plan.mjs selection-plan.mjs style.css)
+            test "$(find . -mindepth 1 -maxdepth 1 | wc -l)" -eq "${#files[@]}"
+            for file in "${files[@]}"; do test -f "$file" && test ! -L "$file"; done
+            sha256sum "${files[@]}" > SHA256SUMS
+          )
+      - name: Retain public evaluation workbench
+        if: matrix.node == '24.24.0' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: eval-workbench-${{ github.sha }}
+          path: ${{ runner.temp }}/fundlix-eval-workbench/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Parse JUnit and write the Actions summary for the six-case fixture
         if: matrix.node == '24.24.0'
         shell: bash
