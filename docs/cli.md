@@ -167,6 +167,9 @@ Each scan checks question bytes, rubric, task list and Run bindings. A different
 
 ## Optional Agent comparisons
 
+Under a process supervisor, invoke the installed `node_modules/.bin/fundlix-eval agents compare ...` directly. A stop signal reaches local comparison cancellation and gateway cleanup; local abort is not proof that the upstream provider stopped processing or charging.
+
+
 Eval installs offline without Magpie. Replay saved collectCandidate captures with
 `fundlix-eval agents compare BOOK SELECTION MATRIX CAPTURE...`. Run `agents doctor` to
 inspect local state without network access. On first use, `agents compare` offers to

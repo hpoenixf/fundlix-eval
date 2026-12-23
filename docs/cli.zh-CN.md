@@ -159,6 +159,9 @@ node src/score-fundlix.mjs --regrade \
 
 ## 按需启用 Agent 横评
 
+由服务管理器启动真实横评时直接运行安装后的 `node_modules/.bin/fundlix-eval agents compare ...`，停止信号传给本地横评进程和网关清理逻辑。取消本地请求不证明上游服务商已停止计费或执行。
+
+
 安装 Eval 和离线评分都不会下载 Magpie。已有答卷可直接用
 `fundlix-eval agents compare BOOK SELECTION MATRIX CAPTURE...` 复算。CAPTURE 须由
 `collectCandidate` 生成。使用全新的横评环境时，可先运行以下命令。

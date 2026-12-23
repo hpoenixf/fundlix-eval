@@ -58,6 +58,11 @@ if (['help', '-h', '--help'].includes(command)) {
   !routes.has(command) || (command === 'demo' && args.length) || (command === 'score' && !args.length)) {
   console.error(usage);
   process.exitCode = 2;
+} else if (command === 'agents') {
+  // A live comparison already owns shutdown/abort handling. Run in-process
+  // so a stop signal reaches it instead of abandoning the gateway owner.
+  const { agentsCli } = await import('../src/agents.mjs');
+  await agentsCli(args);
 } else if (command === 'observe') {
   // The long-running observer must receive supervisor signals in this process.
   const { observeCli } = await import('../integrations/observe.mjs');

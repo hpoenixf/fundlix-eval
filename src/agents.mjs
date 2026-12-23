@@ -89,9 +89,9 @@ export async function agents([command, ...args], ask = confirm) {
   return runComparison(pin, book, selection, config, scripts, upstreamSender(route, key));
 }
 
-if (isMain(import.meta)) {
+export async function agentsCli(args) {
   try {
-    const result = await agents(process.argv.slice(2));
+    const result = await agents(args);
     console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
   } catch (error) {
     const message = String(error?.message ?? 'AGENTS_FAILED');
@@ -100,3 +100,5 @@ if (isMain(import.meta)) {
     process.exitCode = 2;
   }
 }
+
+if (isMain(import.meta)) await agentsCli(process.argv.slice(2));

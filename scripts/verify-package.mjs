@@ -47,6 +47,23 @@ try {
   const doctor = JSON.parse(cli('agents', 'doctor', '--provider-env'));
   assert.ok(doctor.providers.some(p => p.selectedEnv === 'ANTHROPIC_API_KEY'));
   assert.equal(doctor.upstreamVerified, false);
+  // Cold installed agent command must be the gateway owner, not a blocking
+  // wrapper that can die while its child continues. Doctor never calls a model.
+  if(process.platform!=='win32') {
+    const pause='data:text/javascript,'+encodeURIComponent(`const log=console.log;console.log=(...args)=>{log(...args);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,2000);};`);
+    const child=spawn(process.execPath,[join(cwd,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'),'agents','doctor'],
+      {cwd,env:{HOME:cwd,USERPROFILE:cwd,NODE_OPTIONS:'--import='+pause},stdio:['ignore','pipe','pipe'],detached:true});
+    const exited=once(child,'exit');
+    const timeout=setTimeout(()=>{try{process.kill(-child.pid,'SIGKILL');}catch{}},10000);
+    try {
+      const [output]=await Promise.race([once(child.stdout,'data'),exited.then(()=>{throw Error('DOCTOR_EXITED_BEFORE_READY');})]);
+      assert.ok(output.length>0);
+      assert.ok(child.kill('SIGTERM'));
+      assert.deepEqual(await exited,[null,'SIGTERM']);
+      assert.throws(()=>process.kill(-child.pid,0),{code:'ESRCH'});
+    } finally {clearTimeout(timeout);try{process.kill(-child.pid,'SIGKILL');}catch{}}
+  }
+
   const replay = JSON.parse(cli('pilot', 'history', 'luna'));
   assert.equal(replay.evidenceType, 'public-historical-summary');
   assert.equal(replay.pairs.length, 30);

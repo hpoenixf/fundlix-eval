@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -120,4 +121,24 @@ test('local protocol checks never install on demand or accept an unknown route',
   assert.equal(existsSync(pin.dir), false);
   const { checkProtocols } = await import('../src/agents-check.mjs');
   await assert.rejects(checkProtocols(pin, 'unknown'), /UNSUPPORTED_PROVIDER/);
+});
+
+
+test('agent CLI owns its process so stopping the command cannot orphan the gateway owner',
+  {skip:process.platform==='win32',timeout:10000},async t=>{
+  const home=fixture(t);
+  // A no-model doctor path is sufficient to test the public command boundary.
+  // Delay the output writer after its first status line; old spawnSync wrappers
+  // died while that child remained alive. Do not install Magpie or use a key.
+  const pause='data:text/javascript,'+encodeURIComponent(`const log=console.log;console.log=(...args)=>{log(...args);Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,2000);};`);
+  const child=spawn(process.execPath,['bin/fundlix-eval.mjs','agents','doctor'],{
+    env:{HOME:home,USERPROFILE:home,NODE_OPTIONS:'--import='+pause},stdio:['ignore','pipe','pipe'],detached:true});
+  const exited=once(child,'exit');
+  t.after(()=>{try{process.kill(-child.pid,'SIGKILL');}catch(e){if(e.code!=='ESRCH')throw e;}});
+  const [output]=await Promise.race([once(child.stdout,'data'),exited.then(()=>{throw Error('DOCTOR_EXITED_BEFORE_READY');})]);
+  assert.ok(output.length>0);
+  assert.ok(child.kill('SIGTERM'));
+  assert.deepEqual(await exited,[null,'SIGTERM']);
+  assert.throws(()=>process.kill(-child.pid,0),{code:'ESRCH'});
+  assert.equal(existsSync(installation(home).dir),false);
 });
