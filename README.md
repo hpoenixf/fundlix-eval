@@ -12,10 +12,10 @@
 
 Install once in an empty directory; no checkout is needed. The package download needs npm access. Everything below runs offline using the installed command, starting with a six-case scorecard.
 
-If the 0.7.4 tag has not yet published to npm, run `npm pack --ignore-scripts` in the reviewed 0.7.4 source checkout, then install the tarball from your empty consumer directory with `npm install --save-exact --ignore-scripts /absolute/path/fundlix-eval-0.7.4.tgz`. Skip the registry install line below; the remaining commands are identical.
+If the 0.7.5 tag has not yet published to npm, run `npm pack --ignore-scripts` in the reviewed 0.7.5 source checkout, then install the tarball from your empty consumer directory with `npm install --save-exact --ignore-scripts /absolute/path/fundlix-eval-0.7.5.tgz`. Skip the registry install line below; the remaining commands are identical.
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.4
+npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
 cli=./node_modules/.bin/fundlix-eval
 "$cli"
 ```
@@ -44,6 +44,10 @@ node "$example" packet
 ```
 
 The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results (current source guide)](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
+
+### Try memory use and paired latency offline
+
+`"$cli" memory demo` runs ten fictional cases to distinguish recall from correct use; `"$cli" memory example > memory-pair.json` and `"$cli" memory compare memory-pair.json` reproduce the score. `"$cli" pilot demo` reports paired latency only for completed pairs with measured times, preserving missing and incomplete counts. Neither exercise calls a model.
 
 ## Compare agents on the same model
 

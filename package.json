@@ -1,6 +1,6 @@
 {
   "name": "@fundlix/eval",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -104,6 +104,8 @@
     "pilot/readback.mjs",
     "pilot/luna-history.mjs",
     "analysis/pair-stats.mjs",
+    "memory/compare.mjs",
+    "memory/fiction.json",
     "examples/pilot/luna-history-v1.json"
   ]
 }

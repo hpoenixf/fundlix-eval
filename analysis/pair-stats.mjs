@@ -53,6 +53,27 @@ function arm(rows) {
   };
 }
 
+// Both callers validate case order and telemetry before calculating deltas.
+export function completedPairLatencyMs(left, right) {
+  const deltas = [];
+  let incomplete = 0, missingLatency = 0;
+  for (const [i, a] of left.entries()) {
+    const b = right[i];
+    if (a.status !== 'completed' || b.status !== 'completed') incomplete++;
+    else if (a.latencyMs === null || b.latencyMs === null) missingLatency++;
+    else deltas.push(b.latencyMs - a.latencyMs);
+  }
+  deltas.sort((a, b) => a - b);
+  const at = (q) => deltas[Math.ceil(q * deltas.length) - 1] ?? null;
+  return {
+    planned: left.length, incomplete, missingLatency, observed: deltas.length,
+    rightFaster: deltas.filter((d) => d < 0).length,
+    tied: deltas.filter((d) => d === 0).length,
+    rightSlower: deltas.filter((d) => d > 0).length,
+    rightMinusLeftMs: { p50: at(0.5), p95: at(0.95) }
+  };
+}
+
 export function describe(a, b) {
   check(
     Array.isArray(a) &&
@@ -112,6 +133,7 @@ export function describe(a, b) {
     rightWins,
     bothPass,
     bothFail,
+    pairedLatencyMs: completedPairLatencyMs(a, b),
     rightMinusLeft: {
       planned: (right.passed - left.passed) / a.length,
       paired: fraction(rightWins - leftWins, both),

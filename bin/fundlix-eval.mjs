@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const [command = 'offline', ...args] = process.argv.slice(2);
 const routes = new Map([
   ['offline', 'cli'], ['--example', 'cli'], ['questions', 'cli'],
-  ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'],
+  ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'], ['memory', 'memory'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
   ['native-data', 'native-data'], ['native-data-temporal', 'native-data-temporal'],
@@ -23,6 +23,14 @@ fundlix-eval native-data --empty|--fixture
 fundlix-eval native-data FILE.json [CAPTURE_SHA256]
 fundlix-eval native-data --compare-source lookup|missing FILE.json SOURCE_VIEW.json [CAPTURE_SHA256]
 fundlix-eval native-data-temporal FILE.json [CAPTURE_SHA256]
+
+Offline memory evaluation (fictional profiles, no model calls):
+fundlix-eval memory demo                  Compare recall and correct use in ten scripted cases
+fundlix-eval memory example               Export the synthetic pair for offline re-scoring
+fundlix-eval memory compare PAIR.json
+fundlix-eval memory retrieval RUNTIME.json
+fundlix-eval memory freeze CONFIG.json
+fundlix-eval memory grade PLAN.json CAPTURE.json
 
 Finance pilot:
 fundlix-eval pilot demo|freeze
@@ -81,6 +89,7 @@ if (['help', '-h', '--help'].includes(command)) {
   const script = routes.get(command);
   if (script === 'prepare-cli-smoke' || script === 'cli') args.unshift(command);
   const entry = script === 'pilot' ? '../pilot/cli.mjs'
+    : script === 'memory' ? '../memory/compare.mjs'
     : ['native-data', 'native-data-temporal'].includes(script) ? '../rules/' + script + '.mjs'
     : '../src/' + script + '.mjs';
   const path = fileURLToPath(new URL(entry, import.meta.url));

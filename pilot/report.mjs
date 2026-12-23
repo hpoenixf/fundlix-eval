@@ -1,3 +1,4 @@
+import { completedPairLatencyMs } from '../analysis/pair-stats.mjs';
 import { evaluate } from '../src/evaluate.mjs';
 import { selectionProof, pairFrozen } from '../src/frozen-selection.mjs';
 import { check, digest, groups, suite, suiteSha256 } from './freeze.mjs';
@@ -168,6 +169,7 @@ export function compare(leftPlan, leftEvidence, rightPlan, rightEvidence) {
     axis,
     pair,
     byGroup,
+    pairedLatencyMs: completedPairLatencyMs(a.report.rows, b.report.rows),
     unverifiedControls: !!(leftEvidence.unknownReason || rightEvidence.unknownReason),
     left: a.report,
     right: b.report

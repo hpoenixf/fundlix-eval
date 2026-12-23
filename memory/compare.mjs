@@ -355,7 +355,7 @@ if (isMain(import.meta)) {
   try {
     const [command, ...paths] = process.argv.slice(2);
     const commands = new Map([
-      ['example', example], ['compare', compare], ['retrieval', retrievalReport],
+      ['demo', () => compare(example())], ['example', example], ['compare', compare], ['retrieval', retrievalReport],
       ['freeze', freezeCapture], ['grade', gradeCapture]
     ]);
     const run = commands.get(command);

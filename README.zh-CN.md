@@ -12,10 +12,10 @@
 
 在空目录只装一次，不用克隆仓库。安装需要访问 npm，下面都用同一个本地命令离线运行，先看六道合成题的评分。
 
-如果 0.7.4 尚未发布到 npm，可在已审查的 0.7.4 源码检出目录运行 `npm pack --ignore-scripts`，再到空消费目录执行 `npm install --save-exact --ignore-scripts /绝对路径/fundlix-eval-0.7.4.tgz`。跳过下面的 npm 在线安装命令，后续命令相同。
+如果 0.7.5 尚未发布到 npm，可在已审查的 0.7.5 源码检出目录运行 `npm pack --ignore-scripts`，再到空消费目录执行 `npm install --save-exact --ignore-scripts /绝对路径/fundlix-eval-0.7.5.tgz`。跳过下面的 npm 在线安装命令，后续命令相同。
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.4
+npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
 cli=./node_modules/.bin/fundlix-eval
 "$cli"
 ```
@@ -44,6 +44,10 @@ node "$example" packet
 ```
 
 这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。安装完成后不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果（当前源码指南）](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
+
+### 离线评测记忆与配对耗时
+
+`"$cli" memory demo` 用十个虚构案例区分记忆召回和正确使用；`"$cli" memory example > memory-pair.json` 与 `"$cli" memory compare memory-pair.json` 可重复评分。`"$cli" pilot demo` 仅对双方完成且有实测耗时的题目计算配对差值，保留未完成和缺测数量。两个演示均不调用模型。
 
 ## 同一模型换不同 Agent
 

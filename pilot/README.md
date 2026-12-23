@@ -18,6 +18,20 @@ node -e 'const p=require(process.argv[1]); console.table(p.byGroup); console.tab
 
 The frozen UTF-8 file hashes to `001db2c7a2dd1d6dd9662ff2b77de7112f72302828c736c0aa77633e81fae823` (SHA-256). A changed fingerprint requires a new suite revision. The suite includes the existing deterministic selection, 10 lookups, 10 calculations or reconciliations, 10 evidence gaps, and three separate calibration examples excluded from all scores. Publication, availability and the April 30, 2026 cutoff are UTC. Source spans are zero-based half-open UTF-8 byte offsets into each one-page snippet.
 
+### Same-task latency
+
+`fundlix-eval pilot pair LEFT_PLAN LEFT_EVIDENCE RIGHT_PLAN RIGHT_EVIDENCE` reports
+`pairedLatencyMs` for the same frozen tasks. Subtract the left time from the right
+time **on each task first**. A negative delta means the right side was faster.
+The p50/p95 are nearest-rank percentiles of these deltas, not the difference
+between two arms’ percentiles. A completed answer that scored poorly still counts.
+`incomplete` counts pairs with an unfinished side; `missingLatency` counts the
+remaining completed pairs lacking either timing. Both are excluded from the
+latency quantiles, never counted as zero. With no measured pairs the quantiles
+are null. Failures/timeouts remain in the original outcome and arm summaries.
+Timing covers the recorded run path, not just the model. This is descriptive,
+not a speed ranking, cost estimate or release gate.
+
 ### Synthetic example
 
 Both scripted candidates pass 23/30. The right fixes a wrong year on the same sales figure, but misses a margin calculation. Their equal totals conceal those changes. Only 27 pairs are jointly scored. Each side retains a failure, a timeout and a missing run.

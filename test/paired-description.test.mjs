@@ -50,12 +50,30 @@ test('small exact paired test, reversal symmetry and no discordance', () => {
   assert.equal(none.left.costMicrosUsd.total, null);
   assert.equal(none.right.latencyMs.p50, null);
 });
+test('same-task latency preserves the denominator and never imputes timeouts or absent times', () => {
+  const a = rows([1, 0, 1, 0, 0, 1, null]), b = rows([0, 1, 1, 1, 1, null, 0]);
+  [0, 7, 30, 500, 0, 20, null].forEach((v, i) => { a[i].latencyMs = v; });
+  [10, 7, 20, null, 5000, null, 70].forEach((v, i) => { b[i].latencyMs = v; });
+  Object.assign(b[4], { status: 'timeout', verdict: 'unscored' });
+  assert.deepEqual(describe(a, b).pairedLatencyMs, {
+    planned: 7, incomplete: 3, missingLatency: 1, observed: 3,
+    rightFaster: 1, tied: 1, rightSlower: 1, rightMinusLeftMs: { p50: 0, p95: 10 }
+  });
+  assert.deepEqual(describe(rows([1]), [{ ...rows([1])[0], latencyMs: null }]).pairedLatencyMs,
+    { planned: 1, incomplete: 0, missingLatency: 1, observed: 0,
+      rightFaster: 0, tied: 0, rightSlower: 0, rightMinusLeftMs: { p50: null, p95: null } });
+});
+
 test('bind each published cohort, including incomplete experiments', () => {
   const [lt, la, ta] = study(load('models')).pairs;
   assert.equal(lt.holmOverall, 2 * lt.overall.mcnemarExactTwoSided);
   assert.equal(la.holmOverall, 3 * la.overall.mcnemarExactTwoSided);
   assert.equal(ta.holmOverall, 1);
   assert.equal(ta.overall.discordant, 1);
+  assert.equal(ta.overall.right.latencyMs.p50 - ta.overall.left.latencyMs.p50, -38);
+  assert.deepEqual(ta.overall.pairedLatencyMs, { planned: 30, incomplete: 0,
+    missingLatency: 0, observed: 30, rightFaster: 12, tied: 0, rightSlower: 18,
+    rightMinusLeftMs: { p50: 106, p95: 919 } });
   const terra = study(load('terra')).pairs[0];
   assert.deepEqual(terra.overall.rightMinusLeft.bounds, [-1 / 30, 3 / 30]);
   assert.equal(terra.overall.rightMinusLeft.paired, 1 / 28);

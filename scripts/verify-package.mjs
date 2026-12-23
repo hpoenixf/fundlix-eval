@@ -21,7 +21,7 @@ try {
   const calibrationScript = 'examples/evidence/paired-calibration/packet.mjs';
   const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs',
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
-    'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
+    'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
@@ -42,6 +42,14 @@ try {
     }
   }
   const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
+  const memory = JSON.parse(cli('memory', 'demo'));
+  assert.equal(memory.population, 'synthetic-fixture');
+  assert.equal(memory.on.summary.recall.hits, 6);
+  assert.deepEqual(memory.on.summary.correctWithRecall, { hits: 4, of: 7, rate: 4 / 7 });
+  assert.equal(memory.on.summary.costMicrosUsd.total, null);
+  writeFileSync(join(cwd, 'memory-example.json'), cli('memory', 'example'), {flag:'wx'});
+  assert.deepEqual(JSON.parse(cli('memory', 'compare', 'memory-example.json')), memory);
+  assert.throws(() => cli('memory', 'demo', 'extra'), error => error.status === 2);
   const nativeEmpty = JSON.parse(cli('native-data', '--empty'));
   assert.deepEqual([nativeEmpty.planned, nativeEmpty.unknown, nativeEmpty.qualified, nativeEmpty.population],
     [3, 3, 0, 'operator-capture']);
@@ -110,6 +118,9 @@ try {
   assert.throws(() => run(process.execPath, installedCalibration, 'score', 'missing-calibration.json'),
     error => error.status === 1 && error.stderr.trim() === 'CALIBRATION_INPUT');
   const comparison = JSON.parse(cli('pilot', 'demo'));
+  assert.deepEqual(comparison.pairedLatencyMs, { planned: 30, incomplete: 3,
+    missingLatency: 0, observed: 27, rightFaster: 0, tied: 27, rightSlower: 0,
+    rightMinusLeftMs: { p50: 0, p95: 0 } });
   for (const side of [comparison.left, comparison.right]) {
     assert.equal(side.sourceType, 'synthetic-fixture');
     assert.equal(side.summary.planned, 30);
