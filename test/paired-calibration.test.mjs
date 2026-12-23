@@ -84,6 +84,47 @@ test('score keeps all rows with separate proof of arrival, citation, correctness
   assert.ok(report.rows.every((row) => !Object.hasOwn(row, 'answer')));
 });
 
+test('arrivals from unfinished attempts do not count as final-answer citations', () => {
+  for (const revision of [1, 2]) for (const status of ['failed', 'pending']) {
+    const sample = demoObservations(revision);
+    const cpi = sample.rows.find((r) => r.arm === 'matched-evidence' && r.caseId.startsWith('cpi-'));
+    Object.assign(cpi, { status, answer: null, abstained: null, durationMs: 27, costUsd: 0 });
+    for (const citationSourceIds of [cpi.citationSourceIds, [], null]) {
+      cpi.citationSourceIds = citationSourceIds;
+      const report = scoreCalibration(sample, revision);
+      const row = get(report, 'matched-evidence', 'cpi-u-basis');
+      assert.deepEqual([row.status, row.sourceArrived, row.durationMs, row.costUsd],
+        [status, true, 27, 0]);
+      assert.deepEqual([row.citationVerified, row.correct], [null, null]);
+      const matched = report.summary.find((arm) => arm.arm === 'matched-evidence');
+      assert.deepEqual(matched.sourceArrival, { planned: 3, yes: 3, no: 0, unknown: 0 });
+      assert.deepEqual(matched.citations, { planned: 3, yes: 2, no: 0, unknown: 1 });
+      assert.equal(report.comparablePairs, 0);
+    }
+  }
+});
+
+test('completed citations distinguish impossible sources from unobserved arrivals', () => {
+  for (const [arm, cited, arrivals, expected] of [
+    ['question-only', ['bls-table-1'], null, false], // this arm had no permitted sources
+    ['matched-evidence', [], null, false],
+    ['matched-evidence', ['wrong'], null, false],
+    ['matched-evidence', ['bls-table-1', 'wrong'], null, false],
+    ['matched-evidence', ['bls-table-1'], null, null],
+    ['matched-evidence', null, [], null],
+    ['matched-evidence', ['bls-table-1'], [], false],
+    ['matched-evidence', ['bls-table-1'], 'observed', true]
+  ]) {
+    const sample = demoObservations(2);
+    const cpi = sample.rows.find((r) => r.arm === arm && r.caseId.startsWith('cpi-'));
+    cpi.citationSourceIds = cited;
+    if (arrivals !== 'observed') cpi.arrivedSources = arrivals;
+    const row = get(scoreCalibration(sample, 2), arm, 'cpi-u-basis');
+    assert.equal(row.citationVerified, expected);
+    assert.equal(row.correct, arm === 'matched-evidence');
+  }
+});
+
 test('score rejects packet drift, duplicate or swapped observations, and forged delivery fingerprints', () => {
   const mutations = [
     [(x) => { x.packetSha256 = 'e'.repeat(64); }, /CALIBRATION_RECEIPT_BINDING/],

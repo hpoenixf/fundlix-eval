@@ -155,6 +155,16 @@ function gradeAnswer(row, probeItem) {
   return scores.results[0].verdict === 'pass';
 }
 
+// This checks the completed answer's recorded citation IDs against permitted,
+// delivered excerpts. An upstream arrival alone is not an answer citation.
+function verifyCitations(task, row, expected, arrived) {
+  if (row?.status !== 'completed' || row.citationSourceIds === null) return null;
+  const cited = row.citationSourceIds;
+  if (!cited.includes(expected) || cited.some((id) => !task.sources.some((source) => source.id === id)))
+    return false;
+  return arrived === null ? null : cited.every((id) => arrived.includes(id));
+}
+
 const metric = (rows, field) => ({
   planned: rows.length, yes: rows.filter((row) => row[field] === true).length,
   no: rows.filter((row) => row[field] === false).length,
@@ -169,18 +179,14 @@ export function scoreCalibration(input, revision = 1) {
     const row = observed.get(key(task));
     const p = probes.find(({ item }) => item.id === task.caseId);
     const expected = p.ordinary[0].id;
-    const eligible = retrievalPool(p).map(({ id }) => id);
     const arrived = row?.arrivedSources?.map(({ id }) => id) ?? null;
-    const cited = row?.citationSourceIds ?? null;
     const correct = gradeAnswer(row, p.item);
     const abstained = row?.abstained ?? null;
     return {
       arm: task.arm, group: task.group, caseId: task.caseId, promptSha256: task.promptSha256,
       status: row?.status ?? 'missing',
       sourceArrived: arrived === null ? null : arrived.includes(expected),
-      citationVerified: cited === null ? null : !cited.length ? false :
-        arrived === null ? null : cited.includes(expected) &&
-          cited.every((id) => eligible.includes(id) && arrived.includes(id)),
+      citationVerified: verifyCitations(task, row, expected, arrived),
       correct, abstained,
       appropriateAbstention: !needsAbstention(p) || correct === null || abstained === null
         ? null : abstained && correct,
