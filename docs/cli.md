@@ -13,6 +13,17 @@ Run `npm pack --ignore-scripts` in this checkout and `npm install /absolute/path
 
 `@fundlix/eval/core` exposes pure scoring and an optional `runEvaluation(book, answer)`. It snapshots the book, then calls the callback once per question in order without retries. Throws and rejections become generic failed rows and execution continues. Blank, non-string or oversized returns (over 50,000 UTF-16 code units) abort the batch. The host controls cancellation, timeouts and any charges. Returned `answers` and `report` exist in memory only. Persist each answer in the host for long runs. The compatible root entry loads the native adapter only when calling `scoreFundlix`.
 
+## Inspect native Data evidence offline
+
+```sh
+npx fundlix-eval native-data --empty
+npx fundlix-eval native-data --fixture > native-data-fixture.json
+npx fundlix-eval native-data native-data-fixture.json
+npx fundlix-eval native-data-temporal native-data-fixture.json
+```
+
+The empty report records three unknowns, not three passes. The fixture is synthetic; the temporal view independently checks date-level publication compatibility. For a nonempty operator-capture file, provide its independently retained capture digest as the last argument. No command calls a model, accesses the network or proves live adoption.
+
 ## Run it
 
 Node.js 22+:

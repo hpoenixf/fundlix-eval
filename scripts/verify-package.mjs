@@ -24,7 +24,8 @@ try {
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
-    'package.json', 'bin/fundlix-eval.mjs', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
+    'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
+    'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
@@ -41,6 +42,21 @@ try {
     }
   }
   const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
+  const nativeEmpty = JSON.parse(cli('native-data', '--empty'));
+  assert.deepEqual([nativeEmpty.planned, nativeEmpty.unknown, nativeEmpty.qualified, nativeEmpty.population],
+    [3, 3, 0, 'operator-capture']);
+  const nativeFixture = cli('native-data', '--fixture');
+  writeFileSync(join(cwd, 'native-data-fixture.json'), nativeFixture, {flag:'wx'});
+  const nativeReport = JSON.parse(cli('native-data', 'native-data-fixture.json'));
+  assert.deepEqual([nativeReport.planned, nativeReport.qualified, nativeReport.population], [3, 3, 'synthetic']);
+  const temporal = JSON.parse(cli('native-data-temporal', 'native-data-fixture.json'));
+  assert.deepEqual([temporal.baselineCounts.qualified, temporal.qualified, temporal.population], [3, 3, 'synthetic']);
+  assert.equal(temporal.cases.find(row => row.id === 'lookup').publicationDateCheck, 'date-compatible');
+  const unbound = JSON.parse(nativeFixture);
+  unbound.population = 'operator-capture';
+  writeFileSync(join(cwd, 'native-data-unbound.json'), JSON.stringify(unbound), {flag:'wx'});
+  for (const command of ['native-data','native-data-temporal'])
+    assert.throws(() => cli(command, 'native-data-unbound.json'), error => error.status === 1 && !error.stdout);
   assert.match(cli('agents', '--help'), /MAX_CALLS/);
   assert.match(cli('agents', '--help'), /agents check/);
   assert.ok(pack.files.some(f => f.path === 'src/agents-check.mjs'));
@@ -273,7 +289,7 @@ try {
   // Strip every optional integration from the temporary installation, then
   // repeat the public workflow with only the standalone assets available.
   const installed = join(cwd, 'node_modules/@fundlix/eval');
-  for (const path of ['integrations', 'pilot', 'examples/native', 'examples/pilot', 'examples/release',
+  for (const path of ['integrations', 'pilot', 'rules', 'examples/native', 'examples/pilot', 'examples/release',
     'src/score-fundlix.mjs', 'src/native-report-adapter.mjs', 'src/prepare-cli-smoke.mjs',
     'src/cli-batch.mjs', 'src/demo-fundlix-cli.mjs', 'src/frozen-selection.mjs']) {
     rmSync(join(installed, path), { recursive: true });

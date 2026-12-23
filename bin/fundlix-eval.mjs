@@ -8,6 +8,7 @@ const routes = new Map([
   ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
+  ['native-data', 'native-data'], ['native-data-temporal', 'native-data-temporal'],
   ...['prepare', 'prepare-v2', 'prepare-frozen', 'seal'].map(name => [name, 'prepare-cli-smoke'])
 ]);
 const usage = `Standalone (offline):
@@ -16,6 +17,11 @@ fundlix-eval --example cases|answers
 fundlix-eval questions CASES.json
 fundlix-eval evaluate CASES.json ANSWERS.json NEW_DIR   (must not already exist)
 fundlix-eval report-ci RESULT.json junit|summary
+
+Offline native Data evidence (no model or network):
+fundlix-eval native-data --empty|--fixture
+fundlix-eval native-data FILE.json [CAPTURE_SHA256]
+fundlix-eval native-data-temporal FILE.json [CAPTURE_SHA256]
 
 Finance pilot:
 fundlix-eval pilot demo|freeze
@@ -73,7 +79,9 @@ if (['help', '-h', '--help'].includes(command)) {
 } else {
   const script = routes.get(command);
   if (script === 'prepare-cli-smoke' || script === 'cli') args.unshift(command);
-  const entry = script === 'pilot' ? '../pilot/cli.mjs' : '../src/' + script + '.mjs';
+  const entry = script === 'pilot' ? '../pilot/cli.mjs'
+    : ['native-data', 'native-data-temporal'].includes(script) ? '../rules/' + script + '.mjs'
+    : '../src/' + script + '.mjs';
   const path = fileURLToPath(new URL(entry, import.meta.url));
   const child = spawnSync(process.execPath, [path, ...args], { stdio: 'inherit' });
   if (child.error) throw child.error;

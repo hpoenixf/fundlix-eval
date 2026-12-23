@@ -13,6 +13,17 @@
 
 `@fundlix/eval/core` 提供纯评分和可选的 `runEvaluation(book, answer)`。后者在调用前复制题库，逐题串行调用一次，无自动重试。回调抛错或 Promise 拒绝时，记录通用失败原因并继续。返回空白、非文本或超过 50,000 个 UTF-16 码元的内容会中止整批。回调由宿主负责取消和超时，可能产生费用。返回的 `answers` 和 `report` 只在内存中，长任务请在宿主侧逐题保存。根入口兼容原 API，仅调用 `scoreFundlix` 时加载原生适配器。
 
+## 离线核对原生 Data 证据
+
+```sh
+npx fundlix-eval native-data --empty
+npx fundlix-eval native-data --fixture > native-data-fixture.json
+npx fundlix-eval native-data native-data-fixture.json
+npx fundlix-eval native-data-temporal native-data-fixture.json
+```
+
+空报告记录三题未知，不是三题通过。内置样例是合成证据；日期检查独立判断发布日期是否相容。对非空的实际采集文件，必须在最后一个参数提供独立留存的采集摘要。命令不调用模型、不访问网络，也不证明真实采用。
+
 ## 运行
 
 需要 Node.js 22 或以上版本，无需安装依赖：
