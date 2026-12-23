@@ -11,6 +11,9 @@ function shape(value, keys, label) {
 function string(value, label, max = 1000) {
   require(typeof value === 'string' && value.trim().length > 0 && value.length <= max,
     `${label}: expected a nonempty string (max ${max})`);
+  // JSON can encode lone UTF-16 surrogates even in a valid UTF-8 file. Such
+  // values have no exact UTF-8 representation: Node would hash them like U+FFFD.
+  require(value.isWellFormed(), `${label}: expected well-formed Unicode text`);
 }
 function identifier(value, label) {
   require(typeof value === 'string' && idPattern.test(value), `${label}: invalid identifier`);

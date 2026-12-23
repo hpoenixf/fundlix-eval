@@ -206,6 +206,11 @@ try {
   writeFileSync(join(cwd, 'invalid.json'), invalid);
   assert.throws(() => cli('questions', 'invalid.json'),
     error => error.status === 1 && !error.stdout && /JSON_INPUT_NOT_UTF8_JSON/.test(error.stderr));
+  // Valid UTF-8 JSON may still represent a lone UTF-16 surrogate via an escape.
+  badBook.cases[0].prompt = 'bad\ud800';
+  writeFileSync(join(cwd, 'invalid-scalar.json'), JSON.stringify(badBook));
+  assert.throws(() => cli('questions', 'invalid-scalar.json'),
+    error => error.status === 1 && !error.stdout && /well-formed Unicode/.test(error.stderr));
   const badReport = JSON.parse(saved[0].toString('utf8'));
   badReport.results[0].criteria[0].label = 'BADUTF8';
   const invalidReport = Buffer.from(JSON.stringify(badReport));
