@@ -119,6 +119,7 @@ async function replay(t, { inject = false, missingAider = false, preflight = fal
 
 function checkScored(row, expected) {
   assert.equal(row.nativeExit, 0);
+  assert.equal(row.scorerVersion, '0.6.1');
   assert.equal(row.loopbackRequests, 1);
   assert.match(row.answerSha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(row.eval, { verdict: expected, points: expected === 'pass' ? 1 : 0, maximum: 1 });
@@ -145,6 +146,7 @@ test('the real replay entry preserves successes, known failed capture, and unkno
     assert.equal(rows[2].nativeExit, null);
     assert.equal(rows[2].loopbackRequests, null);
     for (const row of rows.slice(1,3)) {
+      assert.equal(row.scorerVersion, null);
       assert.equal(row.answerSha256, null);
       assert.deepEqual(row.eval, { verdict: 'unscored', points: null, maximum: null });
     }
@@ -183,7 +185,7 @@ test('preflight verifies the installed scorer and exact clients without any mode
       [['eval', true, '0.6.1'], ['opencode', true, '1.19.6'], ['aider', true, '0.86.0']]);
   });
 
-test('preflight separates an installed wrong scorer, a prerelease client and a missing client',
+test('preflight separates missing or mismatched clients and a wrong scorer cannot earn a scoring receipt',
   { skip: !supported, timeout: 25_000 }, async (t) => {
     const {code, report} = await replay(t, {preflight: true, prerelease: true, wrongScorer: true, missingAider: true});
     assert.equal(code, 1);
@@ -193,6 +195,14 @@ test('preflight separates an installed wrong scorer, a prerelease client and a m
     assert.deepEqual(report.checks.map(r => [r.ready, r.failureCode]),
       [[false, 'SCORER_INSTALL_OR_VERSION_FAILED'], [false, 'VERSION_MISMATCH'], [false, 'NATIVE_UNAVAILABLE']]);
     assert.equal(report.checks[1].observed, '1.19.6-beta.1');
+    const run = await replay(t, {wrongScorer: true});
+    assert.equal(run.code, 1);
+    for (const row of run.rows) {
+      assert.match(row.answerSha256, /^[a-f0-9]{64}$/);
+      assert.equal(row.failureCode, 'SCORE_FAILED');
+      assert.equal(row.eval.verdict, 'unscored');
+      assert.equal(row.scorerVersion, null);
+    }
   });
 
 

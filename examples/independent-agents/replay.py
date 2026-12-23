@@ -106,7 +106,8 @@ def mock_server(reply):
 def unscored_row(mode, which_case):
     return {'agent': mode, 'version': VERSIONS[mode], 'case': which_case,
             'nativeExit': None, 'loopbackRequests': None, 'durationMs': None,
-            'answerSha256': None, 'eval': {'verdict': 'unscored', 'points': None, 'maximum': None}}
+            'answerSha256': None, 'scorerVersion': None,
+            'eval': {'verdict': 'unscored', 'points': None, 'maximum': None}}
 
 
 def failed(row, code):
@@ -116,12 +117,15 @@ def failed(row, code):
 
 def score_result(stdout):
     result = json.loads(stdout)
-    if (not isinstance(result, dict) or set(result) != {'verdict', 'points', 'maximum'} or
+    if (not isinstance(result, dict) or set(result) != {'verdict', 'points', 'maximum', 'scorerVersion'} or
+            not isinstance(result['scorerVersion'], str) or
+            not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', result['scorerVersion']) or
             result['verdict'] not in ('pass', 'fail', 'blocked') or
             type(result['points']) is not int or type(result['maximum']) is not int or
             not 0 <= result['points'] <= result['maximum'] or result['maximum'] < 1):
         raise ValueError('unexpected scoring result')
-    return result
+    version = result.pop('scorerVersion')
+    return result, version
 
 
 def offline_env(native_home, node):
@@ -269,7 +273,7 @@ def execute(mode, binary, which_case, reply, native_home, node):
         score = subprocess.run([str(node), str(Path(__file__).with_name('score.mjs').resolve())],
                                cwd=native_home, env=env, input=json.dumps({'prompt': QUESTION, 'answer': original}),
                                capture_output=True, encoding='utf-8', timeout=15, check=True)
-        row['eval'] = score_result(score.stdout)
+        row['eval'], row['scorerVersion'] = score_result(score.stdout)
         return row
     except subprocess.TimeoutExpired:
         if phase == 'NATIVE':

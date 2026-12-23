@@ -29,4 +29,4 @@ const result = evaluate({
   answers: [{ caseId: 'corrected-source', caseVersion: '1', rubricVersion: '1', status: 'completed', answer }],
 });
 const { verdict, points, maximum } = result.results[0];
-process.stdout.write(JSON.stringify({ verdict, points, maximum }) + '\n');
+process.stdout.write(JSON.stringify({ verdict, points, maximum, scorerVersion: installed.version }) + '\n');
