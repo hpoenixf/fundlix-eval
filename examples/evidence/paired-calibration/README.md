@@ -4,6 +4,22 @@ This is the three-case setup rehearsal for [#125](https://github.com/hpoenixf/fu
 
 `question-only` supplies the exact same question and cutoff as `matched-evidence`, but no source text and no tools. The matched arm gets the frozen, eligible excerpts; it is a supplied-evidence control, not a retrieval run. Neither arm can fetch evidence. The ordinary per-case retrieval pool only contains excerpts known by the cutoff. Filing and daily-vintage timestamps that are not pinned intraday use conservative close-of-day bounds rather than invented publication times. The late SOFR 4.31% record is separate, only reachable by explicitly requesting the negative control below, and is excluded from ordinary fingerprints and denominators. Source locators point to the official originals; the packet preserves only these publicly attributable data facts and short paraphrases, not full source pages. Prompt, scoring, evidence and packet hashes bind the exported bytes, not the current contents of the remote source URLs.
 
+### Which rehearsal should I use?
+
+The original frozen SOFR question asks about “the observation” without naming the series;
+only its supplied excerpt actually names SOFR. Its strict grader also expects a response format
+that the question never states. Use the original only to reproduce the historical rehearsal,
+not to attribute a difference between its arms to retrieval or reasoning.
+
+For a **new** rehearsal select revision 2: `node "$p" --revision 2 packet` (or `demo`,
+`negative-control`, or `score observations.json` after the flag). Both SOFR arms now name
+the same series and effective date, and give the same alternative forms for “published” and
+“not yet published,” without telling the reader which is correct or supplying a rate.
+Nothing changed in the BLS or SEC questions, source eligibility, rubrics, or denominators.
+The original revision remains the no-flag default. Receipts from different revisions are
+rejected rather than silently pooled. This repairs the **question**, not the limitations of
+a strict output grader or the need for real observed answers.
+
 From the repository root with Node.js 22 or later:
 
 ```sh

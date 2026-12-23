@@ -122,3 +122,40 @@ test('documented CLI reproduces the frozen packet and saved synthetic score offl
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /^CALIBRATION_USAGE/);
 });
+
+test('revision 2 names the target and gives a neutral answer contract in both arms, without recasting revision 1', () => {
+  const fixed = freezeCalibration(2);
+  assert.equal(fixed.packetSha256, 'a4268886374142706375e6f460333023c793956ff2a6039fa84fdadb2ed1dfb8');
+  const [plain, matched] = fixed.planned.filter((x) => x.group === 'sofr-release-vintage');
+  const old = packet.planned.find((x) => x.caseId === plain.caseId);
+  assert.doesNotMatch(old.question, /SOFR|Secured Overnight Financing Rate/);
+  assert.match(plain.question, /Secured Overnight Financing Rate \(SOFR\)/);
+  assert.match(plain.question, /<rate> percent if published, or SOFR 2025-01-03: not yet published otherwise/);
+  assert.doesNotMatch(plain.prompt, /4[.](31|40)|alfred-jan/);
+  assert.equal(plain.question, matched.question);
+  assert.ok(matched.prompt.startsWith(plain.prompt + '\n'));
+  assert.equal(plain.caseVersion, '2');
+  assert.equal(old.caseVersion, '1');
+  for (const key of ['caseId','rubricVersion','scoringSha256','cutoff','evidenceSha256'])
+    assert.equal(plain[key], old[key]);
+  for (const group of ['berkshire-liquidity','cpi-u-basis'])
+    assert.deepEqual(fixed.planned.filter((x) => x.group === group), packet.planned.filter((x) => x.group === group));
+  assert.deepEqual(fixed.retrievalPools, packet.retrievalPools);
+  assert.equal(freezeNegativeControl(2).ordinaryPacketSha256, fixed.packetSha256);
+  assert.equal(freezeNegativeControl(2).task.questionSha256, plain.questionSha256);
+  const sample = demoObservations(2);
+  const report = scoreCalibration(sample, 2);
+  assert.deepEqual([report.planned, report.plannedPairs, report.comparablePairs], [6, 3, 1]);
+  assert.equal(get(report, 'matched-evidence', 'sofr-release-vintage').appropriateAbstention, true);
+  assert.throws(() => scoreCalibration(demoObservations(), 2), /CALIBRATION_RECEIPT_BINDING/);
+  assert.throws(() => scoreCalibration(sample), /CALIBRATION_RECEIPT_BINDING/);
+  sample.rows.at(-1).promptSha256 = demoObservations().rows.at(-1).promptSha256;
+  assert.throws(() => scoreCalibration(sample, 2), /CALIBRATION_ROW_BINDING/);
+  const cli = (...args) => JSON.parse(execFileSync(process.execPath, [entry, ...args]));
+  assert.deepEqual(cli('--revision', '2', 'packet'), fixed);
+  assert.deepEqual(cli('--revision', '2', 'demo'), report);
+  assert.throws(() => freezeCalibration(3), /CALIBRATION_REVISION/);
+  const invalid = spawnSync(process.execPath, [entry, '--revision', '3', 'packet'], { encoding: 'utf8' });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /^CALIBRATION_REVISION/);
+});

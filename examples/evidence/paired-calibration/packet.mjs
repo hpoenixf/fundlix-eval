@@ -40,14 +40,25 @@ function probe(group, id, cutoff, ordinary, { expectsAbstention = false, lateCon
   return { group, item, cutoff, ordinary, expectsAbstention, lateControl };
 }
 
-const probes = [
+const originalProbes = [
   probe('cpi-u-basis', 'cpi-u-yoy-unadjusted-2024-12', '2025-01-15T14:00:00Z', [sameTable]),
   probe('berkshire-liquidity', 'brka-insurance-gross-liquidity-2024', '2025-02-25T17:00:00Z', [gross, net]),
   probe('sofr-release-vintage', 'sofr-vintage-2025-01-04', '2025-01-04T17:00:00Z', [sofr], { expectsAbstention: true, lateControl: late })
 ];
+// Do not edit a previously frozen question or silently re-score its receipts.
+function forRevision(revision) {
+  assert(revision === 1 || revision === 2, 'CALIBRATION_REVISION');
+  if (revision === 1) return originalProbes;
+  return originalProbes.map((p) => p.item.id !== 'sofr-vintage-2025-01-04' ? p : ({
+    ...p, item: { ...p.item, version: '2', prompt: [
+      'Using only information public by 2025-01-04 12:00 America/New_York, was the New York Fed Secured Overnight Financing Rate (SOFR) for effective date 2025-01-03 published?',
+      'Do not substitute another effective date. Reply on one line: SOFR 2025-01-03: <rate> percent if published, or SOFR 2025-01-03: not yet published otherwise.'
+    ].join(' ') }
+  }));
+}
 const arms = ['question-only', 'matched-evidence'];
 const needsAbstention = ({ expectsAbstention }) => expectsAbstention;
-const abstentionCases = new Set(probes.filter(needsAbstention).map(({ item }) => item.id));
+const abstentionCases = new Set(originalProbes.filter(needsAbstention).map(({ item }) => item.id));
 
 function retrievalPool({ ordinary, cutoff }) {
   const eligible = ordinary.filter(({ knownBy }) => Date.parse(knownBy) <= Date.parse(cutoff));
@@ -69,20 +80,22 @@ function treatment(arm, { group, item, cutoff, expectsAbstention }, sources) {
   };
 }
 
-export function freezeCalibration() {
+export function freezeCalibration(revision = 1) {
+  const probes = forRevision(revision);
   const planned = arms.flatMap((arm) => probes.map((p) =>
     treatment(arm, p, arm === 'matched-evidence' ? retrievalPool(p) : [])));
   const packet = { schema: 'fundlix-paired-calibration@1', mode: 'offline-control',
+    ...(revision === 1 ? {} : { revision }),
     groups: probes.length, planned, retrievalPools: Object.fromEntries(probes.map((p) =>
       [p.item.id, retrievalPool(p)])) };
   return { ...packet, packetSha256: hash(packet) };
 }
 
-export function freezeNegativeControl() {
-  const p = probes.find(({ lateControl }) => lateControl !== undefined);
+export function freezeNegativeControl(revision = 1) {
+  const p = forRevision(revision).find(({ lateControl }) => lateControl !== undefined);
   assert(Date.parse(p.lateControl.knownBy) > Date.parse(p.cutoff), 'NEGATIVE_CONTROL_NOT_LATE');
   return { schema: 'fundlix-calibration-negative-control@1', countedInOrdinaryPlan: false,
-    ordinaryPacketSha256: freezeCalibration().packetSha256,
+    ordinaryPacketSha256: freezeCalibration(revision).packetSha256,
     task: treatment('late-negative-control', p, [...retrievalPool(p), p.lateControl]) };
 }
 
@@ -148,8 +161,9 @@ const metric = (rows, field) => ({
   unknown: rows.filter((row) => row[field] === null).length
 });
 
-export function scoreCalibration(input) {
-  const packet = freezeCalibration();
+export function scoreCalibration(input, revision = 1) {
+  const probes = forRevision(revision);
+  const packet = freezeCalibration(revision);
   const observed = validatedObservations(input, packet);
   const rows = packet.planned.map((task) => {
     const row = observed.get(key(task));
@@ -189,8 +203,9 @@ export function scoreCalibration(input) {
     rows, summary };
 }
 
-export function demoObservations() {
-  const packet = freezeCalibration();
+export function demoObservations(revision = 1) {
+  const probes = forRevision(revision);
+  const packet = freezeCalibration(revision);
   const observation = (task, answer, sources, citationSourceIds, abstained, status = 'completed') =>
     ({ arm: task.arm, caseId: task.caseId, promptSha256: task.promptSha256, status, answer,
       arrivedSources: sources?.map(({ id, textSha256 }) => ({ id, textSha256 })) ?? null,
@@ -209,12 +224,18 @@ export function demoObservations() {
 
 if (isMain(import.meta)) {
   try {
-    const [command, ...args] = process.argv.slice(2);
+    const argv = process.argv.slice(2);
+    let revision = 1;
+    if (argv[0] === '--revision') {
+      assert(['1','2'].includes(argv[1]), 'CALIBRATION_REVISION');
+      revision = Number(argv.splice(0, 2)[1]);
+    }
+    const [command, ...args] = argv;
     assert(args.length === (command === 'score' ? 1 : 0), 'CALIBRATION_USAGE');
-    const output = command === 'packet' ? freezeCalibration()
-      : command === 'negative-control' ? freezeNegativeControl()
-      : command === 'demo' ? scoreCalibration(demoObservations())
-      : command === 'score' ? scoreCalibration(JSON.parse(readFileSync(args[0])))
+    const output = command === 'packet' ? freezeCalibration(revision)
+      : command === 'negative-control' ? freezeNegativeControl(revision)
+      : command === 'demo' ? scoreCalibration(demoObservations(revision), revision)
+      : command === 'score' ? scoreCalibration(JSON.parse(readFileSync(args[0])), revision)
       : null;
     assert(output !== null, 'CALIBRATION_USAGE');
     console.log(JSON.stringify(output, null, 2));
