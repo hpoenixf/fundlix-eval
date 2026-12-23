@@ -29,7 +29,7 @@ node --test test/recovery-handoff.test.mjs
 node analysis/roadmap/handoff.mjs "$CANDIDATE_DIR" "$RECORDS_JSON"
 ```
 
-第一个参数是[候选目录](../../docs/candidate.md)，包含 freeze.json 和 batch。第二个参数可省略，内容为 JSON 数组。每行从 freeze.json 取 candidateSha、frozen，从 batch/tasks.json 取 caseId、runId。kind 为 bill 时附该 Run 的累计金额 fen（整数分，包含明确的零），同一 Run 的金额必须一致。kind 为 unsubmitted 时需要独立的未提交证据。没有记录的题保留 unknown，待核或未知的费用均占位，只有全部明确时才有 totalFen。该报告不授予补发权限。
+第一个参数是[候选目录](../../docs/candidate.md)，包含 freeze.json 和 batch。第二个参数可省略，内容为 JSON 数组。每行从 freeze.json 取 candidateSha、frozen，从 batch/tasks.json 取 caseId、runId。kind 为 bill 时附该 Run 的累计金额 fen（整数分，包含明确的零），同一 Run 的金额必须一致。kind 为 unsubmitted 时需要独立的未提交证据。没有记录的题保留 unknown，待核或未知的费用均占位，只有全部明确时才有 totalFen。该报告不授予补发权限。 历史无 schema 和 @2 计划保持十题口径；@3 使用冻结计划的 10、20 或 30 题，不根据缺失记录缩小分母。未知或不合规计划版本拒绝核算。
 
 ## 读者试用
 

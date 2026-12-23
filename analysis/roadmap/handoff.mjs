@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { fingerprint } from '../../integrations/candidate.mjs';
+import { fingerprint, candidateRule } from '../../integrations/candidate.mjs';
 import { project, readJson } from '../../src/native-report-adapter.mjs';
 import { evaluate } from '../../src/evaluate.mjs';
 import { isMain } from '../../src/is-main.mjs';
@@ -22,10 +22,16 @@ export async function handoff(directory, records = []) {
       book.sha256 === casebookSha256,
     'FROZEN_INPUT_CHANGED'
   );
+  // Historical local handoff directories predate a versioned plan schema.
+  // A modern plan must use the same frozen rule as candidate execution.
+  const legacy = !Object.hasOwn(plan, 'schema');
+  if (legacy) check(!['questionCount', 'minQualified', 'minPassRateBps', 'caseGroups']
+    .some(k => Object.hasOwn(plan, k)), 'INVALID_BATCH_POLICY');
+  const planned = legacy ? 10 : candidateRule(plan).planned;
   check(
     manifest.sourceType === 'operator-capture' &&
-      [tasks, plan.cases, manifest.cases, book.doc.cases].every((x) => x.length === 10) &&
-      ['caseId', 'runId'].every((k) => new Set(tasks.map((t) => t[k])).size === 10),
+      [tasks, plan.cases, manifest.cases, book.doc.cases].every(x => Array.isArray(x) && x.length === planned) &&
+      ['caseId', 'runId'].every((k) => new Set(tasks.map((t) => t[k])).size === planned),
     'INVALID_BATCH'
   );
   const bills = new Map(),
@@ -136,7 +142,7 @@ export async function handoff(directory, records = []) {
   const missing = rows.filter((r) => r.dispatch !== 'unsubmitted' && r.fen === null).length;
   const count = (fn) => rows.filter(fn).length;
   return {
-    planned: 10,
+    planned,
     passed: count((r) => r.verdict === 'pass'),
     failed: count((r) => r.verdict && r.verdict !== 'pass'),
     unscored: count((r) => !r.verdict),
