@@ -14,6 +14,7 @@ const digest = (v) => createHash('sha256').update(v).digest('hex');
 const sha = /^[a-f0-9]{64}$/;
 const caseId = /^[a-z][a-z0-9-]{0,63}$/;
 const runId = /^[a-z0-9][a-z0-9._:-]{0,127}$/;
+export const validRunId = value => valid(value, runId);
 const version = /^[1-9][0-9]*$/;
 const kinds = new Set(['published-answer', 'degraded-answer', 'partial-answer', 'report']);
 const statuses = new Set(['completed', 'failed', 'cancelled', 'active', 'unknown']);
@@ -93,6 +94,16 @@ async function safeReportPath(parent, path) {
 export async function adaptManifest(manifestPath) {
   const root = await realpath(dirname(resolve(manifestPath)));
   const { doc, sha256: manifestSha256 } = await readJson(manifestPath);
+  return projectManifest(root, doc, manifestSha256);
+}
+
+// Score a derived one-case manifest without materializing a file just to read a run.
+// The manifest hash uses the same bytes as the candidate writer's JSON snapshot.
+export async function adaptDerivedManifest(parent, doc) {
+  return projectManifest(await realpath(parent), doc, digest(JSON.stringify(doc) + '\n'));
+}
+
+async function projectManifest(root, doc, manifestSha256) {
   require(fields(doc, ['schema', 'sourceType', 'cases']) && doc.schema === MANIFEST &&
     ['synthetic-fixture', 'operator-capture'].includes(doc.sourceType) && Array.isArray(doc.cases) &&
     doc.cases.length >= 1 && doc.cases.length <= 200, 'MANIFEST_SHAPE');
@@ -103,7 +114,7 @@ export async function adaptManifest(manifestPath) {
   for (const row of doc.cases) {
     require(fields(row, ['caseId', 'caseVersion', 'rubricVersion', 'promptSha256', 'runId', 'report']) &&
       valid(row.caseId, caseId) && valid(row.promptSha256, sha) && valid(row.caseVersion, version) && row.caseVersion.length <= 40 &&
-      valid(row.rubricVersion, version) && row.rubricVersion.length <= 40 && valid(row.runId, runId) &&
+      valid(row.rubricVersion, version) && row.rubricVersion.length <= 40 && validRunId(row.runId) &&
       !cases.has(row.caseId) && !runs.has(row.runId), 'MANIFEST_CASE_OR_RUN');
     cases.add(row.caseId); runs.add(row.runId);
     let result = null;

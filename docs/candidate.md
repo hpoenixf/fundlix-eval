@@ -31,6 +31,16 @@ The first command submits one Run and immediately works it. The 45-second deadli
 
 `all` only expands beyond the first attempt after one original has a score, including a low score. If the first attempt ended without a score, inspect that Run before choosing `next` to try **one untouched slot**. Never replace the failed slot. A reserved submission without confirmation requires manual inspection. An attempt marker is exclusive and precedes work. On interruption, repeat `first` or `all` for read-only recovery of attempted Runs. An ambiguous dispatch consumes the slot. When running under a supervisor, invoke the installed `node_modules/.bin/fundlix-eval` directly. SIGINT/SIGTERM stops the local native CLI subprocess and prevents further slots from being launched; preserve any reservation or attempt marker. An interrupted attempt is still unknown until read back by its original Run ID. Local cancellation cannot prove that the provider stopped execution or charging. A second freeze for the version is refused. Keep one local state directory and a single operator across the release. The historical example allows at most ten attempts. A modern `fundlix-release-preflight-plan@3` uses the frozen plan’s 10, 20 or 30 slots without retries. Neither path can police other machines or independent callers.
 
+## Inspect the same operator run without changing it
+
+```sh
+npx --no-install fundlix-eval candidate inspect "$repo" --example
+```
+
+This reads the original operator's registered checkout, request and state directory. It does not open a second run, generate evidence files, contact the provider, resume work or create a release. The JSON contains the pinned candidate and frozen fingerprint, the same whole-plan counts as status, and one row per original case/run ID. Rows distinguish not-started, unconfirmed submission, ambiguous send, confirmed send awaiting readback, readback marker without a verifiable scored answer, unverified capture and verified score. An uncertain send remains uncertain; never redispatch it because the page was refreshed. Do not publish the operator's Run IDs or this snapshot in a public demo.
+
+An authorized server GUI can call the same `inspectRun` projection with an enrolled local directory and a server-pinned request/candidate. **Never accept a path from the browser.** This is an operator-side read adapter, not an authenticated HTTP endpoint or a new run ledger.
+
 ## Optional local release check
 
 ```sh

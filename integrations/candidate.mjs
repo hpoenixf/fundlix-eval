@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from '../src/is-main.mjs';
-import { adaptManifest, readJson } from '../src/native-report-adapter.mjs';
+import { adaptManifest, adaptDerivedManifest, readJson, validRunId } from '../src/native-report-adapter.mjs';
 import { evaluate } from '../src/evaluate.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -45,7 +45,7 @@ export function fingerprint(dir) {
   );
 }
 
-export async function grade(dir, index, frozen) {
+export async function grade(dir, index, frozen, { persist = true } = {}) {
   check(fingerprint(dir) === frozen, 'FROZEN_INPUT_CHANGED');
   const batch = join(dir, 'batch'),
     manifest = json(join(batch, 'manifest.json'));
@@ -56,9 +56,9 @@ export async function grade(dir, index, frozen) {
   const single = { ...manifest, cases: [{ ...item, report }] };
   check(manifest.sourceType === 'operator-capture', 'INVALID_SOURCE');
   if (!existsSync(join(batch, report))) return null;
-  if (!existsSync(file)) save(file, single);
+  if (persist && !existsSync(file)) save(file, single);
   const expected = hash(JSON.stringify(single) + '\n');
-  const { answerJson, provenanceJson } = await adaptManifest(file);
+  const { answerJson, provenanceJson } = existsSync(file) ? await adaptManifest(file) : await adaptDerivedManifest(batch, single);
   const provenance = JSON.parse(provenanceJson);
   check(provenance.manifestSha256 === expected, 'CAPTURE_CHANGED');
   const source = provenance.records[0];
@@ -77,7 +77,10 @@ export async function grade(dir, index, frozen) {
     maximum: result.maximum
   };
   const path = join(dir, item.caseId + '.score.json');
-  if (!existsSync(path)) save(path, score);
+  if (!existsSync(path)) {
+    if (!persist) return score; // compute against the original, write no sidecar
+    save(path, score);
+  }
   check(
     JSON.stringify((await readJson(path)).doc) === JSON.stringify(score),
     'ORIGINAL_OR_SCORE_CHANGED'
@@ -131,11 +134,62 @@ export function gateExit(summary, enabled = false, rule = legacyRule) {
       summary.minPassRateBps !== rule.minPassRateBps || summary.blocked !== 0 || summary.unscored !== 0))) ? 1 : 0;
 }
 
+function verifyPin(dir,pin,{candidateSha,requestPath}) {
+  check(pin.candidateSha===candidateSha && pin.request===hash(readFileSync(requestPath)) &&
+    fingerprint(dir)===pin.frozen,'FROZEN_INPUT_CHANGED');
+}
+
+async function currentSlot(dir,index,task,frozen,{persist}) {
+  const marker=s=>join(dir,task.caseId+'.'+s);
+  const attempt=existsSync(marker('attempt')),readback=existsSync(marker('readback')),confirmed=existsSync(marker('sent'));
+  let score=null,unverified=false;
+  if(attempt && readback) {
+    try {score=await grade(dir,index,frozen,{persist});}
+    catch {unverified=true;}
+  }
+  return {sent:!!score||confirmed,attempt,readback,confirmed,score,unverified};
+}
+
+// Protected operator port. Caller selects an enrolled directory and pinned request, never a client path.
+// Reads the original writer's immutable markers. Does not dispatch, recover or create files.
+export async function inspectRun(dir,expected) {
+  const pin=json(join(dir,'freeze.json'));
+  verifyPin(dir,pin,expected);
+  const plan=json(join(dir,'plan.json')), rule=candidateRule(plan);
+  const {tasks}=json(join(dir,'batch/tasks.json'));
+  check(Array.isArray(tasks)&&tasks.length===rule.planned,'INVALID_BATCH');
+  const slots=[],rows=[];
+  for(const [i,t] of tasks.entries()) {
+    check(t.caseId===plan.cases[i].caseId && /^[a-z][a-z0-9-]{0,63}$/.test(t.caseId) &&
+      validRunId(t.runId),'INVALID_BATCH');
+    const marker=s=>join(dir,t.caseId+'.'+s);
+    const present=s=>{
+      if(!existsSync(marker(s)))return false;
+      check(json(marker(s))===t.runId,'RUN_MARKER_MISMATCH');
+      return true;
+    };
+    const reserved=present('reserved'), submitted=present('submitted');
+    const proof=await currentSlot(dir,i,t,pin.frozen,{persist:false});
+    if(proof.attempt) present('attempt');
+    if(proof.confirmed) present('sent');
+    check((!submitted||reserved) && (!proof.attempt||submitted) &&
+      (!(proof.confirmed||proof.readback)||proof.attempt), 'RUN_MARKER_MISMATCH');
+    const {score}=proof;
+    const state=proof.unverified?'unverified-capture':score?'scored':proof.readback&&proof.attempt?'no-scored-readback':proof.confirmed?'sent-awaiting-readback':
+      proof.attempt?'send-unknown':submitted?'submitted':reserved?'submission-unconfirmed':'not-started';
+    rows.push(proof);
+    slots.push({caseId:t.caseId,runId:t.runId,state,verdict:score?.verdict??null});
+  }
+  verifyPin(dir,pin,expected);
+  return {schema:'fundlix-eval-run-view@1',candidateSha:pin.candidateSha,frozenSha256:pin.frozen,
+    summary:counts(rows,rule),slots};
+}
+
 export async function main([mode, checkout, example, ...flags], {signal}={}) {
   const ensureActive=()=>check(!signal?.aborted,'CANDIDATE_INTERRUPTED');
   ensureActive();
   check(
-    ['freeze', 'first', 'next', 'all', 'status'].includes(mode) &&
+    ['freeze', 'first', 'next', 'all', 'status', 'inspect'].includes(mode) &&
       checkout &&
       example &&
       (!flags.length || (mode === 'status' && flags.length === 1 && flags[0] === '--gate')),
@@ -153,11 +207,11 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
     'INVALID_REQUEST'
   );
   const parent = join(homedir(), '.fundlix-eval');
-  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  if (mode !== 'inspect') mkdirSync(parent, { recursive: true, mode: 0o700 });
   const dir = join(realpathSync(parent), version),
     batch = join(dir, 'batch'),
     project = join(dir, 'project');
-  const clean = { PATH: process.env.PATH, HOME: homedir() };
+  const clean = { PATH: process.env.PATH, HOME: homedir(), ...(mode==='inspect'?{GIT_OPTIONAL_LOCKS:'0'}:{}) };
   function command(bin, args, env = clean) {
     return execFileSync(bin, args, {
       cwd: repo,
@@ -238,14 +292,13 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
       throw error;
     }
   }
+  const expected = { candidateSha, requestPath:request };
+  if (mode==='inspect') {
+    console.log(JSON.stringify(await inspectRun(dir,expected)));
+    return 0;
+  }
   const pin = json(join(dir, 'freeze.json'));
-  const verify = () =>
-    check(
-      pin.candidateSha === candidateSha &&
-        pin.request === hash(readFileSync(request)) &&
-        fingerprint(dir) === pin.frozen,
-      'FROZEN_INPUT_CHANGED'
-    );
+  const verify = () => verifyPin(dir,pin,expected);
   verify();
   const { tasks } = json(join(batch, 'tasks.json'));
   const rule = candidateRule(json(join(dir, 'plan.json')));
@@ -319,16 +372,10 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
         }
       }
     }
-    let score = null;
-    if (existsSync(marker('attempt')) && existsSync(marker('readback'))) {
-      try {
-        score = await grade(dir, i, pin.frozen);
-      } catch {
-        console.error('UNSCORED', t.caseId);
-      }
-    }
+    const proof=await currentSlot(dir,i,t,pin.frozen,{persist:true});
+    if (proof.unverified) console.error('UNSCORED', t.caseId);
     verify();
-    rows.push({ sent: !!score || existsSync(marker('sent')), score });
+    rows.push(proof);
     if (active && mode === 'all' && i < rule.planned - 1) console.log(JSON.stringify(counts(rows, rule)));
   }
   ensureActive();

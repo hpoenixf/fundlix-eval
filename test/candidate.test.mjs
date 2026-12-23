@@ -9,7 +9,7 @@ import { realpathSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSy
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { prepare } from '../src/prepare-cli-smoke.mjs';
-import { counts, grade, gateExit, candidateRule, fingerprint } from '../integrations/candidate.mjs';
+import { counts, grade, gateExit, candidateRule, fingerprint, inspectRun } from '../integrations/candidate.mjs';
 
 const hash = (x) => createHash('sha256').update(x).digest('hex');
 const load = (name) => readFileSync(new URL('../examples/native/' + name, import.meta.url));
@@ -42,7 +42,7 @@ async function fixture(t) {
     writeFileSync(join(batch, tasks[0].reportFile), bytes);
     writeFileSync(join(dir, tasks[0].caseId + '.readback'), JSON.stringify(hash(bytes)));
   }
-  return { batch, tasks, arrive, score: () => grade(dir, 0, frozen) };
+  return { dir,batch, tasks, arrive, score: (opts) => grade(dir, 0, frozen, opts) };
 }
 
 test('pending → immediately graded, one terminal period, no replacing a score', async (t) => {
@@ -55,6 +55,18 @@ test('pending → immediately graded, one terminal period, no replacing a score'
   arrive('Remaining: 285 tokens。。');
   await assert.rejects(score(), /ORIGINAL_OR_SCORE_CHANGED/);
 });
+test('reading original evidence computes the identical grade without writing capture/score sidecars', async t=>{
+  const {dir,batch,tasks,arrive,score}=await fixture(t);
+  arrive('Remaining: 285 tokens。');
+  const id=tasks[0].caseId, sidecars=[join(batch,id+'.capture.json'),join(dir,id+'.score.json')];
+  const peek=await score({persist:false});
+  assert.equal(peek.verdict,'pass');
+  assert.ok(sidecars.every(path=>!existsSync(path)),'pure view must not materialize operator files');
+  assert.deepEqual(await score(),peek);
+  assert.deepEqual(await score({persist:false}),peek);
+  assert.ok(sidecars.every(path=>existsSync(path)),'normal operator flow retains the original evidence');
+});
+
 test('wrong Run rejected, low scores and missing results remain in denominator', async (t) => {
   const { score, arrive } = await fixture(t);
   arrive('Remaining: 285 tokens', 'other');
@@ -219,6 +231,21 @@ test('interrupt candidate work: stop local child, preserve consumed slot, only r
   assert.equal(existsSync(join(run,tasks[1].caseId+'.attempt')),false);
   assert.equal(existsSync(join(run,first.caseId+'.readback')),false);
   const before=readFileSync(join(project,'work-count'),'utf8');
+  const beforeReport=existsSync(join(project,'report-count'));
+  const expected={candidateSha,requestPath:join(example,'request.json')};
+  const view=await inspectRun(run,expected);
+  const printed=spawnSync(process.execPath,[cli,'candidate','inspect',repo,example],{env:{PATH:process.env.PATH,HOME:home},encoding:'utf8'});
+  assert.equal(printed.status,0,printed.stderr);
+  assert.deepEqual(JSON.parse(printed.stdout),view);
+  assert.deepEqual(view.slots[0],{caseId:first.caseId,runId:first.runId,state:'send-unknown',verdict:null});
+  assert.equal(view.slots.length,tasks.length);
+  assert.ok(view.slots.slice(1).every(row=>row.state==='not-started'));
+  assert.equal(view.summary.sent,0);
+  assert.equal(view.summary.retrieved,0);
+  assert.equal(readFileSync(join(project,'work-count'),'utf8'),before);
+  assert.equal(existsSync(join(project,'report-count')),beforeReport,'inspection does not ask a provider to recover');
+  assert.ok(!printed.stdout.includes('fictional-test-only'));
+  await assert.rejects(inspectRun(run,{...expected,candidateSha:'0'.repeat(40)}),/FROZEN_INPUT_CHANGED/);
   const recovered=spawnSync(process.execPath,args,{env:{PATH:process.env.PATH,HOME:home},encoding:'utf8'});
   assert.equal(recovered.status,0,recovered.stderr);
   assert.equal(JSON.parse(recovered.stdout).retrieved,0);
