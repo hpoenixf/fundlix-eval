@@ -24,6 +24,8 @@ npx fundlix-eval native-data-temporal native-data-fixture.json
 
 The empty report records three unknowns, not three passes. The fixture is synthetic; the temporal view independently checks date-level publication compatibility. For a nonempty operator-capture file, provide its independently retained capture digest as the last argument. No command calls a model, accesses the network or proves live adoption.
 
+To see why a captured case did not qualify, run `fundlix-eval native-data --diagnose FILE.json [CAPTURE_SHA256]`. The usual report is unchanged. The diagnosis adds one fixed reason per case for the first decisive check: an absent trace is unknown (`trace-not-recorded`); a complete trace containing the wrong source fails (`wrong-source`); a complete valid trace with no original stays unknown (`original-not-recorded`). A matched citation is not an independent proof of execution. The reasons describe this frozen plan, not all problems in the file. They do not echo original answers, identifiers, or source values. The same capture-pin rules apply.
+
 When auditing a saved `lookup` or `missing` attempt, compare it with the **original JSON response body** of Fundlix's `GET /api/conversations/:id/messages/:id/sources`:
 
 ```sh

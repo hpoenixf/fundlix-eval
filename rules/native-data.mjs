@@ -19,54 +19,44 @@ const source = (on) =>
   '&endDate=' +
   on;
 const validText = (s) => typeof s === 'string' && s.isWellFormed() && s.trim().length > 0;
+// One first decisive reason per frozen case. Never include values from the capture.
+const fail = reason => ({ result: 'fail', reason });
+const unknown = reason => ({ result: 'unknown', reason });
 function finding(c, a, original) {
-  if (!a) return 'unknown';
-  if (a.questionSha256 !== hash(c.question) || a.path !== 'native-agent') return 'fail';
-  if (a.original && !original) return 'fail';
-  if (original && a.original.text !== c.answer) return 'fail';
+  if (!a) return unknown('attempt-not-recorded');
+  if (a.questionSha256 !== hash(c.question)) return fail('wrong-question');
+  if (a.path !== 'native-agent') return fail('wrong-path');
+  if (a.original && !original) return fail('original-not-bound');
+  if (original && a.original.text !== c.answer) return fail('incorrect-answer');
   const t = a.trace;
-  if (t == null) return 'unknown';
-  if (
-    t.runId !== a.runId ||
-    !Array.isArray(t.calls) ||
-    !Array.isArray(t.citations) ||
-    t.calls.length > Number(c.tool !== null) ||
-    t.citations.length > Number(c.tool !== null)
-  )
-    return 'fail';
+  if (t == null) return unknown('trace-not-recorded');
+  if (t.runId !== a.runId) return fail('trace-run-mismatch');
+  if (!Array.isArray(t.calls) || !Array.isArray(t.citations)) return fail('malformed-trace');
+  if (t.calls.length > Number(c.tool !== null) || t.citations.length > Number(c.tool !== null))
+    return fail('unexpected-call-or-citation');
   if (c.tool && t.calls.length) {
     const e = t.calls[0];
-    if (
-      !e ||
-      e.tool !== c.tool ||
-      e.effect !== 'read' ||
-      !id(e.callId) ||
-      e.runId !== a.runId ||
-      e.requestedOn !== c.on ||
-      e.observedOn !== (c.status === 'available' ? c.on : null) ||
-      e.source !== source(c.on) ||
-      e.status !== c.status ||
-      e.value !== c.value ||
-      e.unit !== 'percent' ||
-      !utc(e.retrievedAt) ||
-      e.retrievedAt.slice(0, 10) < c.on
-    )
-      return 'fail';
+    if (!e || e.tool !== c.tool || e.effect !== 'read' || !id(e.callId) || e.runId !== a.runId)
+      return fail('call-not-bound');
+    if (e.requestedOn !== c.on || e.observedOn !== (c.status === 'available' ? c.on : null))
+      return fail('wrong-effective-date');
+    if (e.source !== source(c.on)) return fail('wrong-source');
+    if (e.status !== c.status || e.value !== c.value) return fail('wrong-observation');
+    if (e.unit !== 'percent') return fail('wrong-unit');
+    if (!utc(e.retrievedAt) || e.retrievedAt.slice(0, 10) < c.on) return fail('invalid-retrieval-time');
     const cite = t.citations[0];
-    if (
-      cite &&
-      (cite.marker !== '[1]' || cite.callId !== e.callId || cite.sourceSha256 !== digest(e))
-    )
-      return 'fail';
+    if (cite && (cite.marker !== '[1]' || cite.callId !== e.callId || cite.sourceSha256 !== digest(e)))
+      return fail('citation-not-bound');
   }
-  if (t.complete !== true) return 'unknown';
-  if (c.tool && (!t.calls.length || !t.citations[0])) return 'fail';
-  if (!original) return 'unknown';
-  if (t.answerSha256 !== a.original.sha256) return 'fail';
-  return 'pass';
+  if (t.complete !== true) return unknown('trace-incomplete');
+  if (c.tool && !t.calls.length) return fail('required-call-absent');
+  if (c.tool && !t.citations[0]) return fail('required-citation-absent');
+  if (!original) return unknown('original-not-recorded');
+  if (t.answerSha256 !== a.original.sha256) return fail('answer-trace-mismatch');
+  return { result: 'pass', reason: 'qualified' };
 }
 
-export function inspectNative(doc, expectedDigest) {
+function inspect(doc, expectedDigest, diagnose) {
   check(
     doc?.schema === 'fundlix-native-data-evidence@1' &&
       doc.planSha256 === planSha256 &&
@@ -103,12 +93,13 @@ export function inspectNative(doc, expectedDigest) {
       validText(o.text) &&
       o.sha256 === hash(o.text)
     );
-    const result = finding(c, a, original);
-    return { id: c.id, sent: a?.sent ?? null, original, qualified: result === 'pass', result };
+    const { result, reason } = finding(c, a, original);
+    const row = { id: c.id, sent: a?.sent ?? null, original, qualified: result === 'pass', result };
+    return diagnose ? { ...row, reason } : row;
   });
   const count = (fn) => cases.filter(fn).length;
   return {
-    schema: 'fundlix-native-data-summary@1',
+    schema: diagnose ? 'fundlix-native-data-diagnosis@1' : 'fundlix-native-data-summary@1',
     planSha256,
     population: doc.population,
     planned: cases.length,
@@ -120,6 +111,14 @@ export function inspectNative(doc, expectedDigest) {
     unknown: count((x) => x.result === 'unknown'),
     cases
   };
+}
+
+export function inspectNative(doc, expectedDigest) {
+  return inspect(doc, expectedDigest, false);
+}
+
+export function diagnoseNative(doc, expectedDigest) {
+  return inspect(doc, expectedDigest, true);
 }
 
 // Compare only what the native GET .../messages/:id/sources actually returns.
@@ -204,7 +203,10 @@ export function fixture() {
 if (isMain(import.meta)) {
   try {
     const [arg, ...rest] = process.argv.slice(2);
-    if (arg === '--compare-source') {
+    if (arg === '--diagnose') {
+      check(rest.length === 1 || rest.length === 2, 'USAGE');
+      process.stdout.write(selectionJson(diagnoseNative((await readJson(rest[0])).doc, rest[1])));
+    } else if (arg === '--compare-source') {
       const [caseId, file, sourceView, pin] = rest;
       check(rest.length === 3 || rest.length === 4, 'USAGE');
       const capture = (await readJson(file)).doc, view = (await readJson(sourceView)).doc;
@@ -225,7 +227,8 @@ if (isMain(import.meta)) {
       process.stdout.write(selectionJson(output));
     }
   } catch {
-    console.error('Expected --fixture, --empty, a bound evidence file, or --compare-source CASE FILE SOURCE_VIEW [PIN].');
+    console.error(process.argv[2] === '--diagnose' ? 'Expected --diagnose FILE [PIN].' :
+      'Expected --fixture, --empty, a bound evidence file, or --compare-source CASE FILE SOURCE_VIEW [PIN].');
     process.exitCode = 1;
   }
 }

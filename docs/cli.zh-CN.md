@@ -24,6 +24,8 @@ npx fundlix-eval native-data-temporal native-data-fixture.json
 
 空报告记录三题未知，不是三题通过。内置样例是合成证据；日期检查独立判断发布日期是否相容。对非空的实际采集文件，必须在最后一个参数提供独立留存的采集摘要。命令不调用模型、不访问网络，也不证明真实采用。
 
+想知道哪一环缺证据，运行 `fundlix-eval native-data --diagnose FILE.json [CAPTURE_SHA256]`。原评分输出不变。每题只显示本次判定遇到的第一个原因：没有轨迹为未知（`trace-not-recorded`），已记录的来源错了则失败（`wrong-source`），完整轨迹正确但没拿到原答仍为未知（`original-not-recorded`）。只给固定原因码，不回显原答、运行标识或来源值，也不代替来源比对或执行证明。实际采集的摘要要求不变。
+
 核对 `lookup` 或 `missing` 的采集记录时，可以直接与 Fundlix 的 `GET /api/conversations/:id/messages/:id/sources` 返回的**原始 JSON 响应体**比对：
 
 ```sh

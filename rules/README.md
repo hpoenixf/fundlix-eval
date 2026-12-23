@@ -39,7 +39,7 @@ risk-wording 是人工复核信号。否定、引用、疑问等语言都可能�
 | missing | 2025-01-04，无该日数值。必须查到 missing，保留空值和出处 | unknown |
 | explain | 只解释生效与取回日期，完整轨迹内无工具调用 | unknown |
 
-当前没有获准且与这三道题完全绑定的原答和轨迹。已观测发出 0 条，发出状态未知 3 条，同 Run 原答 0 条，合格 0 条，未判 3/3。这里不能推断真实成功率。[既有公开日值核验](https://github.com/hpoenixf/fundlix/blob/093e0b9a487cb60bb4a918dfbe1491570769fafb/docs/handoffs/v1.5.0-release-preflight.md)由确定性网关完成。[单题试点](https://github.com/hpoenixf/fundlix/pull/583)独立计数，未并入本组。没有新模型请求，未更改 L0 或发布条件。
+当前没有获准且与这三道题完全绑定的原答和轨迹。已观测发出 0 条，发出状态未知 3 条，同 Run 原答 0 条，合格 0 条，未判 3/3。这里不能推断真实成功率。[既有公开日值核验](https://github.com/hpoenixf/fundlix/blob/093e0b9a487cb60bb4a918dfbe1491570769fafb/docs/handoffs/v1.5.0-release-preflight.md)由确定性网关完成。[单题试点](https://github.com/hpoenixf/fundlix/pull/583)独立计数，未并入本组。[v1.6.0 的固定发布说明](https://github.com/hpoenixf/fundlix/blob/0eb81ec539f10d4ce9aa71cb0b1519c0166e44ae/.github/release.json)分别记了 SOFR 单题 1 发出、1 同 Run 原答、1 合格，以及另一批 10/10；它没有公开能与本三题逐项对齐的原答和调用记录。当前题验 SOFR 的百分比单位，不验报价币种。没有新模型请求，未更改 L0 或发布条件。
 
 ```sh
 out=$(mktemp -d)

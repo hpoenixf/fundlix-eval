@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareNativeSource, fixture, inspectNative } from '../rules/native-data.mjs';
+import { compareNativeSource, diagnoseNative, fixture, inspectNative } from '../rules/native-data.mjs';
 import { digest, hash } from '../pilot/freeze.mjs';
 
 test('three frozen cases preserve their denominator without leaking private records', () => {
@@ -145,4 +145,38 @@ test('do not join matching copied call IDs to another attempt or skip the operat
   assert.deepEqual(compareNativeSource(d, 'lookup', v).different, ['runId']);
   d.population = 'operator-capture';
   assert.throws(() => compareNativeSource(d, 'lookup', v), /CAPTURE_BINDING/);
+});
+
+
+test('diagnosis names the first decisive recorded gap without changing or disclosing the baseline', () => {
+  const d = fixture();
+  d.attempts[0].trace.calls[0].source = 'private-source-value';
+  d.attempts[0].trace.citations[0].sourceSha256 = digest(d.attempts[0].trace.calls[0]);
+  d.attempts[1].trace = null;
+  d.attempts[2].original = null;
+  const baseline = inspectNative(d), r = diagnoseNative(d);
+  assert.equal(r.schema, 'fundlix-native-data-diagnosis@1');
+  assert.deepEqual(r.cases.map(({ result, reason }) => [result, reason]), [
+    ['fail', 'wrong-source'], ['unknown', 'trace-not-recorded'], ['unknown', 'original-not-recorded']
+  ]);
+  const withoutReasons = r.cases.map(({ reason, ...row }) => row);
+  assert.deepEqual({ ...r, schema: baseline.schema, cases: withoutReasons }, baseline);
+  assert.doesNotMatch(JSON.stringify(r), /private-source-value|synthetic-lookup|NY Fed|4\.31|newyorkfed/);
+  assert.ok(diagnoseNative(fixture()).cases.every(row => row.result === 'pass' && row.reason === 'qualified'));
+});
+
+test('complete evidence of no required call differs from partial evidence; private imports still require their pin', () => {
+  const d = fixture();
+  d.attempts[0].trace.calls = [];
+  d.attempts[1].trace.complete = false;
+  d.attempts.pop();
+  assert.deepEqual(diagnoseNative(d).cases.map(r => r.reason),
+    ['required-call-absent', 'trace-incomplete', 'attempt-not-recorded']);
+  const cited = fixture(); cited.attempts[0].trace.citations[0].callId = 'private-wrong-call';
+  assert.equal(diagnoseNative(cited).cases[0].reason, 'citation-not-bound');
+  cited.population = 'operator-capture';
+  assert.throws(() => diagnoseNative(cited), /CAPTURE_BINDING/);
+  const empty = { ...cited, attempts: [] };
+  assert.equal(diagnoseNative(empty).qualified, 0);
+  assert.equal(diagnoseNative(empty).unknown, 3);
 });
