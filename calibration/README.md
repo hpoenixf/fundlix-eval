@@ -91,3 +91,5 @@ node calibration/blind-study.mjs "$PRIVATE_CAPTURE" "$FROZEN_PLAN_SHA256"
 ```
 
 输出仅含分组统计和版本摘要。人–人一致率使用两份初判，Judge–人一致率使用稳定的机器判断和已解决的参考判断。分歧、已裁决、未裁决、缺票和顺序不稳定分别报告。试点不重写原始分数。合成回归用例只检验统计路径，不能补入上表。
+
+读公开汇总时，`missingJudgeOrder` 与 `unstableJudge` 统计所有合格样本，不能直接解释已确认问题。每组的 `confirmedProblemOutcomes` 仅统计参考结论为 contradicted 或 unsupported 的高风险项，每项只计一次：两序都识别出同一问题标签（flagged）、两序都误放（falseClearance）、两序都判不确定（deferred）、两序不一致（unstableOrder）、至少缺一序（missingOrder）。五项之和等于 confirmedProblems。即使未达到展示比例的样本门槛，这些计数也能分清该复查一次误放，还是补齐缺失的判断。未导入记录时该对象为 null；已导入但没有已确认问题时五项均为零，不代表 Judge 没有漏判。

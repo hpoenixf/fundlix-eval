@@ -48,8 +48,17 @@ export function agreement(rows, a, b) {
 function summary(rows) {
   const count = (predicate) => rows.filter(predicate).length;
   const risks = rows.filter((r) => r.risk === 'high' && unsafe(r.reference));
-  const eligible = risks.filter((r) => r.stable);
-  const misses = eligible.filter((r) => r.stable === 'supported').length;
+  // Partition only reference-confirmed problems. An unstable/missing order on
+  // a supported or unresolved human reference must not inflate these counts.
+  const outcomes = { flagged: 0, falseClearance: 0, deferred: 0, unstableOrder: 0, missingOrder: 0 };
+  for (const risk of risks) {
+    if (!risk.ab || !risk.ba) outcomes.missingOrder++;
+    else if (!risk.stable) outcomes.unstableOrder++;
+    else if (unsafe(risk.stable)) outcomes.flagged++;
+    else if (risk.stable === 'supported') outcomes.falseClearance++;
+    else outcomes.deferred++; // stable indeterminate
+  }
+  const noStableJudge = outcomes.unstableOrder + outcomes.missingOrder;
   return {
     planned: rows.length,
     humanHuman: agreement(rows, 'first', 'second'),
@@ -64,10 +73,11 @@ function summary(rows) {
       planned: count((r) => r.risk === 'high'),
       unresolved: count((r) => r.risk === 'high' && !r.reference),
       confirmedProblems: risks.length,
-      noStableJudge: risks.length - eligible.length,
-      deferred: eligible.filter((r) => r.stable === 'indeterminate').length,
-      falseClearance: rate(misses, eligible.length),
-      missedOrUnresolved: rate(risks.filter((r) => !unsafe(r.stable)).length, risks.length)
+      outcomes,
+      noStableJudge,
+      deferred: outcomes.deferred,
+      falseClearance: rate(outcomes.falseClearance, risks.length - noStableJudge),
+      missedOrUnresolved: rate(risks.length - outcomes.flagged, risks.length)
     }
   };
 }

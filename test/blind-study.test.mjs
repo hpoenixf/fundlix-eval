@@ -118,3 +118,34 @@ test('blindness, pinned policy, distinct people, split and independent samples a
   c.plan.judge.modelRevision = 'new';
   assert.throws(() => blindSummary(c, pin), /WRONG_FREEZE/);
 });
+
+test('confirmed human problems distinguish a missed risk, a deferral and incomplete order evidence', () => {
+  const c = sample();
+  // These two captures have the same number of eligible and confirmed cases, stable
+  // problems, false clearances, missing orders and order disagreements overall.
+  // Swap which of two cases has the missing order: only one is a confirmed problem.
+  const [cleared, deferred, unstable, missing, notAProblem] = c.votes.items.slice(2);
+  cleared.ab = cleared.ba = 'supported';
+  deferred.ab = deferred.ba = 'indeterminate';
+  unstable.ba = 'supported';
+  missing.ba = null;
+  notAProblem.first = notAProblem.second = 'supported';
+  notAProblem.ba = 'supported';
+  const first = blindSummary(c, digest(c.plan)).holdout;
+  const expected = { flagged: 1, falseClearance: 1, deferred: 1, unstableOrder: 1, missingOrder: 1 };
+  assert.deepEqual(first.confirmedProblemOutcomes, expected);
+  assert.equal(Object.values(expected).reduce((a, b) => a + b, 0), first.confirmedProblems);
+  assert.equal(first.falseClearance, null); // preserve the pre-registered minimum
+  assert.equal(first.reviewRequired, true); // an observed false clearance still needs review
+  [missing.ba, notAProblem.ba] = [notAProblem.ba, missing.ba];
+  const second = blindSummary(c, digest(c.plan)).holdout;
+  assert.equal(second.missingJudgeOrder, first.missingJudgeOrder);
+  assert.equal(second.unstableJudge, first.unstableJudge);
+  assert.equal(second.stableProblems, first.stableProblems);
+  assert.deepEqual(second.confirmedProblemOutcomes, { ...expected, unstableOrder: 2, missingOrder: 0 });
+  assert.equal(blindSummary().holdout.confirmedProblemOutcomes, null);
+  c.votes.items = [];
+  assert.deepEqual(blindSummary(c, digest(c.plan)).holdout.confirmedProblemOutcomes, {
+    flagged: 0, falseClearance: 0, deferred: 0, unstableOrder: 0, missingOrder: 0
+  });
+});

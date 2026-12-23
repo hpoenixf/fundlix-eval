@@ -36,6 +36,7 @@ function splitCounts(name, report) {
     humanHuman: count?.humanHuman.agreement ?? null,
     judgeHuman: count?.referenceJudge.agreement ?? null,
     confirmedProblems: count?.highRisk.confirmedProblems ?? 0,
+    confirmedProblemOutcomes: count?.highRisk.outcomes ?? null,
     stableProblems: falseClearance?.denominator ?? 0,
     falseClearances: falseClearance?.numerator ?? 0,
     reviewRequired:
