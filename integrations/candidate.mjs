@@ -85,20 +85,48 @@ export async function grade(dir, index, frozen) {
   return score;
 }
 
-export function counts(rows) {
-  return {
-    planned: 10,
+// The original @2 local pilot retains its strict 10/10 rule. New plans
+// already freeze their release threshold in the host planner; consume it here.
+// Host prepare-native runs verifyPlan (including unique case IDs and groups)
+// before writing tasks; the local fingerprint subsequently binds their exact bytes.
+const legacyRule = Object.freeze({ planned: 10, minQualified: 10 });
+export function candidateRule(plan) {
+  if (plan?.schema === 'fundlix-release-preflight-plan@2') {
+    check(Array.isArray(plan.cases) && plan.cases.length === 10 &&
+      !['questionCount', 'minPassRateBps', 'minQualified', 'caseGroups'].some(k => Object.hasOwn(plan,k)),
+      'INVALID_BATCH_POLICY');
+    return legacyRule;
+  }
+  const { questionCount: planned, minQualified, minPassRateBps } = plan ?? {};
+  check(plan?.schema === 'fundlix-release-preflight-plan@3' &&
+    [10,20,30].includes(planned) && Array.isArray(plan.cases) && plan.cases.length === planned &&
+    Number.isInteger(minPassRateBps) && minPassRateBps >= 9000 && minPassRateBps <= 10000 &&
+    minQualified === Math.ceil(planned * minPassRateBps / 10000), 'INVALID_BATCH_POLICY');
+  return { planned, minQualified, minPassRateBps };
+}
+
+export function counts(rows, rule = legacyRule) {
+  const summary = {
+    planned: rule.planned,
     sent: rows.filter((r) => r.sent).length,
     retrieved: rows.filter((r) => r.score).length,
     passed: rows.filter((r) => r.score?.verdict === 'pass').length
   };
+  if (rule.minPassRateBps !== undefined) Object.assign(summary, {
+    minQualified: rule.minQualified,
+    minPassRateBps: rule.minPassRateBps,
+    blocked: rows.filter(r => r.score?.verdict === 'blocked').length,
+    unscored: rows.filter(r => r.score?.verdict === 'unscored').length
+  });
+  return summary;
 }
 
-export function gateExit(summary, enabled = false) {
-  return enabled &&
-    (summary.planned !== 10 || summary.sent !== 10 || summary.retrieved !== 10 || summary.passed !== 10)
-    ? 1
-    : 0;
+export function gateExit(summary, enabled = false, rule = legacyRule) {
+  return enabled && (!summary || summary.planned !== rule.planned || summary.sent !== rule.planned ||
+    summary.retrieved !== rule.planned || !Number.isInteger(summary.passed) ||
+    summary.passed < rule.minQualified || summary.passed > rule.planned ||
+    (rule.minPassRateBps !== undefined && (summary.minQualified !== rule.minQualified ||
+      summary.minPassRateBps !== rule.minPassRateBps || summary.blocked !== 0 || summary.unscored !== 0))) ? 1 : 0;
 }
 
 export async function main([mode, checkout, example, ...flags]) {
@@ -196,7 +224,8 @@ export async function main([mode, checkout, example, ...flags]) {
     );
   verify();
   const { tasks } = json(join(batch, 'tasks.json'));
-  check(tasks.length === 10, 'INVALID_BATCH');
+  const rule = candidateRule(json(join(dir, 'plan.json')));
+  check(Array.isArray(tasks) && tasks.length === rule.planned, 'INVALID_BATCH');
   const rows = [];
   const next = tasks.findIndex((t) => !existsSync(join(dir, t.caseId + '.attempt')));
   for (const [i, t] of tasks.entries()) {
@@ -273,13 +302,13 @@ export async function main([mode, checkout, example, ...flags]) {
     }
     verify();
     rows.push({ sent: !!score || existsSync(marker('sent')), score });
-    if (active && mode === 'all' && i < 9) console.log(JSON.stringify(counts(rows)));
+    if (active && mode === 'all' && i < rule.planned - 1) console.log(JSON.stringify(counts(rows, rule)));
   }
   candidate();
   verify();
-  const summary = counts(rows);
+  const summary = counts(rows, rule);
   console.log(JSON.stringify(summary));
-  return gateExit(summary, flags.length > 0);
+  return gateExit(summary, flags.length > 0, rule);
 }
 
 if (isMain(import.meta)) {

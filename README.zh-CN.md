@@ -128,4 +128,4 @@ fixtures=./node_modules/@fundlix/eval/examples/native
 
 ### 可选的候选版本真测
 
-安装 npm 包后，使用 Node 24 或更高版本，按[候选版本操作指南](docs/candidate.md)冻结十题，先跑一题，再逐题取回同一 Run 的原答并评分。已有示例批次可用 `npx fundlix-eval candidate status "$repo" --example` 查看。只有 `first`、`next`、`all` 会请求模型。发布门禁默认关闭。
+安装 npm 包后，使用 Node 24 或更高版本，按[候选版本操作指南](docs/candidate.md)冻结题组（旧示例十题；新计划按 10/20/30 题及冻结通过率），先跑一题，再逐题取回同一 Run 的原答并评分。已有示例批次可用 `npx fundlix-eval candidate status "$repo" --example` 查看。只有 `first`、`next`、`all` 会请求模型。发布门禁默认关闭。
