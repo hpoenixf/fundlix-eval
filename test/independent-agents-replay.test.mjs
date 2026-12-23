@@ -41,10 +41,12 @@ const response = await fetch(url, {
 if (!response.ok) throw new Error('fixture response failed');
 const answer = (await response.json()).choices[0].message.content;
 if (opencode) {
+  const earlyStop = file.includes('early-stop') && basename(process.cwd()).endsWith('-negative');
+  if (earlyStop) console.log(JSON.stringify({ type: 'step_finish', part: { reason: 'stop' } }));
   console.log(JSON.stringify({ type: 'text', part: { text: answer } }));
-  if (!(file.includes('fault') && basename(process.cwd()).endsWith('-negative')))
+  if (!earlyStop && !(file.includes('fault') && basename(process.cwd()).endsWith('-negative')))
     console.log(JSON.stringify({ type: 'step_finish', part: { reason: 'stop' } }));
-  else console.error('synthetic-not-for-receipt');
+  else if (!earlyStop) console.error('synthetic-not-for-receipt');
 } else if (pi) {
   console.log(JSON.stringify({type:'message_end',message:{role:'user',content:question}}));
   if (file.includes('drift')) console.log(JSON.stringify({type:'tool_execution_start'}));
@@ -73,12 +75,12 @@ with patch.object(subprocess, 'run', side_effect=inject_timeout):
     runpy.run_path(script, run_name='__main__')
 `;
 
-async function replay(t, { inject = false, missingAider = false, preflight = false, prerelease = false, wrongScorer = false, usePi = false, piDrift = false } = {}) {
+async function replay(t, { inject = false, missingAider = false, preflight = false, prerelease = false, wrongScorer = false, usePi = false, piDrift = false, earlyStop = false } = {}) {
   const root = await mkdtemp(join(here, '.independent-agent-replay-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const examples = join(here, '..', 'examples', 'independent-agents');
   const entry = join(root, 'replay.py');
-  const opencode = join(root, inject ? 'opencode-fault.mjs' : prerelease ? 'opencode-prerelease.mjs' : 'opencode.mjs');
+  const opencode = join(root, inject ? 'opencode-fault.mjs' : earlyStop ? 'opencode-early-stop.mjs' : prerelease ? 'opencode-prerelease.mjs' : 'opencode.mjs');
   const aider = join(root, usePi ? (piDrift ? 'pi-drift.mjs' : 'pi.mjs') : 'aider.mjs');
   const wrapper = join(root, 'inject-timeout.py');
   const core = join(root, 'node_modules', '@fundlix', 'eval');
@@ -146,6 +148,12 @@ test('the real replay entry preserves successes, known failed capture, and unkno
       assert.equal(row.answerSha256, null);
       assert.deepEqual(row.eval, { verdict: 'unscored', points: null, maximum: null });
     }
+    const reordered = await replay(t, { earlyStop: true });
+    assert.equal(reordered.code, 1);
+    assert.equal(reordered.rows[1].nativeExit, 0);
+    assert.equal(reordered.rows[1].failureCode, 'CAPTURE_FAILED');
+    assert.equal(reordered.rows[1].answerSha256, null);
+    assert.equal(reordered.rows[1].eval.verdict, 'unscored');
   });
 
 test('the real replay entry records a missing second CLI without deleting the first CLI receipts',

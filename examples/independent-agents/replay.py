@@ -27,11 +27,13 @@ def capture_opencode(stdout):
     events = [json.loads(line) for line in stdout.splitlines() if line.strip()]
     if any(event.get('type') == 'error' for event in events):
         raise RuntimeError('OpenCode emitted an error event')
-    text = [event['part']['text'] for event in events if event.get('type') == 'text']
-    finishes = [event['part'].get('reason') for event in events if event.get('type') == 'step_finish']
-    if len(text) != 1 or finishes != ['stop'] or not ANSWER.fullmatch(text[0]):
+    parts = [event for event in events if event.get('type') in ('text', 'step_finish')]
+    if [event['type'] for event in parts] != ['text', 'step_finish']:
         raise RuntimeError('OpenCode text/terminal event contract did not match')
-    return text[0]
+    answer = parts[0]['part']['text']
+    if parts[1]['part'].get('reason') != 'stop' or not ANSWER.fullmatch(answer):
+        raise RuntimeError('OpenCode text/terminal event contract did not match')
+    return answer
 
 
 def capture_aider(stdout):
