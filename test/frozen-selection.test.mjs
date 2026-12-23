@@ -83,6 +83,24 @@ test('same frozen manifest pairs scored native reports and similarly rebound v2 
   assert.doesNotMatch(JSON.stringify(paired),/reportSha256|answerSha256|published-answer|prompt|runId/i);
   assert.notEqual((await load(join(l.outputDirectory,'provenance.json'))).manifestSha256,
     (await load(join(r.outputDirectory,'provenance.json'))).manifestSha256);
+  // A rewritten result digest cannot make internally inconsistent scoring
+  // evidence into an independent pass in the installed batch pair consumer.
+  const resultPath=join(l.outputDirectory,'result.json'), proofPath=join(l.outputDirectory,'provenance.json');
+  const raw=await readFile(resultPath), proof=await readFile(proofPath);
+  const altered=JSON.parse(raw), row=altered.results.find(r=>r.verdict==='fail');
+  assert.equal(row.criteria[0].status,'not-met');
+  row.points=row.passPoints; row.verdict='pass';
+  altered.summary.fail--; altered.summary.pass++;
+  const mutated=JSON.stringify(altered,null,2)+'\n';
+  try {
+    await writeFile(resultPath,mutated);
+    await writeFile(proofPath,JSON.stringify({...JSON.parse(proof),resultSha256:hash(mutated)}));
+    await assert.rejects(node(cli,'pair',l.outputDirectory,r.outputDirectory),e=>
+      e.stderr.trim().endsWith('INVALID_OR_UNBOUND_SCORE') && e.stdout==='');
+  } finally {
+    await writeFile(resultPath,raw); await writeFile(proofPath,proof);
+  }
+  assert.deepEqual(await output('pair',l.outputDirectory,r.outputDirectory),paired);
   const lr=await output('regrade',a.batch), rr=await output('regrade',b.batch);
   const replay=await output('pair',lr.outputDirectory,rr.outputDirectory);
   assert.deepEqual([replay.left.pass,replay.right.pass],[1,1]);

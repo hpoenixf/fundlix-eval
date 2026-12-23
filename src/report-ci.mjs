@@ -63,6 +63,11 @@ function project(report) {
   return { rows, count, reasons };
 }
 
+// Validate saved result structure without rendering or exposing source text.
+export function validateResult(report) {
+  project(report);
+}
+
 export function toCiReport(report, format) {
   const { rows, count, reasons } = project(report);
   // Only allowlisted identifiers, fixed status labels and numbers enter either format.

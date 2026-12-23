@@ -11,6 +11,7 @@ import { scoreFundlix } from './score-fundlix.mjs';
 import { freezeSelection, pairFrozen, selectionJson } from './frozen-selection.mjs';
 import { matrixMarkdown, planMatrix } from './comparison-matrix.mjs';
 import { readJson } from './native-report-adapter.mjs';
+import { validateResult } from './report-ci.mjs';
 
 const path = name => fileURLToPath(new URL(name, import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -159,6 +160,8 @@ async function main(args) {
     const readScore=async dir=>{
       const [{doc:result,sha256:resultSha256},{doc:provenance}]=await Promise.all(
         ['result.json','provenance.json'].map(name=>readJson(join(dir,name))));
+      try { validateResult(result); }
+      catch { throw Error('INVALID_OR_UNBOUND_SCORE'); }
       return {result,resultSha256,provenance};
     };
     const [left,right] = await Promise.all([readScore(base),readScore(manifestName)]);
