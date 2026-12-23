@@ -253,16 +253,31 @@ export function compare(input) {
   };
 }
 
+function pairOutcome(a, b) {
+  if (!a.answered || !b.answered) return 'unpaired';
+  return a.correct === b.correct ? 'ties' : a.correct ? 'offWins' : 'onWins';
+}
+
 function pairedCounts(off, on) {
   const tally = { offWins: 0, onWins: 0, ties: 0, unpaired: 0 };
-  off.rows.forEach((a, i) => {
-    const b = on.rows[i];
-    if (!a.answered || !b.answered) tally.unpaired++;
-    else if (a.correct === b.correct) tally.ties++;
-    else if (a.correct) tally.offWins++;
-    else tally.onWins++;
-  });
+  off.rows.forEach((a, i) => tally[pairOutcome(a, on.rows[i])]++);
   return tally;
+}
+
+// Sensitivity view only. Keep the full raw tally and do not select on ON recall or accuracy.
+function pairedRetrievalAudit(off, on) {
+  const eligibleTally = { offWins: 0, onWins: 0, ties: 0 };
+  const counts = { eligible: 0, unpaired: 0, offRetrieved: 0, retrievalUnknown: 0 };
+  const rows = off.rows.map((a, i) => {
+    const b = on.rows[i], outcome = pairOutcome(a, b);
+    let status;
+    if (outcome === 'unpaired') { status = 'unpaired'; counts.unpaired++; }
+    else if (a.inappropriateRetrieval === true) { status = 'off-retrieved'; counts.offRetrieved++; }
+    else if (!a.knownRetrieval || !b.knownRetrieval) { status = 'retrieval-unknown'; counts.retrievalUnknown++; }
+    else { status = 'eligible'; counts.eligible++; eligibleTally[outcome]++; }
+    return { id: a.id, status };
+  });
+  return { planned: rows.length, ...counts, eligibleTally, rows };
 }
 
 // Compare like with like: never subtract independent medians or fill a missing bill.
@@ -348,7 +363,8 @@ export function gradeCapture(frozen, evidence) {
   const off = arm('off'), on = arm('on');
   return { schema: 'fundlix-memory-capture-report@1', population: frozen.config.population,
     suiteSha256, planSha256: digest(frozen), evidenceSha256: digest(evidence),
-    off, on, tally: pairedCounts(off, on), pairedResources: pairedResources(off, on) };
+    off, on, tally: pairedCounts(off, on), pairedResources: pairedResources(off, on),
+    pairedRetrievalAudit: pairedRetrievalAudit(off, on) };
 }
 
 if (isMain(import.meta)) {

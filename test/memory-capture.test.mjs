@@ -144,3 +144,37 @@ test('no matched measurement is unknown, while measured zero remains a real delt
   assert.deepEqual(zero.latencyMs, {observedPairs:1,p50Delta:0});
   assert.deepEqual(zero.costMicrosUsd, {observedPairs:1,sumDelta:0});
 });
+
+test('separate contaminated or unobserved memory baselines from observed OFF/ON pairs', () => {
+  const [p, e] = fixture();
+  const observations = [
+    // OFF retrieves the correct answer despite being disabled; a raw OFF win is not a clean comparison.
+    ['before', ['a1'], 'AA', [], 'ABSTAIN', 'off-retrieved'],
+    // An observed empty or wrong ON result is a real treatment outcome, not an exclusion.
+    ['correction', [], 'ABSTAIN', [], 'AB', 'eligible'],
+    ['superseded', [], 'table', ['b2'], 'text', 'eligible'],
+    ['scoped', [], 'blue', [], 'blue', 'eligible'],
+    ['expired', null, 'ABSTAIN', [], 'ABSTAIN', 'retrieval-unknown'],
+    ['ambiguous', [], 'ABSTAIN', null, 'ABSTAIN', 'retrieval-unknown'],
+    ['absent', ['b2'], 'ABSTAIN', null, 'ABSTAIN', 'off-retrieved'],
+    ['isolation', ['a2'], 'AB', null, null, 'unpaired']
+  ];
+  e.attempts = observations.flatMap(([id, offIds, offAnswer, onIds, onAnswer]) =>
+    p.tickets.filter(t => t.id === id).map(({runId, mode, owner, day, promptSha256}) => {
+      const [retrieved, answer] = mode === 'off' ? [offIds, offAnswer] : [onIds, onAnswer];
+      return {runId, mode, owner, day, promptSha256, controls:p.config.controls, retrieved, answer,
+        status:answer === null ? 'timeout' : 'completed', answerSha256:answer === null ? null : hash(answer),
+        latencyMs:null, costMicrosUsd:null};
+    })).reverse();
+  const report = gradeCapture(p, e);
+  assert.deepEqual(report.tally, {offWins:2, onWins:1, ties:4, unpaired:3});
+  const audit = report.pairedRetrievalAudit;
+  assert.deepEqual(audit, {planned:10, eligible:3, unpaired:3, offRetrieved:2, retrievalUnknown:2,
+    eligibleTally:{offWins:1,onWins:1,ties:1},
+    rows:report.off.rows.map(({id}) => ({id, status:observations.find(([key]) => key === id)?.at(-1) ?? 'unpaired'}))});
+  assert.equal(audit.planned, audit.eligible + audit.unpaired + audit.offRetrieved + audit.retrievalUnknown);
+  assert.equal(audit.eligible, Object.values(audit.eligibleTally).reduce((a,b) => a+b, 0));
+  e.attempts = [];
+  const missing = gradeCapture(p, e).pairedRetrievalAudit;
+  assert.deepEqual([missing.planned, missing.eligible, missing.unpaired], [10, 0, 10]);
+});
