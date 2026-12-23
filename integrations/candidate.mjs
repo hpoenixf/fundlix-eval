@@ -1,7 +1,7 @@
 // Operator-only adapter. No imports from Fundlix or provider SDKs in the offline core.
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { renameSync, existsSync, mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -178,14 +178,18 @@ export async function inspectRun(dir,expected) {
     const state=proof.unverified?'unverified-capture':score?'scored':proof.readback&&proof.attempt?'no-scored-readback':proof.confirmed?'sent-awaiting-readback':
       proof.attempt?'send-unknown':submitted?'submitted':reserved?'submission-unconfirmed':'not-started';
     rows.push(proof);
-    slots.push({caseId:t.caseId,runId:t.runId,state,verdict:score?.verdict??null});
+    slots.push({caseId:t.caseId,runId:t.runId,state,verdict:score?.verdict??null,
+      ...(score?{evidence:{points:score.points,maximum:score.maximum,
+        reportSha256:score.source.reportSha256,answerSha256:score.source.answerSha256}}:{})});
   }
   verifyPin(dir,pin,expected);
   return {schema:'fundlix-eval-run-view@1',candidateSha:pin.candidateSha,frozenSha256:pin.frozen,
     summary:counts(rows,rule),slots};
 }
 
-export async function main([mode, checkout, example, ...flags], {signal}={}) {
+export async function main([mode, checkout, example, ...flags], {
+  signal, emit=value=>console.log(JSON.stringify(value)), expectedRequestSha, expectedFrozen
+}={}) {
   const ensureActive=()=>check(!signal?.aborted,'CANDIDATE_INTERRUPTED');
   ensureActive();
   check(
@@ -198,7 +202,9 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
   if (example === '--example') example = join(root, 'examples/release');
   const repo = realpathSync(checkout),
     request = resolve(example, 'request.json');
-  const { candidateSha, version } = json(request);
+  const requestBytes=readFileSync(request);
+  if (expectedRequestSha!==undefined) check(hash(requestBytes)===expectedRequestSha,'REQUEST_CHANGED');
+  const { candidateSha, version }=JSON.parse(requestBytes);
   check(
     typeof version === 'string' &&
       /^\d+\.\d+\.\d+$/.test(version) &&
@@ -208,7 +214,7 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
   );
   const parent = join(homedir(), '.fundlix-eval');
   if (mode !== 'inspect') mkdirSync(parent, { recursive: true, mode: 0o700 });
-  const dir = join(realpathSync(parent), version),
+  const dir = join(existsSync(parent)?realpathSync(parent):parent, version),
     batch = join(dir, 'batch'),
     project = join(dir, 'project');
   const clean = { PATH: process.env.PATH, HOME: homedir(), ...(mode==='inspect'?{GIT_OPTIONAL_LOCKS:'0'}:{}) };
@@ -252,6 +258,18 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
     return JSON.parse(stdout);
   };
   candidate();
+  // CLI and an authorized host UI must not concurrently mutate one operator run.
+  // Read-only inspect can return while the writer is running.
+  const writer=dir+'.writer';
+  if(mode==='inspect' && !existsSync(join(dir,'freeze.json')) && !existsSync(dir)){
+    emit({schema:'fundlix-eval-candidate-unfrozen@1',version,candidateSha,requestSha256:hash(requestBytes)});
+    return 0;
+  }
+  if(mode!=='inspect'){
+    try { mkdirSync(writer,{mode:0o700}); }
+    catch(e){ if(e.code==='EEXIST')throw Error('CANDIDATE_WRITER_BUSY'); throw e; }
+  }
+  try {
   if (mode === 'freeze') {
     check(!existsSync(dir), 'ALREADY_RESERVED');
     const bank = json(join(root, 'examples/native/v1.4-cli-cases-v2.json'));
@@ -271,6 +289,7 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
           book,
           ...tail
         ]);
+      check(hash(readFileSync(request))===hash(requestBytes),'REQUEST_CHANGED');
       writeFileSync(plan, runPlan('build'), { flag: 'wx', mode: 0o600 });
       runPlan('prepare-native', plan, batch, 'eval-' + randomUUID());
       const config = 'fixtures/research-cli-live-astra.json';
@@ -283,7 +302,7 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
       );
       save(join(dir, 'freeze.json'), {
         candidateSha,
-        request: hash(readFileSync(request)),
+        request: hash(requestBytes),
         frozen: fingerprint(dir)
       });
     } catch (error) {
@@ -294,10 +313,11 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
   }
   const expected = { candidateSha, requestPath:request };
   if (mode==='inspect') {
-    console.log(JSON.stringify(await inspectRun(dir,expected)));
+    emit(await inspectRun(dir,expected));
     return 0;
   }
   const pin = json(join(dir, 'freeze.json'));
+  if(expectedFrozen!==undefined) check(pin.frozen===expectedFrozen,'FROZEN_INPUT_CHANGED');
   const verify = () => verifyPin(dir,pin,expected);
   verify();
   const { tasks } = json(join(batch, 'tasks.json'));
@@ -376,14 +396,17 @@ export async function main([mode, checkout, example, ...flags], {signal}={}) {
     if (proof.unverified) console.error('UNSCORED', t.caseId);
     verify();
     rows.push(proof);
-    if (active && mode === 'all' && i < rule.planned - 1) console.log(JSON.stringify(counts(rows, rule)));
+    if (active && mode === 'all' && i < rule.planned - 1) emit(counts(rows,rule));
   }
   ensureActive();
   candidate();
   verify();
   const summary = counts(rows, rule);
-  console.log(JSON.stringify(summary));
+  emit(summary);
   return gateExit(summary, flags.length > 0, rule);
+  } finally {
+    if(mode!=='inspect')rmdirSync(writer);
+  }
 }
 
 export async function candidateCli(args) {

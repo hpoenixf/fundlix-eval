@@ -1,0 +1,57 @@
+const el=id=>document.getElementById(id);
+const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=text;return item;};
+const allowed=['first','next','all'];
+const labels={'not-started':'未执行',submitted:'已提交','submission-unconfirmed':'提交待核对','send-unknown':'发送未知 · 不重发','sent-awaiting-readback':'等待原答','no-scored-readback':'原答不可评分','unverified-capture':'证据未通过核对',scored:'已评分'};
+const verdict={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
+let current=null,busy=false,generation=0,timer;
+const message=(value,error=false)=>{el('message').textContent=value;el('message').dataset.error=String(error);};
+const route=()=> './api/targets/'+encodeURIComponent(el('target').value);
+async function request(path,options){
+  const result=await fetch(path,{...options,cache:'no-store',credentials:'same-origin'});
+  const value=await result.json();
+  if(!result.ok)throw Error(value.error||'读取失败');
+  return value;
+}
+function paint(){
+  const view=current?.view,unfrozen=view?.schema==='fundlix-eval-candidate-unfrozen@1',frozen=!!view&&!unfrozen;
+  el('freeze').hidden=!unfrozen;el('freeze').disabled=busy;
+  el('run').hidden=!frozen;el('report').hidden=!frozen;
+  el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?' · '+view.version:' · 冻结 SHA-256 '+view.frozenSha256):'';
+  el('prepare-hint').textContent=unfrozen?'冻结只准备题目和校验输入，不消耗模型额度。':'';
+  if(!frozen)return;
+  const met=el('metrics');met.replaceChildren();
+  for(const [key,label] of [['planned','冻结'],['sent','确认完成'],['retrieved','已取回证据'],['passed','通过'],['blocked','拦截'],['unscored','未评分']]){
+    if(view.summary[key]===undefined)continue;const box=node('div',label);box.className='metric';box.append(node('strong',view.summary[key]));met.append(box);
+  }
+  const list=el('rows');list.replaceChildren();
+  for(const row of view.slots){const details=document.createElement('details');details.append(node('summary',row.caseId+' · '+(labels[row.state]||row.state)+(row.verdict?' · '+verdict[row.verdict]:'')),node('p','原 Run ID：'+row.runId));
+    if(row.evidence)details.append(node('p','得分 '+(row.evidence.points??'—')+'/'+row.evidence.maximum),
+      node('p','原答摘要 SHA-256：'+row.evidence.answerSha256),
+      node('p','报告摘要 SHA-256：'+row.evidence.reportSha256));
+    list.append(details);}
+  const blocked=busy||current.working||!current.dispatchAvailable||!el('confirm').checked;
+  for(const action of allowed)el(action).disabled=blocked;
+  const threshold=view.summary.minQualified===undefined?'':'本轮至少 '+view.summary.minQualified+' 题通过（'+view.summary.minPassRateBps/100+'%），仍须满足原始证据与正式验收要求。';
+  el('execution').textContent=threshold+(current.dispatchAvailable?'通过主机已有预算与权限检查后方可执行。':'尚无已授权执行入口，可以冻结或查看 CLI 的原运行。');
+}
+async function refresh(){
+  const g=generation;if(!el('target').value)return;
+  try{const value=await request(route());if(g!==generation)return;current=value;paint();if(!busy)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);}
+  catch(e){if(g===generation&&!busy)message('暂时未取到运行回执：'+e.message,true);}
+}
+async function act(action){
+  if(!current||busy)return;
+  const g=generation,pin=current.view.frozenSha256||current.view.requestSha256;
+  busy=true;el('confirm').checked=false;el('target').disabled=true;paint();message('操作已发起，进度来自原账本。');
+  try{const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin})});
+    if(g===generation){current={...current,...result,working:result.accepted===true};message(result.accepted?'已由主机接纳；刷新进度只读原账本。':'已取得该次操作后的原账本回执。');}}
+  catch(e){message('未确认操作结果：'+e.message+'。只刷新原运行，不自动重发。',true);}
+  finally{busy=false;el('target').disabled=false;paint();refresh();}
+}
+el('target').onchange=()=>{generation++;current=null;el('confirm').checked=false;paint();refresh();};
+el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
+for(const action of allowed)el(action).onclick=()=>{if(el('confirm').checked)act(action);};
+el('export').onclick=()=>{if(!current?.view?.frozenSha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+try{const {targets}=await request('./api/targets');for(const target of targets)el('target').add(new Option(target.label,target.id));if(targets.length){await refresh();timer=setInterval(refresh,3000);}else message('尚无授权登记。');}
+catch(e){message('未取得授权候选：'+e.message,true);}
+window.addEventListener('pagehide',()=>clearInterval(timer));
