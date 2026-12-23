@@ -21,6 +21,7 @@ fundlix-eval report-ci RESULT.json junit|summary
 Offline native Data evidence (no model or network):
 fundlix-eval native-data --empty|--fixture
 fundlix-eval native-data FILE.json [CAPTURE_SHA256]
+fundlix-eval native-data --compare-source lookup|missing FILE.json SOURCE_VIEW.json [CAPTURE_SHA256]
 fundlix-eval native-data-temporal FILE.json [CAPTURE_SHA256]
 
 Finance pilot:

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fixture, inspectNative } from '../rules/native-data.mjs';
+import { compareNativeSource, fixture, inspectNative } from '../rules/native-data.mjs';
 import { digest, hash } from '../pilot/freeze.mjs';
 
 test('three frozen cases preserve their denominator without leaking private records', () => {
@@ -98,4 +98,51 @@ test('the casebook stays fixed and operator imports require an independent pin',
   assert.equal(inspectNative(d, pin).originals, 1);
   row.trace.complete = false;
   assert.throws(() => inspectNative(d, pin), /CAPTURE_BINDING/);
+});
+
+
+function sourceView(d, index = 0) {
+  const { effect, ...publicData } = d.attempts[index].trace.calls[0];
+  return { availability: publicData.status === 'available' ? 'available' : 'unavailable',
+    readSources: [], publicData };
+}
+
+test('compare the native source view without changing a grade or exporting private fields', () => {
+  const d = fixture();
+  for (const [index, id] of ['lookup', 'missing'].entries()) {
+    const v = sourceView(d, index);
+    v.messageId = 'private-message';
+    const r = compareNativeSource(d, id, v);
+    assert.deepEqual([r.comparison, r.baselineResult, r.different, r.missing], ['matched', 'pass', [], []]);
+    assert.doesNotMatch(JSON.stringify(r), /private-message|synthetic-lookup|newyorkfed|4\.31/);
+  }
+  const v = sourceView(d);
+  d.attempts[0].trace.citations = [];
+  assert.equal(compareNativeSource(d, 'lookup', v).baselineResult, 'fail');
+  assert.equal(compareNativeSource(d, 'lookup', v).comparison, 'matched');
+});
+
+test('native source disagreement, missing evidence, and known empty numeric fields are distinct', () => {
+  const d = fixture(), v = sourceView(d, 1);
+  const run = input => compareNativeSource(d, 'missing', input);
+  for (const field of Object.keys(v.publicData)) {
+    const wrong = structuredClone(v); wrong.publicData[field] = 'other';
+    assert.ok(run(wrong).different.includes(field), field);
+    const partial = structuredClone(v); delete partial.publicData[field];
+    assert.deepEqual([run(partial).comparison, run(partial).missing], ['unknown', [field]]);
+  }
+  assert.equal(run(null).comparison, 'unknown');
+  assert.equal(run({ availability: 'unavailable', readSources: [] }).comparison, 'unknown');
+  assert.deepEqual(run({ ...v, availability: 'available' }).different, ['availability']);
+  assert.equal(run(sourceView(d, 0)).comparison, 'mismatch');
+  assert.equal(compareNativeSource({ ...d, attempts: [] }, 'missing', v).comparison, 'unknown');
+  assert.throws(() => compareNativeSource(d, 'explain', v), /SOURCE_CASE/);
+  assert.throws(() => run({ publicData: v.publicData }), /SOURCE_VIEW/);
+});
+
+test('do not join matching copied call IDs to another attempt or skip the operator capture pin', () => {
+  const d = fixture(), v = sourceView(d); d.attempts[0].runId = 'other-run';
+  assert.deepEqual(compareNativeSource(d, 'lookup', v).different, ['runId']);
+  d.population = 'operator-capture';
+  assert.throws(() => compareNativeSource(d, 'lookup', v), /CAPTURE_BINDING/);
 });

@@ -24,6 +24,14 @@ npx fundlix-eval native-data-temporal native-data-fixture.json
 
 The empty report records three unknowns, not three passes. The fixture is synthetic; the temporal view independently checks date-level publication compatibility. For a nonempty operator-capture file, provide its independently retained capture digest as the last argument. No command calls a model, accesses the network or proves live adoption.
 
+When auditing a saved `lookup` or `missing` attempt, compare it with the **original JSON response body** of Fundlix's `GET /api/conversations/:id/messages/:id/sources`:
+
+```sh
+npx fundlix-eval native-data --compare-source lookup capture.json source-view.json CAPTURE_SHA256
+```
+
+The capture pin is required for nonempty operator captures; omit it for synthetic fixtures. A matching Run, call, source, dates, unit, value and status is a field comparison, not another pass. An unavailable view without `publicData` is unknown, not proof of a missing daily rate. The comparison neither authenticates the supplied file nor verifies the original answer, citation or absence of calls. Retain the original view privately; the output only names fields, not their values.
+
 ## Run it
 
 Node.js 22+:

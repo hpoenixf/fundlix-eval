@@ -52,6 +52,10 @@ try {
   const temporal = JSON.parse(cli('native-data-temporal', 'native-data-fixture.json'));
   assert.deepEqual([temporal.baselineCounts.qualified, temporal.qualified, temporal.population], [3, 3, 'synthetic']);
   assert.equal(temporal.cases.find(row => row.id === 'lookup').publicationDateCheck, 'date-compatible');
+  const { effect, ...publicData } = JSON.parse(nativeFixture).attempts[0].trace.calls[0];
+  writeFileSync(join(cwd, 'source-view.json'), JSON.stringify({ availability: 'available', readSources: [], publicData }), {flag:'wx'});
+  const compareSource = (...args) => cli('native-data', '--compare-source', 'lookup', ...args);
+  assert.equal(JSON.parse(compareSource('native-data-fixture.json', 'source-view.json')).comparison, 'matched');
   const unbound = JSON.parse(nativeFixture);
   unbound.population = 'operator-capture';
   writeFileSync(join(cwd, 'native-data-unbound.json'), JSON.stringify(unbound), {flag:'wx'});

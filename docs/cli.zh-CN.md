@@ -24,6 +24,14 @@ npx fundlix-eval native-data-temporal native-data-fixture.json
 
 空报告记录三题未知，不是三题通过。内置样例是合成证据；日期检查独立判断发布日期是否相容。对非空的实际采集文件，必须在最后一个参数提供独立留存的采集摘要。命令不调用模型、不访问网络，也不证明真实采用。
 
+核对 `lookup` 或 `missing` 的采集记录时，可以直接与 Fundlix 的 `GET /api/conversations/:id/messages/:id/sources` 返回的**原始 JSON 响应体**比对：
+
+```sh
+npx fundlix-eval native-data --compare-source lookup capture.json source-view.json CAPTURE_SHA256
+```
+
+非空真实采集必须提供独立留存的采集摘要，合成样例可省略。比对 Run、调用编号、来源、日期、单位、数值和状态；字段一致不等于新增一次通过。`unavailable` 但没有 `publicData` 时只能记未知，不算查到缺失日值。比对不能认证来源文件、原答、引用或证明从未调用。原始视图私下保留，输出只列不同或缺失的字段名，不回显字段值。
+
 ## 运行
 
 需要 Node.js 22 或以上版本，无需安装依赖：

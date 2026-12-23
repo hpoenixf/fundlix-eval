@@ -122,6 +122,42 @@ export function inspectNative(doc, expectedDigest) {
   };
 }
 
+// Compare only what the native GET .../messages/:id/sources actually returns.
+// The source view does not establish dispatch, effect, citations or original answer.
+const sourceFields = ['runId', 'callId', 'tool', 'source', 'requestedOn', 'observedOn',
+  'status', 'unit', 'value', 'retrievedAt'];
+const record = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+export function compareNativeSource(doc, caseId, view, capturePin) {
+  const baseline = inspectNative(doc, capturePin);
+  check(plan.cases.some(c => c.id === caseId && c.tool), 'SOURCE_CASE');
+  check(view === null || (record(view) && ['available', 'unavailable'].includes(view.availability)
+    && Array.isArray(view.readSources)), 'SOURCE_VIEW');
+  const evidence = view?.publicData;
+  check(evidence == null || record(evidence), 'SOURCE_VIEW');
+  const attempt = doc.attempts.find(row => row.id === caseId);
+  const trace = attempt?.trace;
+  const call = Array.isArray(trace?.calls) && trace.calls.length === 1 ? trace.calls[0] : null;
+  const different = [], missing = [];
+  let comparison = 'unknown';
+  if (record(call) && evidence) {
+    for (const field of sourceFields) {
+      if (!Object.hasOwn(call, field) || !Object.hasOwn(evidence, field)) missing.push(field);
+      else if (call[field] !== evidence[field] || (field === 'runId' &&
+        (evidence.runId !== attempt.runId || evidence.runId !== trace.runId))) different.push(field);
+    }
+    if (Object.hasOwn(evidence, 'status') &&
+        view.availability !== (evidence.status === 'available' ? 'available' : 'unavailable'))
+      different.push('availability');
+    comparison = different.length ? 'mismatch' : missing.length ? 'unknown' : 'matched';
+  }
+  return {
+    schema: 'fundlix-native-source-comparison@1', population: baseline.population, caseId,
+    baselineResult: baseline.cases.find(c => c.id === caseId).result,
+    comparison, different, missing
+  };
+}
+
 export function fixture() {
   return {
     schema: 'fundlix-native-data-evidence@1',
@@ -168,21 +204,28 @@ export function fixture() {
 if (isMain(import.meta)) {
   try {
     const [arg, ...rest] = process.argv.slice(2);
-    check(arg && rest.length <= 1 && (!arg.startsWith('--') || !rest.length), 'USAGE');
-    const output =
-      arg === '--fixture'
-        ? fixture()
-        : arg === '--empty'
-          ? inspectNative({
-              schema: 'fundlix-native-data-evidence@1',
-              population: 'operator-capture',
-              planSha256,
-              attempts: []
-            })
-          : inspectNative((await readJson(arg)).doc, rest[0]);
-    process.stdout.write(selectionJson(output));
+    if (arg === '--compare-source') {
+      const [caseId, file, sourceView, pin] = rest;
+      check(rest.length === 3 || rest.length === 4, 'USAGE');
+      const capture = (await readJson(file)).doc, view = (await readJson(sourceView)).doc;
+      process.stdout.write(selectionJson(compareNativeSource(capture, caseId, view, pin)));
+    } else {
+      check(arg && rest.length <= 1 && (!arg.startsWith('--') || !rest.length), 'USAGE');
+      const output =
+        arg === '--fixture'
+          ? fixture()
+          : arg === '--empty'
+            ? inspectNative({
+                schema: 'fundlix-native-data-evidence@1',
+                population: 'operator-capture',
+                planSha256,
+                attempts: []
+              })
+            : inspectNative((await readJson(arg)).doc, rest[0]);
+      process.stdout.write(selectionJson(output));
+    }
   } catch {
-    console.error('Expected --fixture, --empty, or a valid bound evidence file.');
+    console.error('Expected --fixture, --empty, a bound evidence file, or --compare-source CASE FILE SOURCE_VIEW [PIN].');
     process.exitCode = 1;
   }
 }
