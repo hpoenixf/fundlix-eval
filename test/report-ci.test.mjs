@@ -89,6 +89,28 @@ test('inconsistent or invalid results fail without partial output or local path'
   assert.throws(() => run('report-ci', file, 'junit'), rejects);
 });
 
+test('CI rejects contradictory criterion evidence rather than projecting a false green', () => {
+  const baseline = evaluate(cases, answers);
+  const original = toCiReport(baseline, 'junit');
+  const invalids = [
+    r => { r.results[1].points = 1; r.results[1].verdict = 'pass'; r.summary.fail--; r.summary.pass++; },
+    r => { r.results[1].criteria[0].status = 'met'; },
+    r => { r.results[0].criteria[0].maximum = 101; },
+    r => { r.results[0].criteria[0].points = -1; },
+    r => { delete r.results[0].criteria; },
+    r => { r.results[3].criteria[0].points = 0; },
+    r => { r.results[0].criteria.push(structuredClone(r.results[0].criteria[0])); },
+    r => { r.results[2].criteria[0].id = r.results[2].redLines[0].id; }
+  ];
+  for (const change of invalids) {
+    const report = structuredClone(baseline);
+    change(report);
+    for (const format of ['junit', 'summary'])
+      assert.throws(() => toCiReport(report, format), { message: 'INVALID_RESULT' });
+  }
+  assert.equal(toCiReport(baseline, 'junit'), original);
+});
+
 test('CI output rejects malformed UTF-8 even in evidence fields that would otherwise be omitted', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'fundlix-ci-invalid-encoding-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

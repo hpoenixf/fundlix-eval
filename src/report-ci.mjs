@@ -29,6 +29,20 @@ function project(report) {
     if (completed ? !Number.isSafeInteger(row.points) || row.points < 0 ||
       row.points > row.maximum : row.points !== null) invalid();
     const rules = new Set(), redLines = [];
+    if (!Array.isArray(row.criteria) || row.criteria.length < 1 || row.criteria.length > 200) invalid();
+    let criterionMaximum = 0, criterionPoints = 0;
+    for (const criterion of row.criteria) {
+      if (!validId(criterion?.id) || rules.has(criterion.id) ||
+          !Number.isSafeInteger(criterion.maximum) || criterion.maximum < 1 || criterion.maximum > 100) invalid();
+      rules.add(criterion.id);
+      criterionMaximum += criterion.maximum;
+      if (completed) {
+        if (!['met', 'not-met'].includes(criterion.status) ||
+            criterion.points !== (criterion.status === 'met' ? criterion.maximum : 0)) invalid();
+        criterionPoints += criterion.points;
+      } else if (criterion.status !== 'unassessed' || criterion.points !== null) invalid();
+    }
+    if (criterionMaximum !== row.maximum || (completed && criterionPoints !== row.points)) invalid();
     for (const rule of row.redLines) {
       if (!validId(rule?.id) || rules.has(rule.id) ||
           !(completed ? ['triggered', 'clear'].includes(rule.status) : rule.status === 'unassessed'))

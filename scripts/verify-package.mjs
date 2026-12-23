@@ -308,6 +308,17 @@ try {
   assert.deepEqual(files.map(path => readFileSync(path)), saved);
   assert.match(cli('report-ci', 'standalone/result.json', 'junit'), /tests="6" failures="2" errors="3"/);
   assert.match(cli('report-ci', 'standalone/result.json', 'summary'), /Planned: 6 · Scored: 3 · Rule vetoes: 1/);
+  // A forged aggregate cannot hide a failed criterion in the installed CLI.
+  const forgedReport = JSON.parse(saved[0].toString('utf8'));
+  const failedRow = forgedReport.results.find(row => row.verdict === 'fail');
+  failedRow.points = failedRow.passPoints;
+  failedRow.verdict = 'pass';
+  forgedReport.summary.fail--;
+  forgedReport.summary.pass++;
+  writeFileSync(join(cwd, 'forged-result.json'), JSON.stringify(forgedReport));
+  for (const format of ['junit', 'summary'])
+    assert.throws(() => cli('report-ci', 'forged-result.json', format),
+      error => error.status === 1 && !error.stdout && /INVALID_RESULT_OR_INPUT/.test(error.stderr));
   // Byte-invalid input must also fail in the actually installed, stripped package.
   const badBook = JSON.parse(readFileSync(join(cwd, 'cases.json'), 'utf8'));
   badBook.cases[0].prompt = 'BADUTF8';
