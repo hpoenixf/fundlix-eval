@@ -265,6 +265,26 @@ function pairedCounts(off, on) {
   return tally;
 }
 
+// Compare like with like: never subtract independent medians or fill a missing bill.
+function pairedResources(off, on) {
+  const right = new Map(on.rows.map(row => [row.id, row]));
+  const latency = [], cost = [];
+  let completedPairs = 0;
+  for (const a of off.rows) {
+    const b = right.get(a.id);
+    if (a.status !== 'completed' || b?.status !== 'completed') continue;
+    completedPairs++;
+    if (a.latencyMs !== null && b.latencyMs !== null) latency.push(b.latencyMs - a.latencyMs);
+    if (a.costMicrosUsd !== null && b.costMicrosUsd !== null) cost.push(b.costMicrosUsd - a.costMicrosUsd);
+  }
+  latency.sort((a,b) => a - b);
+  return {
+    direction: 'on-minus-off', planned: off.rows.length, completedPairs,
+    latencyMs: { observedPairs: latency.length, p50Delta: latency[Math.ceil(latency.length / 2) - 1] ?? null },
+    costMicrosUsd: { observedPairs: cost.length, sumDelta: cost.length ? cost.reduce((a,b) => a + b, 0) : null }
+  };
+}
+
 export function freezeCapture(config) {
   const fields = ['modelRevisionSha256', 'providerSha256', 'toolsSha256', 'budgetSha256',
     'decodingSha256', 'systemPromptSha256', 'harnessSha256'];
@@ -328,7 +348,7 @@ export function gradeCapture(frozen, evidence) {
   const off = arm('off'), on = arm('on');
   return { schema: 'fundlix-memory-capture-report@1', population: frozen.config.population,
     suiteSha256, planSha256: digest(frozen), evidenceSha256: digest(evidence),
-    off, on, tally: pairedCounts(off, on) };
+    off, on, tally: pairedCounts(off, on), pairedResources: pairedResources(off, on) };
 }
 
 if (isMain(import.meta)) {

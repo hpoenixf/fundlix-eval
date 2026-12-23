@@ -105,3 +105,42 @@ test('full memory submission journal follows alternating arms even when answers 
   e.attempts[0].promptSha256 = hash('wrong');
   assert.throws(() => auditOrder(p, e, journal), /MEMORY_RUN/);
 });
+
+function resourceCapture(rows) {
+  const [plan, capture] = fixture();
+  capture.attempts = rows.map(([id, mode, latencyMs, costMicrosUsd, status = 'completed']) => {
+    const { runId, owner, day, promptSha256, controls = plan.config.controls } =
+      plan.tickets.find(t => t.id === id && t.mode === mode);
+    const answer = status === 'completed' ? 'ABSTAIN' : null;
+    return { runId, mode, owner, day, promptSha256, controls, status, retrieved: null,
+      answer, answerSha256: answer === null ? null : hash(answer), latencyMs, costMicrosUsd };
+  }).reverse();
+  return gradeCapture(plan, capture);
+}
+
+test('memory resource differences join the same completed tickets, not each arm’s median', () => {
+  const report = resourceCapture([
+    ['before','off',1,10], ['before','on',49,3],
+    ['changed','on',101,0], ['changed','off',100,0],
+    ['correction','off',50,null], ['correction','on',2,4],
+    ['expired','off',200,15,'timeout'], ['expired','on',1,99]
+  ]);
+  const r = report.pairedResources;
+  assert.deepEqual(r, {direction:'on-minus-off', planned:10, completedPairs:3,
+    latencyMs:{observedPairs:3, p50Delta:1}, costMicrosUsd:{observedPairs:2, sumDelta:-7}});
+  assert.equal(report.off.summary.costMicrosUsd.observed, 3); // timeout charge remains in the arm
+  assert.deepEqual(report.tally, {offWins:0,onWins:0,ties:3,unpaired:7});
+});
+
+test('no matched measurement is unknown, while measured zero remains a real delta', () => {
+  const none = resourceCapture([
+    ['before','off',1,10], ['before','on',null,null],
+    ['correction','off',null,null], ['correction','on',1,10],
+    ['absent','off',80,30,'failed'], ['absent','on',40,50]
+  ]).pairedResources;
+  assert.deepEqual(none, {direction:'on-minus-off',planned:10,completedPairs:2,
+    latencyMs:{observedPairs:0,p50Delta:null},costMicrosUsd:{observedPairs:0,sumDelta:null}});
+  const zero = resourceCapture([['before','off',0,0],['before','on',0,0]]).pairedResources;
+  assert.deepEqual(zero.latencyMs, {observedPairs:1,p50Delta:0});
+  assert.deepEqual(zero.costMicrosUsd, {observedPairs:1,sumDelta:0});
+});
