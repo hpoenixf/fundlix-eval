@@ -46,6 +46,20 @@ printf '%s\n' "$out/comparison.html"
 
 在浏览器中打开生成的单文件报告。可切换独立试验，筛选题型、分歧、未评分、未通过和弃权。顶部保留整批分母，逐题表显示当前筛选范围。页面只嵌入公开数据的判定、耗时、匿名题号和核验摘要，不读取本地采集目录。原答、人工评语和 Judge 记录都不进入页面。
 
+### 部署到自己的 Web 服务器
+
+现有比较页面是独立静态 GUI，不依赖 npm 安装、Node 服务、数据服务或模型密钥。公开仓库已有的 Package 工作流在 main 或 tag 的 push 中保留对应提交的 `eval-web-<commit SHA>` 产物（七天）。它只包含 `index.html` 和 `SHA256SUMS`。任意已核准的源提交也可用同样的构建命令复现：
+
+```sh
+mkdir eval-web
+node analysis/view.mjs > eval-web/index.html
+(cd eval-web && sha256sum index.html > SHA256SUMS)
+```
+
+部署者应从已核准的仓库、提交和成功的 Package 运行取得产物，核对下载归档及其中的 HTML 摘要；不要仅相信产物名称或归档内自报的摘要。将核准 HTML 安装到现有静态站点的独立版本目录，切换已授权的站点路径；核对实际 HTTP 200、HTML Content-Type 及响应正文 SHA-256 与原产物一致。保留上一份已验收的 HTML，回滚时恢复该版本并重新核验实际响应。首次站点配置按现有主机授权办理。仅有构建产物不能证明服务器已更新。
+
+不要把整个源码目录、`analysis/local-view.mjs` 生成的本地报告、盲审表单或采集目录作为公开站点根目录。本 GUI 展示既有公开历史实验，可在浏览器切换、筛选和打印，不发起新评测，不接收原答，不声称最新模型表现。它与 npm CLI 的独立发布及评测流程互不影响。
+
 ## 用合成数据演练可选决策（[#12](https://github.com/hpoenixf/fundlix-eval/issues/12)）
 
 ```sh

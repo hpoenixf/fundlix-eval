@@ -21,6 +21,26 @@ jobs:
       - run: npm test
       - run: npm run verify:package
 
+      # The comparison GUI is a separate immutable, public-only Web artifact.
+      # It neither changes the npm package nor runs a deployment.
+      - name: Build public comparison GUI
+        if: matrix.node == '24.24.0' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gui_dir="$RUNNER_TEMP/fundlix-eval-web"
+          mkdir "$gui_dir"
+          node analysis/view.mjs > "$gui_dir/index.html"
+          (cd "$gui_dir" && sha256sum index.html > SHA256SUMS)
+      - name: Retain public comparison GUI
+        if: matrix.node == '24.24.0' && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: eval-web-${{ github.sha }}
+          path: ${{ runner.temp }}/fundlix-eval-web/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Parse JUnit and write the Actions summary for the six-case fixture
         if: matrix.node == '24.24.0'
         shell: bash
