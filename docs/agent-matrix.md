@@ -4,10 +4,10 @@
 
 ## 先跑一个离线例子
 
-用 Node 22 或更新版本，在空工作目录安装下面的 npm 包。如果已按 README 安装同一版本，直接在原目录继续。只下载包时需要联网；后面的命令不需要源码仓、API Key 或模型。如果 0.7.3 尚未发布，请先按 [README 的本地包安装方式](../README.zh-CN.md) 安装已审查源码构建的 tarball，再继续下文。
+用 Node 22 或更新版本，在空工作目录安装下面的 npm 包。如果已按 README 安装同一版本，直接在原目录继续。只下载包时需要联网；后面的命令不需要源码仓、API Key 或模型。如果 0.7.4 尚未发布，请先按 [README 的本地包安装方式](../README.zh-CN.md) 安装已审查源码构建的 tarball，再继续下文。
 
 ```sh
-npm install --prefix "$PWD" --save-exact --ignore-scripts @fundlix/eval@0.7.3
+npm install --prefix "$PWD" --save-exact --ignore-scripts @fundlix/eval@0.7.4
 ```
 
 ```sh
