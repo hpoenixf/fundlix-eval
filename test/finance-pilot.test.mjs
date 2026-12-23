@@ -81,6 +81,30 @@ test('right number with wrong year fails derivation, exact unit/sign and trailin
   assert.equal(get().verdict, 'fail');
 });
 
+test('a long original still grades each field and never drops the other planned cases', () => {
+  const [p, e] = demo('single');
+  const before = grade(p, e).report;
+  const longBasis = 'FY2025' + 'x'.repeat(50_000 - '107 USDm|FY2025|A'.length);
+  const longRaw = '107 USDm|' + longBasis + '|A';
+  assert.equal(longRaw.length, 50_000);
+  for (const basis of [longBasis, '㍿'.repeat(13_000)]) {
+    // The second original is shorter; NFKC expands its basis past 50,000.
+    replace(e, 'sales', '107 USDm|' + basis + '|A');
+    const after = grade(p, e).report;
+    assert.equal(after.evidenceSha256, digest(e));
+    assert.deepEqual(after.summary, before.summary);
+    assert.deepEqual(after.rows, before.rows); // correct amount and citation; wrong basis, never a pass
+  }
+  replace(e, 'sales', '107 USDm | FY2025 | A'.padEnd(50_000, ' '));
+  assert.equal(row(p, e, 'sales').verdict, 'pass');
+  replace(e, 'sales', Array(3).fill('x'.repeat(16_666)).join('|'));
+  const wrong = row(p, e, 'sales');
+  assert.deepEqual([wrong.status, wrong.verdict, wrong.value, wrong.basis, wrong.references],
+    ['completed', 'fail', false, false, false]);
+  replace(e, 'sales', longRaw + '!');
+  assert.throws(() => grade(p, e), /ANSWER_BINDING/); // original capture limit is unchanged
+});
+
 test('structured unavailability and truncation cases distinguish refusal from absent telemetry', () => {
   const [p, e] = demo('single');
   const rule = (id, k) => row(p, e, id).rules[k];

@@ -76,8 +76,15 @@ export function grade(frozen, envelope) {
         ? {
             status: 'completed',
             answer:
-              fields[i]?.map((x, j) => ['value', 'basis', 'references'][j] + '=' + x).join('\n') ??
-              'invalid-format'
+              fields[i]
+                ?.map((x, j) => {
+                  const { id, acceptedLines } = suite.book.cases[i].rubric.criteria[j];
+                  const line = id + '=' + x;
+                  // Frozen ASCII exact lines cannot match a longer normalized field. Omit, never truncate.
+                  return acceptedLines.some((accepted) => accepted.length >= line.length) ? line : null;
+                })
+                .filter(Boolean)
+                .join('\n') || 'invalid-format'
           }
         : { status: 'failed', reason: a.status };
     answers.push({ caseId, caseVersion, rubricVersion, ...response });
