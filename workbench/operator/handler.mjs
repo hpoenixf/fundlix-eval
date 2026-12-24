@@ -3,6 +3,7 @@
 import {readFile} from 'node:fs/promises';
 import {main as candidate} from '../../integrations/candidate.mjs';
 import {main as study,isManagedStudyReservation} from '../../integrations/study.mjs';
+import {inspectReviewWorkflow,prepareReviewWorkflow,runReviewPhase,reviewPhaseEvidence} from '../../advisory/review-workflow.mjs';
 const actions=new Set(['freeze','first','next','all','recover']);
 const assets=new Map([['','index.html'],['app.mjs','app.mjs'],['style.css','../style.css']]);
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
@@ -11,25 +12,38 @@ const send=(body,status=200,type='application/json')=>new Response(type==='appli
 const problem=(code,status)=>send({error:code},status);
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 const errorCode=e=>typeof e?.message==='string'&&/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
-export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,reserveOrdinarySlot}){
+export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,reserveOrdinarySlot,judgeRequest=fetch,judgeEnv=process.env}){
   // authorize is the existing host's identity/capability check for ALL reads.
   // submit is the existing budget/supervisor admission path, not a provider.
   // With no such service, still supports legitimate freeze and reading results.
   if(typeof authorize!=='function'||!Array.isArray(targets)||targets.length===0)throw Error('HOST_AUTHORIZATION_REQUIRED');
   if(reserveOrdinarySlot!==undefined&&!isManagedStudyReservation(reserveOrdinarySlot))throw Error('HOST_BUDGET_REQUIRED');
   const enrolled=new Map(),inFlight=new Map(),lastError=new Map();
+  const judgeCredentialReady=()=>typeof judgeEnv?.FUNDLIX_EVAL_OPENAI_KEY==='string'&&judgeEnv.FUNDLIX_EVAL_OPENAI_KEY.length>0&&!/\s/.test(judgeEnv.FUNDLIX_EVAL_OPENAI_KEY);
   for(const t of targets){
     const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
       (t.allowOriginalEvidence!==undefined&&typeof t.allowOriginalEvidence!=='boolean')||
-      (kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||
+      (kind==='review'?(typeof t.directory!=='string'||!/^[a-f0-9]{64}$/.test(t.workflowSha256)):kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||
         (t.requestProfileFile!==undefined&&typeof t.requestProfileFile!=='string')||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
         typeof recordStudyPin!=='function'||typeof t.checkout!=='string'||!/^[a-f0-9]{40}$/.test(t.commit)||!Array.isArray(t.roles))):
         (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
       throw Error('INVALID_ENROLLMENT');
     enrolled.set(t.id,{...t,kind,...(t.roles?{roles:[...t.roles]}:{})});
   }
-  async function invoke(t,action,expectedFrozen,request){
+  async function invoke(t,action,expectedFrozen,request,reviewInput){
+    if(t.kind==='review'){
+      const view=await inspectReviewWorkflow(t.directory);
+      if(view.workflowSha256!==t.workflowSha256||(expectedFrozen!==undefined&&expectedFrozen!==view.workflowSha256))throw Error('REVIEW_WORKFLOW_CHANGED');
+      if(action==='inspect')return view;
+      if(action==='freeze')return prepareReviewWorkflow(t.directory,{expectedWorkflowSha256:view.workflowSha256});
+      if(action==='judge'){
+        const {workflow}=await runReviewPhase(t.directory,reviewInput.caseId,reviewInput.phase,{expectedPreviewSha256:reviewInput.previewSha256,
+          authorize:reserveOrdinarySlot,request:judgeRequest,env:judgeEnv,signal});
+        return workflow; // supervisor never receives raw text or private reason
+      }
+      throw Error('INVALID_ACTION');
+    }
     if(t.kind==='study'){
       if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256,...(t.budgetPolicyFile?['--budget-policy',t.budgetPolicyFile]:[])],()=>{},{reserveOrdinarySlot}):
         study(['preview',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])],()=>{},{reserveOrdinarySlot});
@@ -82,6 +96,11 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
         !await authorize(request,{operation:'evidence',id}))return problem('NOT_FOUND',404);
       if(request.method!=='GET')return problem('METHOD_NOT_ALLOWED',405);
       try{
+        if(t.kind==='review'){
+          const phase=second==='initial'?'initial':second==='failure-review'?'failureReview':null;
+          if(!phase)return problem('NOT_FOUND',404);
+          return send(await reviewPhaseEvidence(t.directory,t.workflowSha256,first,phase));
+        }
         if(t.kind==='study'){
           if(!second||!t.studySha256)return problem('EVIDENCE_NOT_VERIFIED',409);
           return send(await study(['evidence',t.directory,t.studySha256,first,second]));
@@ -99,9 +118,10 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
     if(!t||!await authorize(request,{operation:'view',id}))return problem('NOT_FOUND',404);
     if(request.method==='GET'){
       try{const view=await invoke(t,'inspect');return send({view,working:inFlight.has(id),lastError:lastError.get(id)??null,
+        ...(t.kind==='review'?{prepareAvailable:!!await authorize(request,{operation:'freeze',id})}:{}),
         evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),
         recoverAvailable:t.kind==='study'&&typeof t.studySha256==='string'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'recover',id}),
-        dispatchAvailable:!view.managedLegacyReadonly&&view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+        dispatchAvailable:t.kind==='review'?(view.sealed&&view.sourceType==='operator-capture'&&typeof submit==='function'&&judgeCredentialReady()&&isManagedStudyReservation(reserveOrdinarySlot)&&!!await authorize(request,{operation:'dispatch',id})&&!!await authorize(request,{operation:'judge',id})):!view.managedLegacyReadonly&&view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
@@ -116,7 +136,10 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
       for await(const chunk of request.body){bytes+=chunk.byteLength;if(bytes>1024)throw Error();chunks.push(chunk);}
       input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     }catch{return problem('INVALID_ACTION',400);}
-    if(!input||Object.keys(input).length!==2||!actions.has(input.action)||!/^[a-f0-9]{64}$/.test(input.pin))
+    const reviewAction=t.kind==='review',judgeAction=reviewAction&&input?.action==='judge';
+    if(!input||!/^[a-f0-9]{64}$/.test(input.pin)||
+      (judgeAction?(Object.keys(input).length!==5||typeof input.caseId!=='string'||!validId.test(input.caseId)||!['initial','failureReview'].includes(input.phase)||!/^[a-f0-9]{64}$/.test(input.previewSha256)):
+        (Object.keys(input).length!==2||(reviewAction?input.action!=='freeze':!actions.has(input.action)))))
       return problem('INVALID_ACTION',400);
     if(inFlight.has(id))return problem('CANDIDATE_WRITER_BUSY',409);
     const owner=Symbol(id);
@@ -128,6 +151,21 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
       if(!await authorize(request,{operation:action,id}))return problem('UNAUTHORIZED',403);
       const view=await invoke(t,'inspect'),isStudy=t.kind==='study',
         unfrozen=['fundlix-eval-candidate-unfrozen@1','fundlix-study-unfrozen@1'].includes(view.schema);
+      let maxAttempts;
+      if(reviewAction){
+        if(pin!==view.workflowSha256)return problem('FROZEN_INPUT_CHANGED',409);
+        if(action==='freeze'){
+          await invoke(t,'freeze',pin,request);
+          return send({view:await invoke(t,'inspect')});
+        }
+        const row=view.rows.find(x=>x.caseId===input.caseId);
+        if(!view.sealed||view.sourceType!=='operator-capture'||!row?.[input.phase]?.required||
+          row.attempts[input.phase]!=='ready'||row.previews[input.phase]!==input.previewSha256)
+          return problem('REVIEW_PHASE_NOT_READY',409);
+        if(typeof submit!=='function'||!judgeCredentialReady()||!isManagedStudyReservation(reserveOrdinarySlot)||!await authorize(request,{operation:'dispatch',id}))
+          return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
+        maxAttempts=1;
+      }else{
       if(action==='freeze'){
         if(!unfrozen||pin!==view.requestSha256)return problem('FROZEN_INPUT_CHANGED',409);
         await invoke(t,'freeze',pin,request);return send({view:await invoke(t,'inspect')});
@@ -138,20 +176,21 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
       // attempt after submit, so a confirmed submission can still be dispatched.
       const canSend=row=>isStudy?row.state==='not-started':['not-started','submitted'].includes(row.state);
       const untouched=view.slots.filter(canSend);
-      const maxAttempts=action==='recover'?0:action==='all'?untouched.length:action==='next'?(untouched.length?1:0):
+      maxAttempts=action==='recover'?0:action==='all'?untouched.length:action==='next'?(untouched.length?1:0):
         isStudy?untouched.filter(row=>row.position===0).length:canSend(view.slots[0])?1:0;
+      }
       // The admission service owns host-side budget (incl. currency and reserved
       // release allocation), supervision and user intent. The operation invokes
       // exactly the same core with the original frozen identity under admission.
       // No automatic retry when admission fails or an attempt is ambiguous.
       let started=false,accepting=true,result;
-      try{ result=await submit({request,id,kind:t.kind,action,maxAttempts,frozenSha256:pin,view},
+      try{ result=await submit({request,id,kind:t.kind,action,maxAttempts,frozenSha256:pin,view,...(reviewAction?{caseId:input.caseId,phase:input.phase,previewSha256:input.previewSha256}:{})},
         ()=>{
           if(started||!accepting)throw Error('DUPLICATE_ADMISSION');
           started=true;running=true;
           // Supervisor takes ownership. Retain no separate run data; only a
           // transient operation error, while GET observes the durable markers.
-          const work=invoke(t,action,pin).catch(error=>{
+          const work=invoke(t,action,pin,undefined,input).catch(error=>{
             const code=errorCode(error);lastError.set(id,code);
             // The host supervisor may log its rejected promise. Never pass
             // native stderr, arguments, configuration or original text.

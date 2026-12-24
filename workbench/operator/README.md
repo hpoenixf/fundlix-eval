@@ -80,3 +80,9 @@ const mount=ownerProbeOperator({
 接入真实金额准入时，CLI 与本页均使用同一个宿主配置的 `sharedStudyReservation`（见 [managed ordinary reservation](../../docs/model-study.md#shared-managed-ordinary-reservation-host-composition-not-account-activation)），必须配原有独立登记、同一专用物理根、全局锁、实际输入/输出/单请求证据、保守费率及独立发版硬金额上界。它不是另一个执行器：每槽预留在原 `.reserved`，原score绑定实际回执；未知跨日保留，边界违规停止新增派发。未接合规真实宿主证据仍拒绝，不用一般 submit 回调或价表冒充。用户可在逐题原证据中查看原槽预留金额/日期与是否仍待核；不把估算称为真实账单。
 
 历史未限额 Study 在 managed 宿主禁止新增付费请求，但对原 pending Run 的「只取回原答」由独立 `recover` scope 和既有 supervisor 接纳（`maxAttempts:0`）；不依赖允许新派发的 `dispatch` scope，不触发模型或预留新槽。浏览器分别显示执行、恢复能力，后者可在前者关闭时使用。
+
+### 已授权语义评审目标
+
+同一个私有 handler 可以登记 `{kind:'review',id,label,directory,workflowSha256,allowOriginalEvidence}`。directory 和原工作流指纹由既有可信宿主提供，不接受浏览器目录、模型、密钥或金额配置。沿用原同源 mount、会话和 scope：查看使用 read/view；免 Key 准备使用 freeze；单阶段明确执行需要 judge 与 dispatch、原 submit supervisor、同一已品牌化的 sharedStudyReservation 和已授权的测试 provider 凭据。缺一项则只显示待评审和原回执。未经允许不显示私有解释/原答，原 evidence scope 与 allowOriginalEvidence 同时满足才可单题查看。
+
+已有初评失败后由同一 core 持久准备独立的 mandatory 复核；用户确认时只推进所选阶段，模型不接触上次 verdict，不重发未知或已完成 phase。由原 supervisor 异步接纳，刷新的 GET 只核原账本。语义结论不改变原规则分/红线、release gate；现有候选和 Study 页面路径不变。这里是 handler 与可部署代码，不代表实际服务器已安装 adapter 或启用付费执行。公开 /eval/ 仍是无Key静态工作台。

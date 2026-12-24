@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {operatorHandler} from '../workbench/operator/handler.mjs';
+import {nodeOperator} from '../workbench/operator/node-http.mjs';
+import {ownerProbeOperator} from '../workbench/operator/owner-mount.mjs';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync,readdirSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -188,4 +193,118 @@ test('workflow phase rejects an unbranded callback and the low-level direct bypa
   assert.equal(actual.receipt.state,'judged');assert.equal(seen.length,1);
   assert.deepEqual(await ordinaryReviewExposure(f.dir,due.workflowSha256,Date.now(),480),{amountMicrosUsd:240,unresolved:0});
   assert.deepEqual(await ordinaryReviewExposure(f.dir,due.workflowSha256,Date.now()+86400000,480),{amountMicrosUsd:0,unresolved:0});
+});
+
+test('the existing authenticated HTTP mount prepares and executes independent Judge phases on the same shared ledger', async t=>{
+  const f=fixture(t),created=await inspectReviewWorkflow(f.dir),calls=[],works=[];
+  let evidenceAllowed=false,dispatchAllowed=false;
+  const handler=operatorHandler({targets:[{kind:'review',id:'review',label:'Review fixture',directory:f.dir,workflowSha256:created.workflowSha256,allowOriginalEvidence:true}],
+    authorize:(req,op)=>req.headers.get('x-fixture-owner')==='yes'&&(op.operation!=='evidence'||evidenceAllowed)&&(op.operation!=='dispatch'||dispatchAllowed),
+    reserveOrdinarySlot:f.authorize,judgeEnv:{FUNDLIX_EVAL_OPENAI_KEY:'fixture-only'},
+    judgeRequest:async(_url,init)=>{
+      const b=JSON.parse(init.body);calls.push(b);
+      const verdict=b.model==='fixture-initial'?'contradicted':'supported';
+      return new Response(JSON.stringify({id:'resp_fixture_'+calls.length,model:b.model,status:'completed',usage:{input_tokens:200,output_tokens:20,total_tokens:220},
+        output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify({verdict,reason:'Private fixture judgment',evidenceIds:[source.sourceId]})}]}]}));
+    },submit:(meta,work)=>{assert.equal(meta.kind,'review');assert.equal(meta.maxAttempts,1);works.push(work());return true;}});
+  let mount;const server=createServer((req,res)=>mount(req,res));server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+'/operator/api/targets/review';mount=nodeOperator(handler,{origin});
+  const owner={'x-fixture-owner':'yes'};
+  const get=async()=>await (await fetch(url,{headers:owner})).json();
+  const post=(body,headerOrigin=origin)=>fetch(url,{method:'POST',headers:{...owner,'content-type':'application/json',origin:headerOrigin},body:JSON.stringify(body)});
+  assert.equal((await fetch(url)).status,403);
+  let v=await get();assert.equal(v.view.sealed,false);assert.equal(v.dispatchAvailable,false);
+  await assert.rejects(prepareReviewWorkflow(f.dir,{expectedWorkflowSha256:'0'.repeat(64)}),/REVIEW_WORKFLOW_CHANGED/);
+  assert.equal((await inspectReviewWorkflow(f.dir)).sealed,false);
+  assert.equal((await post({action:'freeze',pin:created.workflowSha256})).status,200);
+  v=await get();assert.equal(v.view.sealed,true);assert.equal(calls.length,0);
+  const start={action:'judge',pin:created.workflowSha256,caseId:'llm',phase:'initial',previewSha256:row(v.view,'llm').previews.initial};
+  assert.equal((await post(start)).status,403);assert.equal(calls.length,0);
+  dispatchAllowed=true;
+  assert.equal((await post(start,'https://wrong.example')).status,403);
+  assert.equal((await post({...start,caseId:'../unknown'})).status,400);
+  assert.equal((await post({...start,previewSha256:'0'.repeat(64)})).status,409);
+  assert.equal((await post(start)).status,202);await Promise.all(works);
+  v=await get();
+  assert.equal(row(v.view,'llm').initial.verdict,'contradicted');
+  assert.equal(row(v.view,'llm').failureReview.required,true);
+  assert.equal(row(v.view,'llm').failureReview.state,'pending');
+  assert.equal(row(v.view,'llm').attempts.failureReview,'ready');
+  assert.ok(!JSON.stringify(v).includes('Private fixture judgment'));
+  assert.equal((await post(start)).status,409);assert.equal(calls.length,1);
+  const privateUrl=url+'/evidence/llm/initial';
+  assert.equal((await fetch(privateUrl,{headers:owner})).status,404);
+  evidenceAllowed=true;
+  const evidence=await (await fetch(privateUrl,{headers:owner})).json();
+  assert.equal(evidence.judgment.reason,'Private fixture judgment');assert.equal(evidence.answerSha256,hash('wrong 4.40'));
+  assert.equal(evidence.runId,'fixture-run-1');
+  const second={...start,phase:'failureReview',previewSha256:row(v.view,'llm').previews.failureReview};
+  assert.equal((await post(second)).status,202);await Promise.all(works);
+  v=await get();assert.equal(row(v.view,'llm').initial.verdict,'contradicted');assert.equal(row(v.view,'llm').failureReview.verdict,'supported');
+  assert.equal(calls.length,2);assert.equal(calls[0].input,calls[1].input);
+  assert.equal(row(v.view,'llm').ruleVerdict,'unscored');
+  assert.deepEqual(v.view,await inspectReviewWorkflow(f.dir));
+  // Real existing page, same HTTP handler; its ready/known phase and per-case
+  // review evidence are rendered without a new service or new account.
+  const page=new Map();class Element{children=[];dataset={};value='';textContent='';hidden=false;disabled=false;checked=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){if(!this.value)this.value=option.value;this.children.push(option);}focus(){}scrollIntoView(){}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,val)=>Object.defineProperty(globalThis,name,{value:val,writable:true,configurable:true});
+  let hide;install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')hide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init={})=>globals.fetch.value(typeof input==='string'&&input.startsWith('./')?new URL(input,origin+'/operator/'):input,{...init,headers:{...init.headers,...owner,...(init.method==='POST'?{origin}:{})}}));
+  try{
+    await import('../workbench/operator/app.mjs?semantic-review-fixture');
+    assert.equal(field('run').hidden,false);assert.equal(field('first').hidden,true);
+    assert.equal(field('freeze').textContent,'准备待评审阶段');
+    const detail=field('rows').children.find(x=>x.children[0].textContent.startsWith('llm ·'));
+    assert.ok(detail.children.some(x=>x.textContent.includes('fixture-review · 支持')));
+    const button=detail.children.find(x=>x.textContent==='查看评审原答和依据');
+    assert.ok(button);await button.onclick();
+    assert.equal(field('original-evidence').hidden,false);
+    assert.ok(field('original-evidence').children.some(x=>x.textContent==='Private fixture judgment'));
+    assert.equal(calls.length,2);
+    evidenceAllowed=false;await field('refresh').onclick();
+    assert.equal(field('original-evidence').hidden,true);
+    const offlineDetail=()=>field('rows').children.find(x=>x.children[0].textContent.startsWith('offline ·'));
+    let runButton=offlineDetail().children.find(x=>x.textContent==='启动独立失败复核');
+    assert.equal(runButton.disabled,true);
+    field('confirm').checked=true;field('confirm').onchange();
+    runButton=offlineDetail().children.find(x=>x.textContent==='启动独立失败复核');
+    assert.equal(runButton.disabled,false);
+    await runButton.onclick();await Promise.all(works);await field('refresh').onclick();
+    assert.equal(calls.length,3);
+    assert.equal(row((await get()).view,'offline').ruleVerdict,'fail');
+    assert.equal(row((await get()).view,'offline').failureReview.verdict,'supported');
+  }finally{hide?.();for(const [key,desc] of Object.entries(globals))if(desc===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,desc);}
+});
+
+test('the actual existing AccountSite owner-probe composition can enroll a Review read/prepare target without enabling provider execution',async t=>{
+  const f=fixture(t),initial=await inspectReviewWorkflow(f.dir);
+  const account=createServer((req,res)=>{
+    if(req.url!=='/api/account/operator-authorization'||req.headers.cookie!=='fixture-owner=yes')return res.writeHead(401,{'cache-control':'no-store'}).end();
+    res.writeHead(204,{'cache-control':'no-store'}).end();
+  });
+  account.listen(0,'127.0.0.1');await once(account,'listening');
+  let mount;const server=createServer((req,res)=>mount(req,res));server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{for(const s of [server,account]){s.closeAllConnections();s.close();}});
+  const origin='http://127.0.0.1:'+server.address().port;
+  mount=ownerProbeOperator({origin,probeUrl:'http://127.0.0.1:'+account.address().port+'/api/account/operator-authorization',
+    authorizeScope:op=>['read','view','freeze'].includes(op.operation),targets:[{kind:'review',id:'review',label:'Owner fixture',directory:f.dir,workflowSha256:initial.workflowSha256}],
+    reserveOrdinarySlot:f.authorize,judgeEnv:{}});
+  const url=origin+'/operator/api/targets/review',headers={cookie:'fixture-owner=yes'};
+  assert.equal((await fetch(url)).status,401);
+  assert.equal((await fetch(url,{headers:{'x-fixture-owner':'yes'}})).status,401);
+  const view=await (await fetch(url,{headers})).json();assert.equal(view.prepareAvailable,true);assert.equal(view.dispatchAvailable,false);
+  const post=body=>fetch(url,{method:'POST',headers:{...headers,origin,'content-type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await post({action:'freeze',pin:initial.workflowSha256})).status,200);
+  const prepared=await (await fetch(url,{headers})).json();
+  assert.equal(prepared.view.sealed,true);assert.equal(prepared.dispatchAvailable,false);
+  const phase=row(prepared.view,'llm');
+  assert.equal((await post({action:'judge',pin:initial.workflowSha256,caseId:'llm',phase:'initial',previewSha256:phase.previews.initial})).status,403);
+  assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').attempts.initial,'ready');
 });

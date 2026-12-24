@@ -18,7 +18,7 @@ function clearEvidence(){
   displayedEvidence=undefined;
   el('original-evidence').hidden=true;el('original-evidence').replaceChildren();
 }
-const currentPin=()=>current?.view?.studySha256??current?.view?.frozenSha256;
+const currentPin=()=>current?.view?.workflowSha256??current?.view?.studySha256??current?.view?.frozenSha256;
 async function showEvidence(row,isStudy){
   if(disposed||!current?.evidenceAvailable||row.state!=='scored')return;
   clearEvidence();
@@ -47,13 +47,85 @@ function originalButton(details,row,isStudy){
 }
 function evidenceStillCurrent(){
   const identity=displayedEvidence;
+  if(identity?.kind==='review')return !!current?.evidenceAvailable&&identity.pin===currentPin()&&
+    current.view.rows?.some(row=>row.caseId===identity.caseId&&row.attempts[identity.phase]==='judged'&&row.previews[identity.phase]===identity.previewSha256);
   return !!identity&&identity.pin===currentPin()&&current?.evidenceAvailable&&current.view?.slots?.some(row=>row.state==='scored'&&
     row.runId===identity.runId&&row.evidence?.answerSha256===identity.answerSha256&&row.evidence?.reportSha256===identity.reportSha256);
+}
+const reviewModeLabels={offline:'规则',llm:'语义',both:'规则 + 语义'};
+const semanticVerdicts={supported:'支持',contradicted:'不符合',unsupported:'证据不足',indeterminate:'无法判定'};
+const phaseLabels={initial:'语义初评',failureReview:'独立失败复核'};
+async function showReviewEvidence(row,phase){
+  if(disposed||!current?.evidenceAvailable||row.attempts[phase]!=='judged')return;
+  clearEvidence();
+  const nonce=evidenceNonce,g=generation,pin=currentPin(),previewSha256=row.previews[phase],panel=el('original-evidence');
+  displayedEvidence={kind:'review',pin,caseId:row.caseId,phase,previewSha256};
+  panel.hidden=false;panel.append(node('p','正在核实这一阶段的原答与评审回执…'));
+  panel.focus?.({preventScroll:true});
+  const active=()=>!disposed&&nonce===evidenceNonce&&g===generation&&evidenceStillCurrent();
+  try{
+    const value=await request(route()+'/evidence/'+encodeURIComponent(row.caseId)+'/'+(phase==='initial'?'initial':'failure-review'));
+    if(!active())return;
+    if(value.schema!=='fundlix-eval-review-evidence@1'||value.workflowSha256!==pin||
+      value.caseId!==row.caseId||value.phase!==phase||value.previewSha256!==previewSha256)throw Error('评审指纹不同');
+    const judgment=value.judgment;
+    panel.replaceChildren(node('h3',phaseLabels[phase]+' · '+row.caseId),node('p','原 Run ID '+value.runId),
+      node('p',value.modelRevision+' · '+(semanticVerdicts[judgment.verdict]??judgment.verdict)),
+      node('h4','原问题'),node('pre',value.question),node('h4','原回答'),node('pre',value.answer),
+      node('h4','独立评审解释'),node('p',judgment.reason),node('p','证据 ID：'+judgment.evidenceIds.join('、')));
+    const hashes=node('details','');hashes.append(node('summary','原始回执指纹和真实计量'),
+      node('p','原答 SHA-256 '+value.answerSha256),node('p','响应 SHA-256 '+(value.rawSha256??'未知')),
+      node('p','Provider request ID '+(value.providerRequestId??'未知')),node('p','Provider response ID '+(value.responseId??'未知')));
+    panel.append(hashes);
+    const close=node('button','关闭原答');close.type='button';close.onclick=clearEvidence;panel.append(close);
+  }catch{if(active())panel.replaceChildren(node('p','评审回执不可核实或权限失效，不会重发。'));}
+}
+function paintReview(view){
+  el('freeze').hidden=false;el('freeze').disabled=busy||current.working||!current.prepareAvailable;
+  el('freeze').textContent='准备待评审阶段';
+  el('prepare-hint').textContent='冻结同一原始回答、判据与证据；准备阶段不调用模型、不收费。';
+  el('scope').textContent=(view.sealed?'已冻结':'待准备')+' · Review SHA-256 '+view.workflowSha256;
+  el('run').hidden=false;el('report').hidden=false;el('budget').hidden=true;
+  el('recover').hidden=true;el('study-pairs').hidden=true;
+  el('execute-controls').hidden=!current.dispatchAvailable;
+  for(const action of allowed)el(action).hidden=true;
+  el('execution').textContent=current.dispatchAvailable?'确认后逐阶段启动；独立失败复核共用原普通测评额度。不会重发原题或未知请求。':
+    '尚无合法真实语义执行入口；可以预检、保留待复核义务和查看原回执。';
+  const metrics=el('metrics');metrics.replaceChildren();
+  for(const [key,label] of [['planned','原题'],['initialRequired','需语义初评'],['failureReviewRequired','需失败复核'],['pending','待完成']]){
+    const box=node('div',label);box.className='metric';box.append(node('strong',view.summary[key]));metrics.append(box);
+  }
+  const list=el('rows');list.replaceChildren();
+  const blocked=busy||current.working||!current.dispatchAvailable||!el('confirm').checked;
+  for(const row of view.rows){
+    const detail=node('details','');detail.append(node('summary',row.caseId+' · '+reviewModeLabels[row.mode]+' · '+(row.pending?'待完成':'评审要求已满足')),
+      node('p','原确定性判定：'+verdict[row.ruleVerdict]+'（独立保留）'));
+    for(const phase of ['initial','failureReview']){
+      const item=row[phase],attempt=row.attempts[phase],meta=row.phaseMeta?.[phase];
+      detail.append(node('h4',phaseLabels[phase]));
+      if(!item.required){detail.append(node('p',row.originalAvailable?'本阶段无需执行':'缺少原答，不触发模型'));continue;}
+      detail.append(node('p',(meta?.modelRevision??'模型未配置')+' · '+(item.verdict?semanticVerdicts[item.verdict]:
+        ({ready:'待明确启动',unknown:'发送未知，不重发',unavailable:'配置或证据待核', 'not-prepared':'待准备','synthetic-fixture':'合成预览，不发送'}[attempt]??'待完成'))));
+      if(meta?.usage)detail.append(node('p','原用量：输入 '+meta.usage.input+' · 输出 '+meta.usage.output+' Token；费用估算 '+(meta.estimatedMicrosUsd===null?'未知':'$'+(meta.estimatedMicrosUsd/1000000).toFixed(6))));
+      if(phase==='failureReview')detail.append(node('p','必需复核；不能自动覆盖原判定或红线。'));
+      if(attempt==='ready'&&row.previews[phase]){
+        const button=node('button','启动'+phaseLabels[phase]);button.type='button';button.disabled=blocked;
+        button.onclick=()=>el('confirm').checked?act('judge',{caseId:row.caseId,phase,previewSha256:row.previews[phase]}):undefined;
+        detail.append(button);
+      }
+      if(attempt==='judged'&&current.evidenceAvailable){
+        const button=node('button','查看评审原答和依据');button.type='button';button.onclick=()=>showReviewEvidence(row,phase);detail.append(button);
+      }
+    }
+    list.append(detail);
+  }
 }
 function paint(){
   const view=current?.view,study=['fundlix-study-view@1','fundlix-study-unfrozen@1'].includes(view?.schema),
     unfrozen=['fundlix-eval-candidate-unfrozen@1','fundlix-study-unfrozen@1'].includes(view?.schema),frozen=!!view&&!unfrozen;
   if(displayedEvidence!==undefined&&!evidenceStillCurrent())clearEvidence();
+  if(view?.schema==='fundlix-eval-review-requirements@1'){paintReview(view);return;}
+  for(const action of allowed)el(action).hidden=false;el('freeze').textContent='预检并冻结';
   el('freeze').hidden=!unfrozen;el('freeze').disabled=busy;
   el('run').hidden=!frozen;el('report').hidden=!frozen;
   el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?(study?' · '+view.planned+' 个计划回答 · '+view.models.map(m=>m.model).join(' / '):' · '+view.version):study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
@@ -130,16 +202,16 @@ async function refresh({quiet=false}={}){
     if(!busy&&!quiet)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);
   }catch(e){if(valid()){if(displayedEvidence!==undefined)clearEvidence();if(!busy&&!quiet)message('暂时未取到运行回执：'+e.message,true);}}
 }
-async function act(action){
+async function act(action,extra={}){
   if(disposed||!current||busy)return;
-  const g=generation,pin=current.view.frozenSha256||current.view.studySha256||current.view.requestSha256;
+  const g=generation,pin=currentPin()||current.view.requestSha256;
   const active=()=>!disposed&&g===generation;
   // A GET begun before this operation cannot override its returned identity.
   // Reads during a long operation are useful, but the receipt invalidates those
   // in flight too. A fresh GET then reconciles the original durable run.
   readEpoch++;busy=true;el('confirm').checked=false;el('target').disabled=true;paint();message('操作已发起，进度来自原账本。');
   try{
-    const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin})});
+    const result=await request(route(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,pin,...extra})});
     if(active()){readEpoch++;current={...current,...result,working:result.accepted===true};message(result.accepted?'已由主机接纳；刷新进度只读原账本。':'已取得该次操作后的原账本回执。');}
   }catch(e){if(active()){readEpoch++;message('未确认操作结果：'+e.message+'。只刷新原运行，不自动重发。',true);}}
   finally{
@@ -164,7 +236,7 @@ el('target').onchange=()=>{generation++;readEpoch++;clearEvidence();current=null
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
 for(const action of allowed)el(action).onclick=()=>el('confirm').checked?act(action):undefined;
 el('recover').onclick=()=>act('recover');
-el('export').onclick=()=>{if(!current?.view?.frozenSha256&&!current?.view?.studySha256)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+el('export').onclick=()=>{if(!current?.view?.frozenSha256&&!current?.view?.studySha256&&!(current?.view?.sealed&&current?.view?.workflowSha256))return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current.view,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download='run-view.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 async function loadTargets(){
   const g=generation;
   try{

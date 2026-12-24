@@ -97,15 +97,16 @@ async function phaseRead(ctx,caseId,phase){
     await verifyPhase(ctx,caseId,phase,recipe);
     const receipt=await inspectJudge(recipe.directory,recipe.itemId);
     const preview=await previewJudge(recipe.directory,recipe.itemId);
-    return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256};
+    return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256,
+      modelRevision:preview.modelRevision,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
   }catch{
     return {state:'unavailable',verdict:null};
   }
 }
 async function state(ctx){
-  const initial=reviewRequirements(ctx.book,ctx.report),observed=Object.create(null),attempts=Object.create(null),previews=Object.create(null);
+  const initial=reviewRequirements(ctx.book,ctx.report),observed=Object.create(null),attempts=Object.create(null),previews=Object.create(null),phaseMeta=Object.create(null);
   for(const row of initial.rows){
-    observed[row.caseId]={};attempts[row.caseId]={};previews[row.caseId]={};
+    observed[row.caseId]={};attempts[row.caseId]={};previews[row.caseId]={};phaseMeta[row.caseId]={};
     if(existsSync(obligationPath(ctx,row.caseId))){
       const {doc}=await readJson(obligationPath(ctx,row.caseId));
       require(shape(doc,['schema','workflowSha256','caseId','reasons'])&&doc.schema==='fundlix-eval-failure-review-obligation@1'&&
@@ -115,23 +116,24 @@ async function state(ctx){
     }
     if(row.initial.required){
       const receipt=await phaseRead(ctx,row.caseId,'initial');
-      attempts[row.caseId].initial=receipt.state;observed[row.caseId].initial=receipt.verdict;previews[row.caseId].initial=receipt.previewSha256??null;
+      attempts[row.caseId].initial=receipt.state;observed[row.caseId].initial=receipt.verdict;previews[row.caseId].initial=receipt.previewSha256??null;phaseMeta[row.caseId].initial={modelRevision:receipt.modelRevision??ctx.policy.initial?.modelRevision??null,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
     }
   }
   const first=reviewRequirements(ctx.book,ctx.report,observed);
   for(const row of first.rows)if(row.failureReview.required){
     const receipt=await phaseRead(ctx,row.caseId,'failureReview');
-    attempts[row.caseId].failureReview=receipt.state;observed[row.caseId].failureReview=receipt.verdict;previews[row.caseId].failureReview=receipt.previewSha256??null;
+    attempts[row.caseId].failureReview=receipt.state;observed[row.caseId].failureReview=receipt.verdict;previews[row.caseId].failureReview=receipt.previewSha256??null;phaseMeta[row.caseId].failureReview={modelRevision:receipt.modelRevision??ctx.policy.failureReview?.modelRevision??null,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
   }
   const result=reviewRequirements(ctx.book,ctx.report,observed);
-  return {...result,sealed:ctx.sealed,workflowSha256:ctx.workflowSha256,configSha256:ctx.configSha256,sourceType:ctx.policy.sourceType,rows:result.rows.map(x=>({...x,attempts:attempts[x.caseId],previews:previews[x.caseId]}))};
+  return {...result,sealed:ctx.sealed,workflowSha256:ctx.workflowSha256,configSha256:ctx.configSha256,sourceType:ctx.policy.sourceType,rows:result.rows.map(x=>({...x,attempts:attempts[x.caseId],previews:previews[x.caseId],phaseMeta:phaseMeta[x.caseId]}))};
 }
 export async function inspectReviewWorkflow(directory){return state(await load(directory));}
 
-export async function prepareReviewWorkflow(directory){
+export async function prepareReviewWorkflow(directory,{expectedWorkflowSha256}={}){
   const root=realpathSync(resolve(directory)),release=acquireWriter(join(root,'.review-workflow.writer'),'REVIEW_WRITER_BUSY');
   try{
   let ctx=await load(root);
+  require(expectedWorkflowSha256===undefined||expectedWorkflowSha256===ctx.workflowSha256,'REVIEW_WORKFLOW_CHANGED');
   if(!ctx.sealed){writeFileSync(ctx.sealPath,bytes(ctx.seal),{flag:'wx',mode:0o600,flush:true});ctx=await load(root);}
   const before=await state(ctx);
   const prepared=[],unavailable=[];
@@ -173,7 +175,7 @@ export async function runReviewPhase(directory,caseId,phase,options){
   // Complete the explicit phase first; an actual initial failure immediately
   // persists and prepares its independent mandatory review, without paying
   // for another provider invocation or asking the original respondent again.
-  return {receipt,workflow:await prepareReviewWorkflow(directory)};
+  return {receipt,workflow:await prepareReviewWorkflow(directory,{expectedWorkflowSha256:ctx.workflowSha256})};
 }
 
 
@@ -217,4 +219,24 @@ export async function ordinaryReviewExposure(directory,pin,nowMs,offsetMinutes){
       require(registered.has(join(ctx.dir,entry.name)),'REVIEW_PHASE_REGISTRY_INCOMPLETE');
   }
   return {amountMicrosUsd,unresolved};
+}
+
+
+// Explicit, separately authorized private evidence view. Never use this in
+// list/summary responses, supervisor metadata, or a public static workbench.
+export async function reviewPhaseEvidence(directory,pin,caseId,phase){
+  const ctx=await load(directory),view=await state(ctx);
+  require(ctx.sealed&&ctx.workflowSha256===pin&&phaseNames.includes(phase),'REVIEW_WORKFLOW_CHANGED');
+  const row=view.rows.find(x=>x.caseId===caseId);
+  require(row?.[phase]?.required&&row.previews[phase]&&row.attempts[phase]==='judged','REVIEW_EVIDENCE_NOT_VERIFIED');
+  const recipe=phaseInput(ctx,caseId,phase);
+  await verifyPhase(ctx,caseId,phase,recipe);
+  const receipt=await inspectJudge(recipe.directory,recipe.itemId);
+  require(receipt.state==='judged'&&receipt.previewSha256===row.previews[phase],'REVIEW_EVIDENCE_NOT_VERIFIED');
+  const {capture,answer}=ctx.bindings.get(caseId);
+  return {schema:'fundlix-eval-review-evidence@1',workflowSha256:pin,caseId,phase,previewSha256:receipt.previewSha256,
+    sourceType:ctx.policy.sourceType,runId:capture.runId,question:ctx.cases.get(caseId).prompt,answer,answerSha256:capture.answerSha256,
+    sources:capture.sources.map(x=>({sourceId:x.sourceId,sha256:hash(x.text)})),
+    modelRevision:receipt.modelRevision,judgment:receipt.judgments.items[0],providerRequestId:receipt.providerRequestId,responseId:receipt.responseId,
+    rawSha256:receipt.rawSha256,usage:receipt.usage,estimatedMicrosUsd:receipt.estimatedMicrosUsd,advisoryOnly:true};
 }
