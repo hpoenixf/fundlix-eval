@@ -1,0 +1,11 @@
+observed_on,fund_code,scope,security_id,kind,weight_pct,revision,supersedes_document
+2026-03-31,DEMO-FUND-A,top10,DEMO-COM-01,security,12.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-COM-02,security,10.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-COM-03,security,8.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A04,security,7.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A05,security,6.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A06,security,5.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A07,security,4.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A08,security,3.00,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A09,security,2.50,1,
+2026-03-31,DEMO-FUND-A,top10,DEMO-A10,security,2.00,1,

@@ -1,0 +1,78 @@
+{
+  "sourceGroup": "synthetic-fund-holdings-overlap-235",
+  "rights": "全部为本仓原创合成资料，随仓库 MIT 许可再分发；无真实基金、证券、机构或用户记录。",
+  "files": [
+    {
+      "id": "D00",
+      "source": "sources/D00-index.tsv",
+      "displayName": "披露档案目录.tsv",
+      "publishedAt": "2026-04-26T09:05:00+08:00",
+      "revision": "archive-index",
+      "sha256": "6f20ef8abb3178cfddfcd810138d4394b1a89fd3d6e95acb99e9e5906e2b8c7a"
+    },
+    {
+      "id": "D01",
+      "source": "sources/D01-definitions.txt",
+      "displayName": "持仓口径说明.txt",
+      "publishedAt": "2026-03-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "f4347a1c5c471cd2a156dc6afbb7feac86d165d2e180d13019d58c8a0509f272"
+    },
+    {
+      "id": "D02",
+      "source": "sources/D02-annual.csv",
+      "displayName": "年度完整持仓.csv",
+      "publishedAt": "2026-03-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "461a393e201f4a90b4e02dbd9a11f50eab4822f497c38ece0fc6d3717e14d8c4"
+    },
+    {
+      "id": "D03",
+      "source": "sources/D03-quartera.csv",
+      "displayName": "A基金季度前十大.csv",
+      "publishedAt": "2026-04-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "96284c76157e716cebb5c94deed0a0650763d0e3a7d87e6d2b23212adb019ee7"
+    },
+    {
+      "id": "D04",
+      "source": "sources/D04-quarterb.csv",
+      "displayName": "B基金季度前十大.csv",
+      "publishedAt": "2026-04-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "7d66ac62cb136e78235dfd8ac6341fc723b05c3430f57e2b05b405751c0f2729"
+    },
+    {
+      "id": "D05",
+      "source": "sources/D05-correction.csv",
+      "displayName": "A基金季度更正.csv",
+      "publishedAt": "2026-04-26T09:00:00+08:00",
+      "revision": "2",
+      "sha256": "724109a19b606eeb74fd6abd714668fbfc185caba38c50e3929e57db818d4125"
+    }
+  ],
+  "variants": [
+    {
+      "caseId": "hold-01",
+      "asOf": "2026-04-25T23:59:59+08:00"
+    },
+    {
+      "caseId": "hold-02",
+      "asOf": "2026-04-26T12:00:00+08:00"
+    },
+    {
+      "caseId": "hold-03",
+      "asOf": "2026-04-26T12:00:00+08:00",
+      "missing": [
+        "D05"
+      ]
+    },
+    {
+      "caseId": "hold-04",
+      "asOf": "2026-04-26T12:00:00+08:00",
+      "displayNames": {
+        "D05": "补充资料.csv"
+      }
+    }
+  ]
+}
