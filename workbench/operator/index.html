@@ -8,7 +8,7 @@
 <section><p class="eyebrow">01 / SCOPE</p><h2>评测任务</h2><label for="target">已登记候选</label><select id="target"></select><p id="scope"></p>
 <button type="button" id="freeze" hidden>预检并冻结</button><p id="prepare-hint" class="hint"></p></section>
 <section id="run" hidden><p class="eyebrow">02 / RUN</p><h2>运行与原答进度</h2>
-<div id="metrics" class="metrics"></div><p class="hint" id="execution"></p><div id="execute-controls">
+<div id="metrics" class="metrics"></div><div id="budget" hidden></div><p class="hint" id="execution"></p><div id="execute-controls">
 <label for="confirm">执行会调用登记模型，可能计费。主机按已有授权和预算接纳；本页不保存密钥。</label>
 <input type="checkbox" id="confirm"><span>我确认本次明确启动（不会自动重试）。</span><br>
 <button id="first" type="button">开始首题</button><button id="next" type="button">推进一题</button><button id="all" type="button">推进冻结范围</button><button id="recover" type="button" class="secondary" hidden>只取回原答（不重发）</button>

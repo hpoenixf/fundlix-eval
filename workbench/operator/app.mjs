@@ -19,6 +19,7 @@ function paint(){
   el('run').hidden=!frozen;el('report').hidden=!frozen;
   el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?(study?' · '+view.planned+' 个计划回答 · '+view.models.map(m=>m.model).join(' / '):' · '+view.version):study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
   el('execute-controls').hidden=study&&!current?.dispatchAvailable;el('study-pairs').hidden=!study;el('recover').hidden=!study;
+  el('budget').hidden=true;
   el('prepare-hint').textContent=unfrozen?'冻结只准备题目和校验输入，不消耗模型额度。':'';
   if(!frozen)return;
   const met=el('metrics');met.replaceChildren();
@@ -28,6 +29,17 @@ function paint(){
       const {planned,submitted,retrieved,passed,pending,observedRequests}=model.summary;
       box.append(node('strong',passed+'/'+planned),node('p','已提交 '+submitted+' · 已取回 '+retrieved+' · 待确认 '+pending+' · 有诊断 '+observedRequests));
       met.append(box);
+    }
+    const budget=el('budget');budget.replaceChildren();
+    if(view.budget){
+      budget.hidden=false;
+      budget.append(node('h3','本研究费用估算'));
+      if(view.budget.schema==='fundlix-study-budget-preview@1'){
+        const usd=amount=>amount===null?'暂无可核实费用':'$'+(amount/1000000).toFixed(6);
+        budget.append(node('p','普通日预算配置 '+usd(view.budget.ordinaryLimitMicrosUsd)+' · 发版预留 '+usd(view.budget.releaseReservedMicrosUsd)+'。配置目标，不是剩余额度。'));
+        for(const model of view.budget.models)budget.append(node('p',model.model+'：'+usd(model.estimatedObservedMicrosUsd)+' · '+model.observed+' 个已有计量 · '+model.unknown+' 个费用未知'));
+        budget.append(node('p','只估算该研究已核实原答的用量；不是当日账单，也不是执行许可。'));
+      }else budget.append(node('p','费用策略暂不可读；仅展示原结果，不把费用未知记为零。'));
     }
     el('execution').textContent=current.dispatchAvailable?
       '由主机预算和授权接纳后推进原 Study；只取回原答案不发送新请求。':'读取已登记的多模型 Study；未登记执行权限。此页查看不触发任何模型。';

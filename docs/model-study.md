@@ -176,3 +176,15 @@ right wins and 10 joint passes. For `sales`, both value and citations pass;
 only basis differs. The report does not expose the original answer, prompt,
 credentials, per-attempt telemetry or local file paths. Equal field flags
 do not establish semantic equivalence.
+
+### Read existing usage without dispatching another answer
+
+`node integrations/study.mjs budget-preview STATE STUDY_SHA256 PRICE_POLICY_FILE` prices only independently bound usage in completed original captures. It reads the exact existing Study directory and pin, reuses the same Study reconciliation (including score and usage hash checks), does not write a marker or invoke a provider, and reports a separate unknown count for work without valid token evidence. A missing estimate is `null`, never a zero-price observation. The estimate includes the exact pricing file SHA-256 and each model's reviewed source digest. The observed sum is for this entire frozen study, not today's account bill. It is explicitly **not execution admission**.
+
+The host supplies a versioned JSON tariff and daily policy; no model name, fee, provider credential or account budget is discovered by this command. The schema is `fundlix-eval-ordinary-budget@1` with integer microdollar fields `ordinaryPlanMicrosUsd`, `totalCapMicrosUsd`, `releaseReservedMicrosUsd` and `tariffs`. Each tariff contains an exact model route, a reviewed source digest (`sourceSha256`), `shortMaxInputTokens`, and `short`/`long` pairs of `inputMicrosPerMillion`, `outputMicrosPerMillion`. Rates must conservatively cover the actually authorized service's premiums, use full uncached rate and price all output tokens. Example fixture (not current provider pricing or account settings):
+
+```json
+{"schema":"fundlix-eval-ordinary-budget@1","ordinaryPlanMicrosUsd":3000000,"totalCapMicrosUsd":5000000,"releaseReservedMicrosUsd":2000000,"tariffs":[{"model":"fixture/model","sourceSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","shortMaxInputTokens":1000,"short":{"inputMicrosPerMillion":1000000,"outputMicrosPerMillion":2000000},"long":{"inputMicrosPerMillion":2000000,"outputMicrosPerMillion":3000000}}]}
+```
+
+An execution supervisor may reuse the deterministic arithmetic in `src/ordinary-budget.mjs` only with independently confirmed current ordinary and release exposure, bounded native wire parameters and an immutable reviewed digest. A maximum question count or average historical spend is not a bound. The historical `text-only-comparison@1` route can omit output limits; it cannot be assumed affordable. Unknown exposure or an unbounded route must not admit paid work; retaining release's reserved allowance is mandatory. The same projection is carried by `inspect STATE STUDY_SHA256 --budget-policy PRICE_POLICY_FILE` and the private GUI, only for an already enrolled host price file. This change does **not** configure those services, grant live execution, add a second ledger, or turn an estimate into billed cost.

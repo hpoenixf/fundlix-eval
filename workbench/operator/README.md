@@ -49,3 +49,5 @@ const handle = operatorHandler({
 选定原 Study 后，明确启动各模型首题、推进一题或推进剩余范围。页面和 Study CLI 共用 native 异步调用端口、原题集/角色轮换、原评分、原目录和同一写者锁。既有 supervisor 负责实际节流和已授权的日金额额度；`kind:'study'` 与 release Candidate 必须使用正确的独立预算，不能占用发版专属。原 Study 没有额外固定输出/执行时限，因此只给最大请求次数还不构成金额保障，无法有界授权时宿主必须拒绝。已接纳运行 POST 202 后浏览器可持续 GET 原账本（GET 不写、不发）。显式「只取回原答」调用原 recover，准入最大新增模型请求为 0，不重新派发未知槽。已有研究的配对判定沿用原 compare；实际条件未完全核实、不可比或缺失均原样显示。
 
 运行状态、证据 hash 和配对摘要可导出；不含原答文本、不写第二份账本。真实 Loopback HTTP + 原 CLI mock fixture 同时核对 freeze、模型首题、中断、同 Run readback、写锁、另一模型首题、CLI inspect/GUI 逐字段一致；本地测试未真实扣费，不声称已上线服务器或真实发送。在未接入已有认证、登记与真实预算监督的地方，只保留合法的离线与原回执查看。
+
+可为已有 Study 登记宿主控制的 `budgetPolicyFile`，同原 `inspect --budget-policy PRICE_POLICY_FILE` 在**同一组核实快照**中显示每个角色的原答费用估算与未知数；CLI 的 `budget-preview` 从同一逻辑单独读取该投影。它不从浏览器接收价格、密钥或路径，不计作今日累计费用、不决定是否允许真实执行，价格文件不可读时保留原评分/历史并明确显示费用不可知。参见 [Study 用量估算说明](../../docs/model-study.md)。

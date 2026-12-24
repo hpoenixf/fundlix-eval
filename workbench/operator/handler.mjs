@@ -20,7 +20,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
   for(const t of targets){
     const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
-      (kind==='study'?(typeof t.directory!=='string'||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
+      (kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
         typeof recordStudyPin!=='function'||typeof t.checkout!=='string'||!/^[a-f0-9]{40}$/.test(t.commit)||!Array.isArray(t.roles))):
         (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
       throw Error('INVALID_ENROLLMENT');
@@ -28,7 +28,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
   }
   async function invoke(t,action,expectedFrozen,request){
     if(t.kind==='study'){
-      if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256]):
+      if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256,...(t.budgetPolicyFile?['--budget-policy',t.budgetPolicyFile]:[])]):
         study(['preview',t.directory,t.checkout,t.commit,...t.roles]);
       if(action==='freeze'){
         const receipt=await study(['freeze',t.directory,t.checkout,t.commit,...t.roles],()=>{},

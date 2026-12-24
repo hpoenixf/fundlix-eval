@@ -475,3 +475,67 @@ test('failed independent study pin registration preserves a recoverable frozen r
   assert.deepEqual(readFileSync(join(x.state,'study.json')),saved);
   assert.equal(x.count(),0);
 });
+
+test('existing study budget preview prices only verified usage and keeps unknown work separate',async t=>{
+  const x=fixture(t,['terra','luna']),policyPath=join(x.state,'fixture-budget.json');
+  const tariff=model=>({model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
+    short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}});
+  writeFileSync(policyPath,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,
+    tariffs:[tariff('gpt-6.1-terra'),tariff('gpt-6-luna')]}));
+  x.set('lost','luna');x.live('first');
+  const before=readdirSync(x.state,{recursive:true}).sort();
+  const view=x.call('budget-preview',policyPath);
+  assert.equal(view.dailySpendVerified,false);assert.equal(view.executionAdmission,false);
+  assert.equal(view.ordinaryLimitMicrosUsd,3000000);assert.equal(view.releaseReservedMicrosUsd,2000000);
+  // Fixture input=300, output=10, uncached input=$1/M, output=$2/M.
+  assert.deepEqual(view.models[0],{role:'terra',model:'gpt-6.1-terra',planned:30,observed:1,unknown:0,untouched:29,notStarted:0,priceSourceSha256:'a'.repeat(64),estimatedObservedMicrosUsd:320});
+  assert.equal(view.models[1].observed,0);assert.equal(view.models[1].unknown,1);
+  assert.equal(view.models[1].estimatedObservedMicrosUsd,null);
+  assert.match(view.policySha256,/^[a-f0-9]{64}$/);
+  const cliView=x.call('inspect','--budget-policy',policyPath);
+  assert.deepEqual(cliView.budget,view);
+  const token='fictional-host-context',handle=operatorHandler({
+    targets:[{id:'price-study',kind:'study',label:'Study',directory:x.state,studySha256:x.pin,budgetPolicyFile:policyPath}],
+    authorize:req=>req.headers.get('x-fixture-auth')===token
+  });
+  let mount;const server=createServer((req,res)=>mount(req,res));
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+'/operator/api/targets/price-study';
+  mount=nodeOperator(handle,{origin});
+  const headers={'x-fixture-auth':token};
+  assert.equal((await fetch(url)).status,403);
+  const get=async()=>{const r=await fetch(url,{headers});assert.equal(r.status,200);return r.json();};
+  const gui=await get();assert.equal(gui.dispatchAvailable,false);assert.deepEqual(gui.view,cliView);
+  assert.doesNotMatch(JSON.stringify(gui),/fixture-budget.json|test-only-credential|107 USDm/);
+  const page=new Map();
+  class Element {children=[];dataset={};value='';textContent='';hidden=false;disabled=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){if(!this.value)this.value=option.value;}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  let pagehide;
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init={})=>typeof input==='string'&&input.startsWith('./')?
+    globals.fetch.value(new URL(input,origin+'/operator/'),{...init,headers:{...headers,...init.headers}}):globals.fetch.value(input,init));
+  t.after(()=>{pagehide?.();for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);});
+  await import('../workbench/operator/app.mjs?budget-preview');
+  assert.equal(field('budget').hidden,false);
+  const display=()=>field('budget').children.map(e=>e.textContent).join(' ');
+  assert.match(display(),/gpt-6.1-terra：\$0.000320/);
+  assert.match(display(),/gpt-6-luna：暂无可核实费用/);
+  assert.match(display(),/不是当日账单，也不是执行许可/);
+  const priceBytes=readFileSync(policyPath);
+  writeFileSync(policyPath,'invalid fixture');
+  await field('refresh').onclick();
+  assert.match(display(),/费用策略暂不可读/);
+  const unavailable=await get();assert.equal(unavailable.view.budget.schema,'fundlix-study-budget-unavailable@1');
+  assert.deepEqual(unavailable.view.slots,gui.view.slots);
+  writeFileSync(policyPath,priceBytes);
+  assert.deepEqual(x.call('budget-preview',policyPath),view);
+  assert.deepEqual(readdirSync(x.state,{recursive:true}).sort(),before);
+  assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
+});

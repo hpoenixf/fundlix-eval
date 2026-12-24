@@ -15,12 +15,13 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isMain } from '../src/is-main.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
-import { adaptManifest } from '../src/native-report-adapter.mjs';
+import { adaptManifest, readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
 import { grade, compare } from '../pilot/report.mjs';
 import { unknown } from '../pilot/evidence.mjs';
 import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
+import { ordinaryBudget, reportedCost } from '../src/ordinary-budget.mjs';
 
 const routes = { luna: 'gpt-6-luna', terra: 'gpt-6.1-terra', astra: 'gpt-6.3-astra' };
 // Publish complete bytes without replacing another operator's reservation.
@@ -563,11 +564,36 @@ function projectStudyView(study,{snapshots,counts,arms}) {
     models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs};
 }
 
+async function projectStudyBudget(study,snapshots,policyPath){
+  const {controls,jobs,pin}=study;
+  const {doc,sha256:policySha256}=await readJson(policyPath);
+  const policy=ordinaryBudget(doc);
+  const models=controls.roles.map(role=>{
+    const rows=snapshots.filter((_,i)=>jobs[i].role===role),model=routes[role];
+    let observed=0,unknown=0,estimatedMicrosUsd=0,untouched=0,notStarted=0;
+    for(const row of rows){
+      if(!row){untouched++;continue;}
+      if(!row.started){notStarted++;continue;}
+      const cost=reportedCost(policy,model,row.usage);
+      if(!cost){unknown++;continue;}
+      observed++;estimatedMicrosUsd+=cost.estimatedMicrosUsd;
+      check(Number.isSafeInteger(estimatedMicrosUsd),'BUDGET_OVERFLOW');
+    }
+    return {role,model,planned:rows.length,observed,unknown,untouched,notStarted,
+      priceSourceSha256:policy.tariffs.get(model)?.sourceSha256??null,estimatedObservedMicrosUsd:observed?estimatedMicrosUsd:null};
+  });
+  // This historical Study has no frozen wire/price reservation or daily
+  // timestamps. It is not an amount-authorized batch or a daily total.
+  return {schema:'fundlix-study-budget-preview@1',studySha256:pin,policySha256,
+    ordinaryLimitMicrosUsd:policy.ordinaryLimitMicrosUsd,releaseReservedMicrosUsd:policy.releaseReservedMicrosUsd,
+    estimateScope:'observed-originals-whole-study-only',dailySpendVerified:false,executionAdmission:false,models};
+}
+
 export async function main([mode, path, ...args], emit = () => {},{signal,expectedPreparationSha}={}) {
   ensureActive(signal);
   check(
     path &&
-      ['preview', 'freeze', 'status', 'inspect', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
+      ['preview', 'freeze', 'status', 'inspect', 'budget-preview', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
     'USAGE'
   );
   if (mode === 'freeze'||mode==='preview') {
@@ -590,8 +616,17 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   const { controls, plans, jobs } = study;
   const { snapshots, counts, arms } = await summarize(study);
   if (mode === 'inspect') {
-    check(!tail.length,'USAGE');
-    return projectStudyView(study,{snapshots,counts,arms});
+    check(!tail.length||(tail.length===2&&tail[0]==='--budget-policy'),'USAGE');
+    const view=projectStudyView(study,{snapshots,counts,arms});
+    if(tail.length){
+      try{view.budget=await projectStudyBudget(study,snapshots,tail[1]);}
+      catch{view.budget={schema:'fundlix-study-budget-unavailable@1',executionAdmission:false,reason:'PRICE_POLICY_UNAVAILABLE'};}
+    }
+    return view;
+  }
+  if (mode==='budget-preview') {
+    check(tail.length===1,'USAGE');
+    return projectStudyBudget(study,snapshots,tail[0]);
   }
   if (mode === 'status') {
     check(!tail.length, 'USAGE');
