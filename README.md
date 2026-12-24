@@ -9,7 +9,7 @@
 Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout.
 
 ```sh
-npx --yes --ignore-scripts @fundlix/eval@0.7.5
+npx --yes --ignore-scripts @fundlix/eval@0.8.0
 ```
 
 Excerpt from the actual synthetic scorecard:
@@ -30,7 +30,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 No checkout is needed. To review an unpublished version, run `npm pack --ignore-scripts` in the reviewed source checkout, then install the resulting tarball in the consumer directory and use the same commands below.
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
+npm install --save-exact --ignore-scripts @fundlix/eval@0.8.0
 cli=./node_modules/.bin/fundlix-eval
 ```
 

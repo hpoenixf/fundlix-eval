@@ -9,7 +9,7 @@
 Node.js 22+。在空目录运行；初次从 npm 下载，评分不联网，不用 Key、模型、账号或 Fundlix 主程序。
 
 ```sh
-npx --yes --ignore-scripts @fundlix/eval@0.7.5
+npx --yes --ignore-scripts @fundlix/eval@0.8.0
 ```
 
 实际评分节选（合成题）：
@@ -30,7 +30,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 不需要克隆仓库。使用源码预览时，在已审查的检出目录运行 `npm pack --ignore-scripts`，然后在消费目录安装生成的 tarball，后续命令不变。
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.7.5
+npm install --save-exact --ignore-scripts @fundlix/eval@0.8.0
 cli=./node_modules/.bin/fundlix-eval
 ```
 
