@@ -202,8 +202,12 @@ Under a process supervisor, invoke the installed `node_modules/.bin/fundlix-eval
 
 
 Eval installs offline without Magpie. Replay saved collectCandidate captures with
-`fundlix-eval agents compare BOOK SELECTION MATRIX CAPTURE...`. Run `agents doctor` to
-inspect local state without network access. On first use, `agents compare` offers to
+`fundlix-eval agents compare BOOK SELECTION MATRIX [CAPTURE...]`. Omit captures before
+any originals arrive: the same offline comparison as the browser reports every
+planned slot as missing/unscored, `sourceType: null`, and `observedPassRate: null`.
+Zero passes over the planned denominator is not observed model accuracy or release
+evidence. The three-file command does not install Magpie or call a model. Run `agents doctor` to
+inspect local state without network access. The separate no-argument `agents compare` offers to
 install [Magpie CLI 0.1.6782](https://github.com/yetone/magpie/releases/tag/v0.1.6782)
 for macOS, Linux or Windows on x64 or arm64. Enter declines. Explicit `agents enable`
 downloads and checks the size, SHA-256 and version under `~/.fundlix-eval/agents`.

@@ -193,15 +193,18 @@ node src/score-fundlix.mjs --regrade \
 
 
 安装 Eval 和离线评分都不会下载 Magpie。已有答卷可直接用
-`fundlix-eval agents compare BOOK SELECTION MATRIX CAPTURE...` 复算。CAPTURE 须由
-`collectCandidate` 生成。使用全新的横评环境时，可先运行以下命令。
+`fundlix-eval agents compare BOOK SELECTION MATRIX [CAPTURE...]` 复算。CAPTURE 须由
+`collectCandidate` 生成。尚未收到原答时可省略所有 CAPTURE；与浏览器的离线对照一样，
+全部计划位置保持缺答、未评分，`sourceType` 与 `observedPassRate` 均为 null。
+计划分母中的零通过不代表模型实际准确率，也不是发布验收。仅传三个文件不会安装
+Magpie 或调用模型。使用全新的横评环境时，可先运行以下命令。
 
 ```sh
 fundlix-eval agents doctor
 fundlix-eval agents compare
 ```
 
-第一次执行会提示下载大小，回车默认拒绝。也可明确运行 `agents enable` 安装。
+不带文件参数的 `agents compare` 首次运行会提示下载大小，回车默认拒绝。也可明确运行 `agents enable` 安装。
 Eval 从 [Magpie 官方发布页](https://github.com/yetone/magpie/releases/tag/v0.1.6782)
 获取适配 macOS、Linux 或 Windows 的 x64/arm64 CLI，核对文件大小、SHA-256 和版本，
 存放于 `~/.fundlix-eval/agents`。每次运行前重新核对摘要。网关仅在横评期间监听本机临时端口，

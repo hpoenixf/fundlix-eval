@@ -11,7 +11,7 @@ import { runComparison } from './agents-run.mjs';
 const usage = `fundlix-eval agents enable|disable|uninstall
 fundlix-eval agents doctor [--provider-env]
 fundlix-eval agents check [PROVIDER]   (local fixtures, requires enabled Magpie)
-fundlix-eval agents compare BOOK SELECTION MATRIX CAPTURE...   (offline)
+fundlix-eval agents compare BOOK SELECTION MATRIX [CAPTURE...]   (offline)
 fundlix-eval agents compare --live BOOK SELECTION MATRIX ADAPTERS MAX_CALLS [--provider-env]
 Live runs need trusted local Node adapters, a provider key and separate confirmation.
 See agents doctor for supported providers and key names. One non-streaming request per slot. The call limit is not a currency limit.`;
@@ -28,7 +28,7 @@ async function read(path) { return (await readJson(path)).doc; }
 export async function agents([command, ...args], ask = confirm) {
   if (!command || ['help', '--help', '-h'].includes(command)) return usage;
   if (command === 'compare' && args.length && args[0] !== '--live') {
-    if (args.length < 4) throw Error('USAGE');
+    if (args.length < 3) throw Error('USAGE');
     const [book, selection, config, ...captures] = await Promise.all(args.map(read));
     return compareCandidates(book, selection, config, captures);
   }

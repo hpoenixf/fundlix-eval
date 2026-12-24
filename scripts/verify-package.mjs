@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 
@@ -266,6 +266,23 @@ try {
   for (const [id, text] of Object.entries(adapters))
     assert.ok(matrixGuide.includes("'" + id + "': ({caseId}) => caseId === 'asof-stale' ? '" + text + "' : '资料不足'"));
   const comparisonFiles = [book, 'selection.json', fixture('agent-model-matrix.json')];
+  // No raw capture has arrived. Use the actual cold-installed command with
+  // an empty HOME and no provider variables; do not install or start Magpie.
+  const agentHome = join(cwd,'waiting-agent-home');
+  mkdirSync(agentHome);
+  const waiting = JSON.parse(execFileSync(process.execPath, [
+    join(cwd,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'), 'agents', 'compare', ...comparisonFiles
+  ], {cwd, env:{HOME:agentHome,USERPROFILE:agentHome}, encoding:'utf8', stdio:'pipe'}));
+  assert.deepEqual(waiting, JSON.parse(run(process.execPath, matrixEntry, ...comparisonFiles)));
+  assert.equal(waiting.sourceType, null);
+  assert.equal(waiting.plannedResultSlots, 20);
+  assert.ok(waiting.candidates.every(c => c.retrieved === 0 && c.summary.unscored === 5 &&
+    c.observedPassRate === null));
+  assert.ok(waiting.pairs.every(p => p.unpaired === 5));
+  assert.deepEqual(readdirSync(agentHome), []);
+  writeFileSync(join(cwd,'waiting-matrix.json'),JSON.stringify(waiting),{flag:'wx'});
+  assert.throws(()=>cli('report-ci','waiting-matrix.json','summary'),
+    error=>error.status===1 && !error.stdout); // a comparison is never a full-book gate
   run(process.execPath, '--input-type=module', '-e', `
     import { readFileSync, writeFileSync } from 'node:fs';
     import { collectCandidate } from '${matrixEntry}';

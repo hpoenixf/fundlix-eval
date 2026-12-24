@@ -102,6 +102,16 @@ test('offline comparison never requires Magpie, live preflight requires exact bu
   });
   const run = (...args) => spawnSync(process.execPath, ['bin/fundlix-eval.mjs','agents','compare',...args],
     { env: { HOME: home, USERPROFILE: home }, encoding: 'utf8' });
+  const waiting = run(b, s, c);
+  assert.equal(waiting.status, 0, waiting.stderr);
+  assert.equal(waiting.stderr, '');
+  const empty = JSON.parse(waiting.stdout);
+  assert.equal(empty.sourceType, null);
+  assert.equal(empty.plannedResultSlots, 10);
+  assert.ok(empty.candidates.every(x => x.summary.unscored === 5 && x.retrieved === 0 &&
+    x.observedPassRate === null && x.execution.missing === 5));
+  assert.equal(empty.pairs[0].unpaired, 5);
+  assert.equal(run(b, s).status, 2);
   assert.equal(JSON.parse(run(b, s, c, a).stdout).plannedResultSlots, 10);
   assert.match(run('--live', b, s, c, scripts, '11').stderr, /MAX_CALLS_MUST_EQUAL_10/);
   assert.match(run('--live', b, s, c, scripts, '10').stderr, /AGENTS_DISABLED/);

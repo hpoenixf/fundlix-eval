@@ -98,7 +98,12 @@ test('browser matrix plan and scored original captures byte-match existing CLI',
   const changed=structuredClone(browser);changed.answers.answers[0].answer='modified';
   await assert.rejects(gui.compareSaved(context,[saved,changed]),/CAPTURE_CHANGED/);
   const empty=await gui.compareSaved(context,[]);assert.equal(empty.sourceType,null);
-  assert.ok(empty.candidates.every(c=>c.summary.unscored===4));
+  assert.ok(empty.candidates.every(c=>c.summary.unscored===4 && c.retrieved===0 && c.observedPassRate===null));
+  assert.equal(empty.plannedResultSlots,12);
+  assert.ok(empty.pairs.every(p=>p.unpaired===4));
+  // Before any original arrives the normal offline CLI and GUI must report
+  // the same planned denominator, not force a dummy capture or an install.
+  assert.equal(JSON.stringify(empty,null,2)+'\n',await call('agents','compare',...files.slice(0,3)));
 });
 test('built comparison UI uses frozen scope, retains missing evidence, and never calls a network', async t=>{
   const {out}=await workspace(t),page=new Map(),savedStorage=new Map();
