@@ -109,7 +109,7 @@ node "$example" packet
 | 步骤 | 现在能做什么 |
 | --- | --- |
 | **1. 执行真实 Agent。** 先定题和评分规则，保存原答、Run ID。 | 在自己的系统运行，保存版本和原答。使用 Fundlix 时还可校验原生报告和提交清单。 |
-| **2. 确定性核验 + 外部模型评判。** 精确的条件用规则查；涉及语义和证据时，再看模型怎么判。 | 用[离线核对工具](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md)导入已保存的评判。评分器不调用模型。 |
+| **2. 确定性核验 + 外部模型评判。** 精确的条件用规则查；涉及语义和证据时，再看模型怎么判。 | 规则评分器不调用模型。开发分支还支持[独立语义评审流程](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md)，按题配置、失败独立复核、共用原普通测评预算。源码免 Key 预览：`node bin/fundlix-eval.mjs judge workflow PRIVATE_DIR`；实际调用复用既有宿主授权，不另建服务。 |
 | **3. 人工复核。** 独立看同一份原答和证据；如有分歧，保留模型和人工各自的判定与理由。 | [盲审表单和校准报告](https://github.com/hpoenixf/fundlix-eval/blob/main/calibration/README.md)保留分歧，标记顺序变化导致的不稳定判定。公开样例使用模拟票，尚待真人独立验证。 |
 | **4. 把错例留作回归。** 同份原答可以按新版规则重评分，也可以用同一组冻结题比较新旧 Agent。 | 查看[冻结的 30 题](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/README.md)和[已发布的单、双 Agent 实测](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/README.md)。重评分与新采集分开记录。 |
 

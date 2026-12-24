@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync as exec } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
@@ -19,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { main as study, schedule, sharedStudyReservation, ordinaryStudyExposure } from '../integrations/study.mjs';
+import {prepareReviewWorkflow,runReviewPhase,ordinaryReviewExposure} from '../advisory/review-workflow.mjs';
 import { operatorHandler } from '../workbench/operator/handler.mjs';
 import { nodeOperator } from '../workbench/operator/node-http.mjs';
 const entry = fileURLToPath(new URL('../integrations/study.mjs', import.meta.url));
@@ -788,4 +790,38 @@ test('shared ordinary reservations use original slots across CLI/GUI, hold unkno
   assert.equal(rejected.budgetViolation,true);
   await assert.rejects(study(runArgs(f),()=>{},{reserveOrdinarySlot:badReserve}),/BUDGET_WIRE_BOUND_MISMATCH/);
   assert.equal(e.count(),1);assert.equal(f.count(),0);assert.equal(existsSync(join(f.state,slot)),false);
+});
+
+test('one real shared admission function accounts for a Judge hold before admitting the original Study CLI',async t=>{
+  const root=mkdtempSync(join(realpathSync(tmpdir()),'mixed-ordinary-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const a=fixture(t,['terra'],false,join(root,'study')),profile=join(dirname(a.repo),'profile.json');
+  writeFileSync(profile,JSON.stringify({schema:'fundlix-study-single-response@1',maxOutputTokens:1024}));
+  const {studySha256}=a.run(['freeze',a.state,a.repo,a.sha,'terra','--request-profile',profile]);
+  const dir=join(root,'review');mkdirSync(dir,{mode:0o700});
+  const model='openai/fixture-judge',caseId='fictional',question='State the disclosed fictional value.',answer='8';
+  const hash=x=>createHash('sha256').update(x).digest('hex');
+  const source={sourceId:'fixture',text:'The fictional value is 8.'};
+  const book={schema:'fundlix-eval-cases@1',cases:[{id:caseId,version:'1',prompt:question,rubric:{version:'1',criteria:[],passPoints:0,redLines:[],review:{mode:'llm',criterion:'Report 8, accepting equivalent expression.'}}}]};
+  const answers={schema:'fundlix-eval-answers@1',answers:[{caseId,caseVersion:'1',rubricVersion:'1',status:'completed',answer}]};
+  const captures={schema:'fundlix-eval-review-captures@1',sourceType:'operator-capture',items:[{caseId,caseVersion:'1',rubricVersion:'1',runId:'fixture-run',answerSha256:hash(answer),sources:[source]}]};
+  const config={schema:'fundlix-eval-review-workflow@1',sourceType:'operator-capture',initial:{modelRevision:model,maxOutputTokens:256},failureReview:{modelRevision:model,maxOutputTokens:256}};
+  for(const [name,value] of Object.entries({cases:book,answers,captures,review:config}))writeFileSync(join(dir,name+'.json'),JSON.stringify(value));
+  const {workflowSha256,rows}=await prepareReviewWorkflow(dir);
+  const tariffs=[['gpt-6.1-terra',2,1],[model,1,2]].map(([model,input,output])=>({model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000000,
+    short:{inputMicrosPerMillion:input*1000000,outputMicrosPerMillion:output*1000000},long:{inputMicrosPerMillion:input*1000000,outputMicrosPerMillion:output*1000000}}));
+  const price=join(dirname(a.repo),'mixed-price.json');writeFileSync(price,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs}));
+  const reserve=sharedStudyReservation({registeredStudies:()=>[{directory:a.state,studySha256},{kind:'review',directory:dir,workflowSha256}],studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,
+    confirmWireBound:s=>({maxInputTokens:1000000,maxOutputTokens:s.profile.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)}),
+    verifiedExternalExposure:()=>({ordinaryOutsideRegistryMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000,sourceSha256:'c'.repeat(64),releaseBoundProofSha256:'d'.repeat(64)})});
+  let requests=0;
+  const result=await runReviewPhase(dir,caseId,'initial',{expectedPreviewSha256:rows[0].previews.initial,authorize:reserve,
+    env:{FUNDLIX_EVAL_OPENAI_KEY:'fixture-only'},request:async()=>{requests++;throw Error('fixture unknown');}});
+  assert.equal(result.receipt.state,'unknown');assert.equal(requests,1);
+  assert.deepEqual(await ordinaryReviewExposure(dir,workflowSha256,Date.now(),480),{amountMicrosUsd:1000512,unresolved:1});
+  const priorKey=process.env.ETF_OPENAI_API_KEY;process.env.ETF_OPENAI_API_KEY='fixture-only';
+  try{
+    await assert.rejects(study(['first',a.state,studySha256,a.repo,'--live'],()=>{},{reserveOrdinarySlot:reserve}),/ORDINARY_BUDGET_EXHAUSTED/);
+    assert.equal(a.count(),0);assert.equal(existsSync(join(a.state,'terra-sales.reserved')),false);
+  }finally{if(priorKey===undefined)delete process.env.ETF_OPENAI_API_KEY;else process.env.ETF_OPENAI_API_KEY=priorKey;}
 });

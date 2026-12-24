@@ -292,7 +292,7 @@ fundlix-eval judge run-one PRIVATE_DIR ITEM_ID --live --confirm-preview PREVIEW_
 fundlix-eval judge inspect PRIVATE_DIR ITEM_ID --private
 ```
 
-预览、读取和原离线命令无需 Key。真实调用要求显式模型修订版本、现有专用 `FUNDLIX_EVAL_OPENAI_KEY`（显式 `--provider-env` 才使用 `OPENAI_API_KEY`）和本地可信额度保留模块；模块必须真正使用宿主共享普通测评预算，不允许冒用发版额度。缺少授权绑定时保留待评状态，不假装通过、不改原得分。具体输入、回执和边界见[原始协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution)。这是开发分支能力，不代表之前已发布的 0.8.0 或服务器已部署。
+预览、读取和原离线命令无需 Key。真实调用要求显式模型修订版本、现有专用 `FUNDLIX_EVAL_OPENAI_KEY`（显式 `--provider-env` 才使用 `OPENAI_API_KEY`）和本地可信额度保留模块；模块由现有可信宿主一次配置，普通使用者无需自行编写；必须真正使用宿主共享普通测评预算，不允许冒用发版额度。缺少授权绑定时保留待评状态，不假装通过、不改原得分。具体输入、回执和边界见[原始协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution)。这是开发分支能力，不代表之前已发布的 0.8.0 或服务器已部署。
 
 ### 出题时声明评审能力
 

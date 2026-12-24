@@ -31,15 +31,16 @@ function setup(t,index=0,answer='2025年1月3日的SOFR为4.31%。',sourceType='
     {caseId:c.id,caseVersion:c.version,rubricVersion:c.rubric.version,status:'completed',answer}]});
   return {dir,itemId,score,plan,originals};
 }
-function authorize(preview,wire){
+function authorize({preview,wire},record){
   // Test-only reservation supplied by the simulated shared host. No credentials or live provider.
   assert.equal(preview.wireSha256,hash(JSON.stringify(wire)));
   const tariff={model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
     short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}};
-  return buildSlotReservation(ordinaryBudget({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs:[tariff]}),model,
+  record(buildSlotReservation(ordinaryBudget({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs:[tariff]}),model,
     {maxInputTokens:1000,maxOutputTokens:preview.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)},
     {policySha256:'c'.repeat(64),externalExposureSha256:'d'.repeat(64),releaseBoundProofSha256:'e'.repeat(64),registrySha256:'f'.repeat(64),reservedAtMs:Date.now(),dayOffsetMinutes:480},
-    {ordinaryExposureMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000});
+    {ordinaryExposureMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000}));
+  return true;
 }
 function output(verdict='supported',evidenceIds=[source.sourceId],other={}){
   return {id:'resp_fixture',model:model.split('/')[1],status:'completed',usage:{input_tokens:300,output_tokens:20,total_tokens:320,input_tokens_details:{cached_tokens:10}},
@@ -90,7 +91,7 @@ test('missing originals, synthetic input and absent admission do not call a prov
   assert.equal((await run(missing,never,{authorize:never,env:{}})).state,'no-original');
   await assert.rejects(run(fixture,never,{authorize:never,env:{}}),/JUDGE_LIVE_REQUIRES_CAPTURE/);
   await assert.rejects(run(actual,never,{authorize:undefined}),/JUDGE_ORDINARY_ADMISSION_REQUIRED/);
-  await assert.rejects(run(actual,never,{authorize:()=>null}),/INVALID_BUDGET_RESERVATION/);
+  await assert.rejects(run(actual,never,{authorize:(_s,record)=>record(null)}),/INVALID_BUDGET_RESERVATION/);
   assert.deepEqual(readdirSync(actual.dir).sort(),['originals.json','plan.json','rubric.json']);
 });
 test('invalid, unavailable or oversized output never becomes judgment or retries',async t=>{

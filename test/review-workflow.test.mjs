@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,rmSync,readFileSync,writeFileSync,readdirSync,existsSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync,readdirSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {evaluate,questions,reviewRequirements} from '../src/evaluate.mjs';
-import {prepareReviewWorkflow,inspectReviewWorkflow,runReviewPhase} from '../advisory/review-workflow.mjs';
-import {ordinaryBudget,buildSlotReservation} from '../src/ordinary-budget.mjs';
+import {prepareReviewWorkflow,inspectReviewWorkflow,runReviewPhase,ordinaryReviewExposure} from '../advisory/review-workflow.mjs';
+import {sharedStudyReservation} from '../integrations/study.mjs';
+import {runJudgeOne} from '../advisory/judge-execute.mjs';
 import {freezeSelection} from '../src/frozen-selection.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -20,8 +21,12 @@ function caseOf(id,mode,index=0){
   if(mode){c.rubric.review={mode,criterion};if(mode==='llm'){c.rubric.criteria=[];c.rubric.passPoints=0;}}
   return c;
 }
-function fixture(t,config={}){
-  const dir=mkdtempSync(join(tmpdir(),'review-workflow-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+function fixture(t,config={},parent,name){
+  const container=parent?null:mkdtempSync(join(tmpdir(),'review-workflow-'));
+  const root=parent??join(container,'managed');
+  if(container){mkdirSync(root);t.after(()=>rmSync(container,{recursive:true,force:true}));}
+  const dir=join(root,name??'review');mkdirSync(dir,{mode:0o700});
+  if(parent)t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const cases=[caseOf('offline',null),caseOf('llm','llm'),caseOf('both','both'),caseOf('redline','llm',1),caseOf('missing','llm')];
   const book={schema:'fundlix-eval-cases@1',cases};
   const answerText=['wrong 4.40','wrong 4.40','2025年1月3日 SOFR 为4.31%。','SOFR 4.31 on January 4'];
@@ -30,21 +35,22 @@ function fixture(t,config={}){
   // Entire capture is a test fixture, simulated provider; not a claimed real operator run.
   const captures={schema:'fundlix-eval-review-captures@1',sourceType:policy.sourceType,items:cases.map((c,i)=>({caseId:c.id,caseVersion:c.version,rubricVersion:c.rubric.version,runId:'fixture-run-'+i,answerSha256:i<4?hash(answerText[i]):null,sources:[source]}))};
   for(const [name,doc] of Object.entries({cases:book,answers,captures,review:policy}))writeFileSync(join(dir,name+'.json'),JSON.stringify(doc));
-  return {dir,book,answers,report:evaluate(book,answers),captures};
-}
-function reserve(preview,wire){
-  assert.equal(preview.wireSha256,hash(JSON.stringify(wire)));
-  const tariff={model:preview.modelRevision,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
-    short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}};
-  return buildSlotReservation(ordinaryBudget({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs:[tariff]}),preview.modelRevision,
-    {maxInputTokens:1000,maxOutputTokens:preview.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)},
-    {policySha256:'c'.repeat(64),externalExposureSha256:'d'.repeat(64),releaseBoundProofSha256:'e'.repeat(64),registrySha256:'f'.repeat(64),reservedAtMs:Date.now(),dayOffsetMinutes:480},
-    {ordinaryExposureMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000});
+  const f={dir,book,answers,report:evaluate(book,answers),captures,ordinaryOutsideRegistryMicrosUsd:0};
+  if(container){
+    const tariffs=[primary,failure].map(model=>({model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
+      short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}}));
+    const price=join(container,'price.json');writeFileSync(price,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs}));
+    f.authorize=sharedStudyReservation({registeredStudies:async()=>[{kind:'review',directory:dir,workflowSha256:(await inspectReviewWorkflow(dir)).workflowSha256}],studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,
+      confirmWireBound:subject=>{assert.equal(subject.preview.wireSha256,hash(JSON.stringify(subject.wire)));
+        return {maxInputTokens:1000,maxOutputTokens:subject.profile.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)};},
+      verifiedExternalExposure:()=>({ordinaryOutsideRegistryMicrosUsd:f.ordinaryOutsideRegistryMicrosUsd,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000,sourceSha256:'c'.repeat(64),releaseBoundProofSha256:'d'.repeat(64)})});
+  }
+  return f;
 }
 const row=(view,id)=>view.rows.find(x=>x.caseId===id);
 async function advance(f,id,phase,verdict,seen,options={}){
   const v=await inspectReviewWorkflow(f.dir),pin=row(v,id).previews[phase];
-  return runReviewPhase(f.dir,id,phase,{expectedPreviewSha256:pin,authorize:reserve,env:{FUNDLIX_EVAL_OPENAI_KEY:'fixture-only'},
+  return runReviewPhase(f.dir,id,phase,{expectedPreviewSha256:pin,authorize:f.authorize,env:{FUNDLIX_EVAL_OPENAI_KEY:'fixture-only'},
     request:async(url,init)=>{
       const b=JSON.parse(init.body);seen.push(b);
       return new Response(JSON.stringify({id:'resp_fixture_'+seen.length,model:b.model,status:'completed',usage:{input_tokens:200,output_tokens:20,total_tokens:220},
@@ -81,7 +87,9 @@ test('both/offline failures and red lines are review obligations, LLM failures a
   assert.ok(existsSync(join(f.dir,'review-obligation-llm.json')));
   assert.ok(r.workflow.prepared.some(x=>x.caseId==='llm'&&x.phase==='failureReview'));
   // Budget denial does not consume the phase, fake a completion, or resend original.
-  await assert.rejects(advance(f,'llm','failureReview','supported',seen,{authorize:()=>{throw Error('ORDINARY_BUDGET_EXHAUSTED');}}),/ORDINARY_BUDGET_EXHAUSTED/);
+  f.ordinaryOutsideRegistryMicrosUsd=3000000;
+  await assert.rejects(advance(f,'llm','failureReview','supported',seen),/ORDINARY_BUDGET_EXHAUSTED/);
+  f.ordinaryOutsideRegistryMicrosUsd=0;
   assert.equal(seen.length,1);assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').failureReview.state,'pending');
   const second=await advance(f,'llm','failureReview','supported',seen);
   assert.equal(seen.length,2);assert.equal(row(second.workflow,'llm').initial.verdict,'contradicted');
@@ -133,4 +141,51 @@ test('missing model config and missing originals preserve pending review; no net
   assert.equal(restored.prepared.length,3);
   assert.equal(row(restored,'offline').failureReview.state,'pending');
   assert.ok(row(restored,'offline').previews.failureReview);
+});
+
+test('the same Study amount writer admits at most one competing Judge hold, carries unknown into next day, and fails on a lost registered phase',async t=>{
+  const root=mkdtempSync(join(tmpdir(),'shared-eval-fixture-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const a=fixture(t,{},root,'review-a'),b=fixture(t,{},root,'review-b');
+  const x=await prepareReviewWorkflow(a.dir),y=await prepareReviewWorkflow(b.dir);
+  let registry=[{kind:'review',directory:a.dir,workflowSha256:x.workflowSha256},{kind:'review',directory:b.dir,workflowSha256:y.workflowSha256}];
+  const tariffs=[primary,failure].map(model=>({model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
+    short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}}));
+  const price=join(tmpdir(),'judge-price-'+hash(root)+'.json');writeFileSync(price,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:1700,totalCapMicrosUsd:3700,releaseReservedMicrosUsd:2000,tariffs}));
+  t.after(()=>rmSync(price,{force:true}));
+  let shift=0;
+  const authorize=sharedStudyReservation({registeredStudies:()=>registry,studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,clock:()=>Date.now()+shift,
+    confirmWireBound:subject=>{assert.equal(subject.kind,'review');assert.equal(subject.preview.wireSha256,hash(JSON.stringify(subject.wire)));
+      return {maxInputTokens:1000,maxOutputTokens:subject.profile.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)};},
+    verifiedExternalExposure:()=>({ordinaryOutsideRegistryMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000,sourceSha256:'c'.repeat(64),releaseBoundProofSha256:'d'.repeat(64)})});
+  const calls=[];
+  const request=async()=>{calls.push('uncertain');throw Error('provider transport unavailable');};
+  const receipts=await Promise.allSettled([advance(a,'llm','initial','supported',calls,{authorize,request}),advance(b,'llm','initial','supported',calls,{authorize,request})]);
+  assert.equal(receipts.filter(r=>r.status==='fulfilled').length,1,receipts.map(r=>r.reason?.message).join(';'));assert.equal(calls.length,1);
+  const winner=receipts[0].status==='fulfilled'?a:b,loser=winner===a?b:a,pin=winner===a?x.workflowSha256:y.workflowSha256;
+  assert.deepEqual(await ordinaryReviewExposure(winner.dir,pin,Date.now(),480),{amountMicrosUsd:1512,unresolved:1});
+  shift=86400000;
+  await assert.rejects(advance(loser,'llm','initial','supported',calls,{authorize,request}),/ORDINARY_BUDGET_EXHAUSTED/);
+  assert.equal(calls.length,1);
+  assert.deepEqual(await ordinaryReviewExposure(winner.dir,pin,Date.now()+shift,480),{amountMicrosUsd:1512,unresolved:1});
+  registry=registry.filter(x=>x.directory!==winner.dir);
+  await assert.rejects(advance(loser,'llm','initial','supported',calls,{authorize,request}),/ORDINARY_REGISTRY_INCOMPLETE/);
+  registry.push({kind:'review',directory:winner.dir,workflowSha256:pin});
+  // The surviving registration makes a lost original phase visible to the
+  // same budget writer even if the current GUI no longer lists it.
+  rmSync(join(winner.dir,'review-llm-initial'),{recursive:true,force:true});
+  await assert.rejects(advance(loser,'llm','initial','supported',calls,{authorize,request}),/ENOENT|REVIEW_PHASE_CHANGED/);
+  assert.equal(calls.length,1);
+});
+
+test('workflow phase rejects an unbranded callback and the low-level direct bypass; known usage settles under the one factory',async t=>{
+  const f=fixture(t),seen=[];const due=await prepareReviewWorkflow(f.dir);
+  await assert.rejects(advance(f,'llm','initial','supported',seen,{authorize:()=>true}),/JUDGE_ORDINARY_ADMISSION_REQUIRED/);
+  await assert.rejects(runJudgeOne(join(f.dir,'review-llm-initial'),'case-review',{
+    expectedPreviewSha256:row(due,'llm').previews.initial,authorize:()=>true,env:{FUNDLIX_EVAL_OPENAI_KEY:'fixture-only'},
+    request:()=>assert.fail('unmanaged direct dispatch')}),/REVIEW_USE_MANAGED_PHASE/);
+  assert.equal(seen.length,0);
+  const actual=await advance(f,'llm','initial','supported',seen);
+  assert.equal(actual.receipt.state,'judged');assert.equal(seen.length,1);
+  assert.deepEqual(await ordinaryReviewExposure(f.dir,due.workflowSha256,Date.now(),480),{amountMicrosUsd:240,unresolved:0});
+  assert.deepEqual(await ordinaryReviewExposure(f.dir,due.workflowSha256,Date.now()+86400000,480),{amountMicrosUsd:0,unresolved:0});
 });

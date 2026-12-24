@@ -30,6 +30,9 @@
   },
   "types": "./index.d.ts",
   "exports": {
+    "./ordinary": {
+      "import": "./integrations/ordinary.mjs"
+    },
     "./core": {
       "types": "./core.d.ts",
       "import": "./src/evaluate.mjs"
@@ -80,6 +83,8 @@
     "advisory/review-workflow.mjs",
     "advisory/judge-reconcile.mjs",
     "integrations/agent-matrix.mjs",
+    "integrations/study.mjs",
+    "integrations/ordinary.mjs",
     "src/cli-batch.mjs",
     "src/comparison-matrix.mjs",
     "examples/native/agent-model-matrix.json",

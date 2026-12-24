@@ -2,12 +2,12 @@
 // the existing provider route/sender. Never changes an L0 score or a release gate.
 import {createHash} from 'node:crypto';
 import {existsSync,realpathSync,statSync,writeFileSync} from 'node:fs';
-import {join,resolve} from 'node:path';
+import {basename,dirname,join,resolve} from 'node:path';
 import {readJson} from '../src/native-report-adapter.mjs';
 import {bindInputs,reconcile} from './judge-reconcile.mjs';
 import {credential,liveRoute,payload,confirmed,upstreamSender} from '../src/agents-providers.mjs';
 import {acquireWriter} from '../src/native-operator.mjs';
-import {validateSlotReservation,reportedCost} from '../src/ordinary-budget.mjs';
+import {validateSlotReservation,reportedCost,slotExposure} from '../src/ordinary-budget.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const require=(ok,code)=>{if(!ok)throw Error(code);};
@@ -164,11 +164,28 @@ export async function inspectJudge(directory,itemId){
   return await inspectExisting(prepared)??{...prepared.preview,attempted:false};
 }
 
-// authorize is the trusted existing host's ordinary amount-reservation port.
-// It must reserve this exact single input under the shared budget and return the
-// original typed reservation. This core never discovers balances or bypasses a
-// missing approval. CLI and GUI use the same function; no standalone fallback.
-export async function runJudgeOne(directory,itemId,{expectedPreviewSha256,authorize,request=fetch,env=process.env,useProviderEnv=false,signal=new AbortController().signal}={}){
+// Read the exact original attempt using the same ordinary budget arithmetic.
+// Missing/unverified response stays a full unresolved hold; a corrupt marker
+// or bound violation blocks admission rather than becoming free capacity.
+export async function ordinaryJudgeExposure(directory,itemId,nowMs,offsetMinutes){
+  const prepared=await prepare(directory,itemId),{preview,prefix}=prepared;
+  if(!existsSync(prefix+'.attempt.json')){
+    require(!['.response.json','.receipt.json'].some(s=>existsSync(prefix+s)),'JUDGE_RESERVATION_MISSING');
+    return {amountMicrosUsd:0,unresolved:false};
+  }
+  const {doc:a}=await readJson(prefix+'.attempt.json');
+  sameInput(a,preview);validateSlotReservation(a.reservation,preview.modelRevision,preview.maxOutputTokens);
+  const receipt=await inspectExisting(prepared);
+  require(receipt?.reason!=='JUDGE_BUDGET_WIRE_BOUND_MISMATCH','BUDGET_WIRE_BOUND_MISMATCH');
+  return slotExposure(a.reservation,preview.modelRevision,preview.maxOutputTokens,
+    {usage:receipt?.usage??null,settledAtMs:receipt?.settledAtMs??null},nowMs,offsetMinutes);
+}
+
+// The trusted ordinary host passes the same (subject, record) admission port
+// as Study. It must call record while holding the one shared ledger writer.
+// Returning a valid-looking reservation without the original recorded hold is
+// no longer enough to open any provider dispatch.
+export async function runJudgeOne(directory,itemId,{expectedPreviewSha256,authorize,request=fetch,env=process.env,useProviderEnv=false,signal=new AbortController().signal,budgetContext}={}){
   const prepared=await prepare(directory,itemId),{preview,prefix,route,wire,dir}=prepared;
   require(expectedPreviewSha256===preview.previewSha256,'JUDGE_PREVIEW_CHANGED');
   if(preview.state==='no-original')return {...preview,attempted:false,judgments:judgments(preview.planSha256,preview.sourceType)};
@@ -180,16 +197,36 @@ export async function runJudgeOne(directory,itemId,{expectedPreviewSha256,author
   try{
     const existing=await inspectExisting(prepared);
     if(existing)return existing; // unknown or completed, never issue another request
+    // An enrolled workflow phase must go through the one branded shared
+    // factory, including when a caller points low-level run-one at its folder.
+    require(budgetContext||!(/^review-.*-(initial|failureReview)$/.test(basename(dir))&&existsSync(join(dirname(dir),'review.seal.json'))),'REVIEW_USE_MANAGED_PHASE');
     require(typeof authorize==='function','JUDGE_ORDINARY_ADMISSION_REQUIRED');
+    if(budgetContext){
+      // Import the existing factory's read-only brand test. Its WeakSet and
+      // registration stay private to the original factory; no public marking.
+      const {isManagedStudyReservation}=await import('../integrations/study.mjs');
+      require(isManagedStudyReservation(authorize),'JUDGE_ORDINARY_ADMISSION_REQUIRED');
+    }
     signal.throwIfAborted();
     const key=credential(route,useProviderEnv,env);
-    const reservation=await authorize(structuredClone(preview),structuredClone(wire));
+    let reservation;
+    require(!budgetContext||shape(budgetContext,['workflowDirectory','workflowSha256','caseId','phase']),'REVIEW_BUDGET_CONTEXT_INVALID');
+    const subject={kind:budgetContext?'review':'judge-item',directory:dir,model:preview.modelRevision,runId:preview.runId,
+      preview:structuredClone(preview),wire:structuredClone(wire),profile:{maxOutputTokens:preview.maxOutputTokens},...(budgetContext?structuredClone(budgetContext):{})};
+    const admitted=await authorize(subject,budget=>{
+      require(reservation===undefined,'DUPLICATE_BUDGET_RESERVATION');
+      signal.throwIfAborted();
+      const val=structuredClone(budget);validateSlotReservation(val,preview.modelRevision,preview.maxOutputTokens);
+      const attempt={schema:'fundlix-eval-live-judge-attempt@1',previewSha256:preview.previewSha256,planSha256:preview.planSha256,itemId,reservation:val,attemptedAtMs:Date.now()};
+      save(prefix+'.attempt.json',attempt); // atomic original hold under shared writer
+      reservation=val;
+    });
+    require(admitted===true&&reservation!==undefined,'JUDGE_ORDINARY_ADMISSION_REQUIRED');
     const policy=validateSlotReservation(reservation,preview.modelRevision,preview.maxOutputTokens);
     signal.throwIfAborted();
-    // Re-read exact inputs after approval and hold the one-writer boundary.
+    // Inputs could change while the supervisor reads its ledger. Keep any
+    // recorded uncertain hold, but never dispatch mismatched input.
     require((await previewJudge(directory,itemId)).previewSha256===preview.previewSha256,'JUDGE_PREVIEW_CHANGED');
-    const attempt={schema:'fundlix-eval-live-judge-attempt@1',previewSha256:preview.previewSha256,planSha256:preview.planSha256,itemId,reservation,attemptedAtMs:Date.now()};
-    save(prefix+'.attempt.json',attempt); // consumed before network; even a partial/crashed marker prevents a new send
     let rawSha256=null,derived={state:'unknown',reason:'JUDGE_RESPONSE_UNKNOWN',responseId:null,providerRequestId:null,usage:null,estimatedMicrosUsd:null,
       judgments:judgments(preview.planSha256,preview.sourceType)};
     try{

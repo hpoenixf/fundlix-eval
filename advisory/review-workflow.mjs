@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {readJson} from '../src/native-report-adapter.mjs';
 import {evaluate,reviewRequirements} from '../src/evaluate.mjs';
 import {liveRoute} from '../src/agents-providers.mjs';
-import {judgePromptSha256,inspectJudge,previewJudge,runJudgeOne} from './judge-execute.mjs';
+import {judgePromptSha256,inspectJudge,previewJudge,runJudgeOne,ordinaryJudgeExposure} from './judge-execute.mjs';
 import {acquireWriter} from '../src/native-operator.mjs';
 import {bindInputs} from './judge-reconcile.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -18,6 +18,7 @@ const id=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(x);
 const phaseNames=['initial','failureReview'];
 const failureKinds=['RULE_RED_LINE','OFFLINE_FAILED','LLM_CONTRADICTED','LLM_UNSUPPORTED'];
 const obligationPath=(ctx,caseId)=>join(ctx.dir,'review-obligation-'+caseId+'.json');
+const registrationPath=(ctx,caseId,phase)=>join(ctx.dir,'review-phase-'+caseId+'-'+phase+'.json');
 
 async function load(directory){
   const dir=realpathSync(resolve(directory));
@@ -52,7 +53,7 @@ async function load(directory){
   const seal={schema:'fundlix-eval-review-workflow-seal@1',workflowSha256,casesSha256:b.sha256,answersSha256:a.sha256,capturesSha256:c.sha256,sourceType:policy.sourceType};
   const sealPath=join(dir,'review.seal.json'),sealed=existsSync(sealPath);
   if(sealed)require((await readJson(sealPath)).sha256===hash(bytes(seal)),'REVIEW_WORKFLOW_CHANGED');
-  else require(!readdirSync(dir).some(name=>/^review-(?:.*-(initial|failureReview)|obligation-.*\.json)$/.test(name)),'REVIEW_WORKFLOW_SEAL_MISSING');
+  else require(!readdirSync(dir).some(name=>/^review-(?:.*-(initial|failureReview)|obligation-.*\.json|phase-.*\.json)$/.test(name)),'REVIEW_WORKFLOW_SEAL_MISSING');
   return {dir,book,report,policy,cases,bindings,workflowSha256,configSha256:p.sha256,seal,sealPath,sealed};
 }
 function phaseInput(ctx,caseId,phase){
@@ -77,13 +78,23 @@ function phaseInput(ctx,caseId,phase){
   // new send in the same workflow. The two phases never share an attempt.
   return {directory:join(ctx.dir,'review-'+caseId+'-'+phase),itemId,files:{plan,rubric,originals}};
 }
+function phaseRegistration(ctx,caseId,phase,recipe){
+  return {schema:'fundlix-eval-review-phase-registration@1',workflowSha256:ctx.workflowSha256,caseId,phase,
+    modelRevision:recipe.files.plan.judge.modelRevision,maxOutputTokens:recipe.files.rubric.maxOutputTokens,
+    planSha256:hash(bytes(recipe.files.plan)),rubricSha256:hash(bytes(recipe.files.rubric)),originalsSha256:hash(bytes(recipe.files.originals))};
+}
+async function verifyPhase(ctx,caseId,phase,recipe){
+  require(realpathSync(recipe.directory)===recipe.directory,'REVIEW_PHASE_CHANGED');
+  const registered=await readJson(registrationPath(ctx,caseId,phase));
+  require(registered.sha256===hash(bytes(phaseRegistration(ctx,caseId,phase,recipe))),'REVIEW_PHASE_CHANGED');
+  for(const [name,doc] of Object.entries(recipe.files))
+    require((await readJson(join(recipe.directory,name+'.json'))).sha256===hash(bytes(doc)),'REVIEW_PHASE_CHANGED');
+}
 async function phaseRead(ctx,caseId,phase){
   try{
     const recipe=phaseInput(ctx,caseId,phase);
-    if(!existsSync(recipe.directory))return {state:'not-prepared',verdict:null};
-    require(realpathSync(recipe.directory)===recipe.directory,'REVIEW_PHASE_CHANGED');
-    for(const [name,doc] of Object.entries(recipe.files))
-      require((await readJson(join(recipe.directory,name+'.json'))).sha256===hash(bytes(doc)),'REVIEW_PHASE_CHANGED');
+    if(!existsSync(recipe.directory)&&!existsSync(registrationPath(ctx,caseId,phase)))return {state:'not-prepared',verdict:null};
+    await verifyPhase(ctx,caseId,phase,recipe);
     const receipt=await inspectJudge(recipe.directory,recipe.itemId);
     const preview=await previewJudge(recipe.directory,recipe.itemId);
     return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256};
@@ -137,6 +148,7 @@ export async function prepareReviewWorkflow(directory){
       }
       try{
         const recipe=phaseInput(ctx,row.caseId,phase);
+        writeFileSync(registrationPath(ctx,row.caseId,phase),bytes(phaseRegistration(ctx,row.caseId,phase,recipe)),{flag:'wx',mode:0o600,flush:true});
         mkdirSync(recipe.directory,{mode:0o700});
         for(const [name,doc] of Object.entries(recipe.files))
           writeFileSync(join(recipe.directory,name+'.json'),bytes(doc),{flag:'wx',mode:0o600,flush:true});
@@ -157,9 +169,52 @@ export async function runReviewPhase(directory,caseId,phase,options){
   const row=view.rows.find(x=>x.caseId===caseId);
   require(row?.[phase]?.required&&row.attempts[phase]!=='not-prepared'&&row.attempts[phase]!=='unavailable','REVIEW_PHASE_NOT_REQUIRED');
   const recipe=phaseInput(ctx,caseId,phase);
-  const receipt=await runJudgeOne(recipe.directory,recipe.itemId,options);
+  const receipt=await runJudgeOne(recipe.directory,recipe.itemId,{...options,budgetContext:{workflowDirectory:ctx.dir,workflowSha256:ctx.workflowSha256,caseId,phase}});
   // Complete the explicit phase first; an actual initial failure immediately
   // persists and prepares its independent mandatory review, without paying
   // for another provider invocation or asking the original respondent again.
   return {receipt,workflow:await prepareReviewWorkflow(directory)};
+}
+
+
+// Called only by the existing shared admission writer. The independently
+// registered phase cannot be replaced by a caller-supplied model/path/preview.
+export async function verifyReviewSubject(subject){
+  const ctx=await load(subject.workflowDirectory);
+  require(ctx.sealed&&ctx.workflowSha256===subject.workflowSha256&&phaseNames.includes(subject.phase)&&ctx.cases.has(subject.caseId),'REVIEW_WORKFLOW_CHANGED');
+  const view=await state(ctx),row=view.rows.find(x=>x.caseId===subject.caseId);
+  require(row?.[subject.phase]?.required&&row.previews[subject.phase]===subject.preview?.previewSha256,'REVIEW_PHASE_NOT_REQUIRED');
+  const recipe=phaseInput(ctx,subject.caseId,subject.phase);
+  await verifyPhase(ctx,subject.caseId,subject.phase,recipe);
+  const preview=await previewJudge(recipe.directory,recipe.itemId);
+  require(JSON.stringify(subject.preview)===JSON.stringify(preview)&&subject.directory===recipe.directory&&subject.model===preview.modelRevision&&subject.runId===preview.runId&&
+    subject.profile?.maxOutputTokens===preview.maxOutputTokens&&hash(JSON.stringify(subject.wire))===preview.wireSha256,
+    'REVIEW_PHASE_CHANGED');
+}
+
+// Scan every immutable prepared phase, including previously consumed slots no
+// longer visible in current configuration. Lost/changed phase directory or
+// commitment fails admission closed. Current model policy cannot drop a hold.
+export async function ordinaryReviewExposure(directory,pin,nowMs,offsetMinutes){
+  const ctx=await load(directory);
+  require(ctx.sealed&&ctx.workflowSha256===pin,'REVIEW_WORKFLOW_CHANGED');
+  let amountMicrosUsd=0,unresolved=0;
+  const registered=new Set();
+  for(const name of readdirSync(ctx.dir).filter(x=>/^review-phase-.*\.json$/.test(x))){
+    const {doc:r}=await readJson(join(ctx.dir,name));
+    require(r?.schema==='fundlix-eval-review-phase-registration@1'&&ctx.cases.has(r.caseId)&&phaseNames.includes(r.phase)&&
+      name==='review-phase-'+r.caseId+'-'+r.phase+'.json','REVIEW_PHASE_CHANGED');
+    const pinned={...ctx,policy:{...ctx.policy,[r.phase]:{modelRevision:r.modelRevision,maxOutputTokens:r.maxOutputTokens}}};
+    const recipe=phaseInput(pinned,r.caseId,r.phase);
+    await verifyPhase(pinned,r.caseId,r.phase,recipe);
+    registered.add(recipe.directory);
+    const exposure=await ordinaryJudgeExposure(recipe.directory,recipe.itemId,nowMs,offsetMinutes);
+    amountMicrosUsd+=exposure.amountMicrosUsd;require(Number.isSafeInteger(amountMicrosUsd),'BUDGET_OVERFLOW');
+    if(exposure.unresolved)unresolved++;
+  }
+  for(const entry of readdirSync(ctx.dir,{withFileTypes:true})){
+    if(entry.isDirectory()&&/^review-.*-(initial|failureReview)$/.test(entry.name))
+      require(registered.has(join(ctx.dir,entry.name)),'REVIEW_PHASE_REGISTRY_INCOMPLETE');
+  }
+  return {amountMicrosUsd,unresolved};
 }

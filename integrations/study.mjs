@@ -1,4 +1,4 @@
-// Source-only operator for the public 30-task pilot. Nothing in L0 imports this module.
+// Original operator for the public 30-task pilot and shared ordinary amount writer. Nothing in L0 imports this module.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -22,6 +22,7 @@ import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/fre
 import { grade, compare } from '../pilot/report.mjs';
 import { unknown } from '../pilot/evidence.mjs';
 import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
+import { ordinaryReviewExposure,verifyReviewSubject } from '../advisory/review-workflow.mjs';
 import { ordinaryBudget, reportedCost, slotExposure, validateSlotReservation, ordinaryAdmission, buildSlotReservation, budgetDay } from '../src/ordinary-budget.mjs';
 
 const routes = { luna: 'gpt-6-luna', terra: 'gpt-6.1-terra', astra: 'gpt-6.3-astra' };
@@ -400,11 +401,13 @@ export function sharedStudyReservation({registeredStudies,studyRoot,pricePolicyF
       const registry=entries.map(entry=>{
         check(typeof entry?.directory==='string'&&dirname(entry.directory)===studyRoot&&
           /^[a-z0-9][a-z0-9._-]{0,127}$/.test(basename(entry.directory))&&!entry.directory.endsWith('.writer')&&
-          hex(entry.studySha256)&&realpathSync(entry.directory)===entry.directory,'ORDINARY_REGISTRY_INVALID');
-        return {directory:entry.directory,studySha256:entry.studySha256};
+          (entry.kind==='review'?hex(entry.workflowSha256):hex(entry.studySha256))&&realpathSync(entry.directory)===entry.directory,'ORDINARY_REGISTRY_INVALID');
+        return entry.kind==='review'?{kind:'review',directory:entry.directory,workflowSha256:entry.workflowSha256}:{directory:entry.directory,studySha256:entry.studySha256};
       }).sort((a,b)=>a.directory.localeCompare(b.directory));
       check(new Set(registry.map(x=>x.directory)).size===registry.length&&
-        registry.some(x=>x.directory===subject.directory&&x.studySha256===subject.studySha256),'ORDINARY_REGISTRY_INVALID');
+        registry.some(x=>subject.kind==='review'?x.kind==='review'&&x.directory===subject.workflowDirectory&&x.workflowSha256===subject.workflowSha256:
+          x.kind!=='review'&&x.directory===subject.directory&&x.studySha256===subject.studySha256),'ORDINARY_REGISTRY_INVALID');
+      if(subject.kind==='review')await verifyReviewSubject(subject);
       // Independent enrollment must cover every physical ordinary Study in
       // the one configured state root. Do not let a removed UI enrollment or
       // restart quietly drop an existing (possibly still unresolved) hold.
@@ -432,7 +435,8 @@ export function sharedStudyReservation({registeredStudies,studyRoot,pricePolicyF
         'UNBOUNDED_OR_UNKNOWN_EXPOSURE');
       let current=other.ordinaryOutsideRegistryMicrosUsd;
       for(const entry of registry){
-        const exposure=await ordinaryStudyExposure(entry.directory,entry.studySha256,now,dayOffsetMinutes);
+        const exposure=entry.kind==='review'?await ordinaryReviewExposure(entry.directory,entry.workflowSha256,now,dayOffsetMinutes):
+          await ordinaryStudyExposure(entry.directory,entry.studySha256,now,dayOffsetMinutes);
         current+=exposure.amountMicrosUsd;
         check(amount(current),'BUDGET_OVERFLOW');
       }
