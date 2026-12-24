@@ -1,0 +1,78 @@
+{
+  "sourceGroup": "synthetic-fund-benchmark-change-235",
+  "rights": "全部为本仓原创合成资料，随仓库 MIT 许可再分发；无真实基金、指数、机构或用户记录。",
+  "files": [
+    {
+      "id": "D00",
+      "source": "sources/D00-index.tsv",
+      "displayName": "公告资料目录.tsv",
+      "publishedAt": "2026-01-06T09:05:00+08:00",
+      "revision": "archive-index",
+      "sha256": "e53df3354c8e6e593cec7c7cab5432689392548c1641b03a1451fe68ec3f3797"
+    },
+    {
+      "id": "D01",
+      "source": "sources/D01-definitions.txt",
+      "displayName": "业绩口径说明.txt",
+      "publishedAt": "2025-01-02T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "5c6447f8db3d9d1fe2dec4a2456a0ba39af548451f22974429f2a3393b5843df"
+    },
+    {
+      "id": "D02",
+      "source": "sources/D02-fund.csv",
+      "displayName": "基金总回报序列.csv",
+      "publishedAt": "2026-01-02T08:00:00+08:00",
+      "revision": "1",
+      "sha256": "e78d4de0b0bc53a618462a9b00dac1414445a4e6ed841d8e44dcf467be7b3262"
+    },
+    {
+      "id": "D03",
+      "source": "sources/D03-indices.csv",
+      "displayName": "两个基准指数.csv",
+      "publishedAt": "2026-01-02T08:00:00+08:00",
+      "revision": "1",
+      "sha256": "b641cb738e29d510f599d428496af5775039b42e201c6e6afeea1e4435ee33b1"
+    },
+    {
+      "id": "D04",
+      "source": "sources/D04-change.txt",
+      "displayName": "基准变更公告.txt",
+      "publishedAt": "2025-06-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "5973916523e931f6f0d54c3b1951f6336cd3bc130bc90f077a666d546c3e9cb9"
+    },
+    {
+      "id": "D05",
+      "source": "sources/D05-correction.txt",
+      "displayName": "基准切换日更正公告.txt",
+      "publishedAt": "2026-01-06T09:00:00+08:00",
+      "revision": "2",
+      "sha256": "8373c48eb1dc541221955febc583bb256141c1967619567e2d268244aebb1f88"
+    }
+  ],
+  "variants": [
+    {
+      "caseId": "bench-01",
+      "asOf": "2026-01-05T23:59:59+08:00"
+    },
+    {
+      "caseId": "bench-02",
+      "asOf": "2026-01-06T12:00:00+08:00"
+    },
+    {
+      "caseId": "bench-03",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "missing": [
+        "D05"
+      ]
+    },
+    {
+      "caseId": "bench-04",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "displayNames": {
+        "D05": "补充资料.txt"
+      }
+    }
+  ]
+}
