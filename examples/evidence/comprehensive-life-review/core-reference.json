@@ -1,0 +1,495 @@
+{
+  "population": "public-deterministic-synthetic-fixtures-not-model-or-human",
+  "repository": "hpoenixf/fundlix",
+  "commit": "1398a2b374f9ef523233c08a00a4d42be6c8f544",
+  "nodeVersion": "v24.24.0",
+  "dependency": {
+    "name": "zod",
+    "version": "4.6.7",
+    "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",
+    "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+  },
+  "sourceFiles": {
+    "fixtures/planning-comparison/examples.mjs": {
+      "gitBlob": "ed4d296fb64869bab25a302295824aa4779429b0",
+      "sha256": "43589f6c937cb2f55cf816b70da70e9c8487b6c43f4de26ae6fc2702496921b4"
+    },
+    "fixtures/wealth-life/stop-ages.json": {
+      "gitBlob": "2a0ee9492d6e79dfbf3259712ed95689466d691f",
+      "sha256": "fb6e481a3ca86a5a81f712232aa9b2c711bfdd7919087b4adedc753a140e9eea"
+    },
+    "package-lock.json": {
+      "gitBlob": "6e7a1b2b404748d2da0cb85b1c09e8c17837f649",
+      "sha256": "e1e49839b233a040e71454b1e674d5c372d9a870a6d9934941c8b4f5fac1a3c7"
+    },
+    "package.json": {
+      "gitBlob": "4c5bfb584ba1dcb8b359d8374d2bfaa01518a2ae",
+      "sha256": "f85bde655cc72ac31103322a9933b8c957f939eca13944a0136dff37b56e414a"
+    },
+    "src/finance/cashfloor.mts": {
+      "gitBlob": "fd003858f1957a19d8f953fb9f19d12f101765a1",
+      "sha256": "5332cb9a5812a7596b25170e2cdebc237807cf2c387d84ddb5fcfd91b8d1f518"
+    },
+    "src/finance/planning/budget.mts": {
+      "gitBlob": "609217be0031e535aa93e6f72d25c2f8c9a8fe07",
+      "sha256": "7ca7a2efd8b02219aed0c9749ebc49c5f2989cb626338862418be3278a8e57b7"
+    },
+    "src/finance/planning/capital-calls.mts": {
+      "gitBlob": "20efda81c20fd308c3cb962296c14f9888222acd",
+      "sha256": "b5394058ad4584fde210d9e24508be5385b4c11ca10e0d0c025e4d232230c7a8"
+    },
+    "src/finance/planning/cash-events.mts": {
+      "gitBlob": "e5779aeacb6d37b1617b0969cdded606252fac48",
+      "sha256": "17ea450145d4c4fa5b95d5413f789946b737e044382930d9635282e5f84e04cb"
+    },
+    "src/finance/planning/compare-cli.mts": {
+      "gitBlob": "726a940e41a10e37a549070151bb67060f96f506",
+      "sha256": "8701eab7b8366e7f5fa306e139a702f54aacf1d011368f9f32a9473aa7355fe2"
+    },
+    "src/finance/planning/dated-xirr.mts": {
+      "gitBlob": "90b9351bac77372b319f6bb9c210e09e20c18387",
+      "sha256": "e84905cd0c2172d33a32cfe95130ad6691c5ad655f125278b94ba2d389a11045"
+    },
+    "src/finance/planning/goals.mts": {
+      "gitBlob": "e0b4f28801ae079ba427ac5e72600460724fcf5f",
+      "sha256": "ca334cbb5d97131e2759d603b17905ced8d1ab54a4058209a178bc99f1c29a49"
+    },
+    "src/finance/planning/liquidity.mts": {
+      "gitBlob": "d8cb953894984e228ad5e8094426cfef1789e5be",
+      "sha256": "7905731e9bcf3a7dd7d015761e705769611a9f9319a8d4fabdeb6be110754db4"
+    },
+    "src/finance/planning/paths.mts": {
+      "gitBlob": "ff6d45ec5e4741512d9fd5c69fd81b261cfdc4b2",
+      "sha256": "ac2e97ed4c2cd223b11a9b60c3ccceff110c88326a5e63c6901d50f664632614"
+    },
+    "src/finance/planning/protection.mts": {
+      "gitBlob": "4ce5fc07b34c0d8610cff542d66566d82db2fdcd",
+      "sha256": "687d2ab4b2b208492b9cd8480f37f9297183c54f052053b1954b93e99197df6c"
+    },
+    "src/finance/planning/retirement-receipt-view.mts": {
+      "gitBlob": "90eee963d6ca9f1b91be7f01d72a116cb3f44dae",
+      "sha256": "5b6c5ae3057bd87c97fa37fa75bf4647c9fbba145f6d604d3fa291652b300719"
+    },
+    "src/finance/planning/retirement-region.mts": {
+      "gitBlob": "55d816bf89286294e657ee882dc4d971b35045aa",
+      "sha256": "5b8ecda0a75e5c130943ee88e0579c5cec1fc52287120d4f9e78a5ca87ce0b65"
+    },
+    "src/finance/planning/retirement-scenarios-cli.mts": {
+      "gitBlob": "4ff40e30ac2dc34b6eb7c5e01f87977cda539952",
+      "sha256": "fd36f8cbc5e43f101dc32b247dd1b48c13469a70dff5f830e103cb80f147a1e6"
+    },
+    "src/finance/planning/retirement-scenarios.mts": {
+      "gitBlob": "f94cc1dacbb6177072fc58b9e4e072759dd5c26f",
+      "sha256": "eab5a7fc0f25d3722e128eeeaf6fec590c47847f3403166d4f3d85cd98b2128e"
+    },
+    "src/finance/planning/surrender.mts": {
+      "gitBlob": "c01d16c7e7d7eb309bf1c851ced948e31111dde3",
+      "sha256": "34657007d65e505e0501e5624eb106187c5e5cadfc9f58d1414a2f7d9e50ec9f"
+    },
+    "src/portfolio-ledger/allocation.mts": {
+      "gitBlob": "92762ab38cf48b267100437737fc0c4bd2e0df35",
+      "sha256": "2193247da41501b909c39612411b68319423ad4511191c29d3a423f33f4ace3a"
+    },
+    "src/portfolio-ledger/model.mts": {
+      "gitBlob": "25864d0dada8aa1201759827979e1be49d8b1a8c",
+      "sha256": "e36fe4d4546230c4febf07ae4c18327b38cecec78d7ae081a8b894cb1b550c25"
+    },
+    "src/portfolio-ledger/portfolio-look-through.mts": {
+      "gitBlob": "28cbe778278450252e12096c8e2ea9af9988c741",
+      "sha256": "8e61baed07d0b9570f7b2a287b2c16b5eb5f558ea259c6d2f04d21c5bd1f3776"
+    },
+    "src/portfolio-ledger/statement.mts": {
+      "gitBlob": "18ed14f4abb35239d99c32cfc330d7f3d4f1695e",
+      "sha256": "8255cec3e80c9f2e068439219942e82bc016f4a1f46be0c012d949fe8a23860c"
+    }
+  },
+  "semiretire": {
+    "command": [
+      "node",
+      "src/finance/planning/retirement-scenarios-cli.mts",
+      "ages",
+      "-"
+    ],
+    "stdin": {
+      "plan": {
+        "currentAge": 40,
+        "planThroughAge": 80,
+        "principalCents": 60000000,
+        "totalAssetsCents": 100000000,
+        "monthlySavingCents": 1000000,
+        "monthlySpendingCents": 500000,
+        "annualNetReturnBps": 0,
+        "annualInflationBps": 0,
+        "pension": {
+          "kind": "excluded"
+        }
+      },
+      "firstAge": 40,
+      "lastAge": 59,
+      "partTime": {
+        "untilAge": 60,
+        "monthlyCents": 250000
+      },
+      "resume": {
+        "fromAge": 60,
+        "untilAge": 65,
+        "monthlyCents": 600000
+      },
+      "basicMonthlyCents": 400000,
+      "idealMonthlyCents": 700000
+    },
+    "stdoutSha256": "bfb4af1784701b5e63fe97bf8a50b19cc06b970d00e6753ad7ca8e55cc95c31f",
+    "receiptSha256": "5bc4fbea285f96dbed7ff925bf039d78ae52e869849747e0c313eb47fd1acb63",
+    "output": {
+      "full": {
+        "earliestAge": 50,
+        "previousFailure": {
+          "stopAge": 49,
+          "projectedPrincipalCents": "168000000",
+          "requiredPrincipalCents": "186000000",
+          "gapCents": "18000000",
+          "firstShortfallMonth": 337,
+          "endingCents": "0",
+          "fundedMonths": 336
+        },
+        "earliest": {
+          "stopAge": 50,
+          "projectedPrincipalCents": "180000000",
+          "requiredPrincipalCents": "180000000",
+          "gapCents": "0",
+          "firstShortfallMonth": null,
+          "endingCents": "0",
+          "fundedMonths": 360
+        }
+      },
+      "partTime": {
+        "earliestAge": 48,
+        "previousFailure": {
+          "stopAge": 47,
+          "projectedPrincipalCents": "144000000",
+          "requiredPrincipalCents": "159000000",
+          "gapCents": "15000000",
+          "firstShortfallMonth": 367,
+          "endingCents": "0",
+          "fundedMonths": 366
+        },
+        "earliest": {
+          "stopAge": 48,
+          "projectedPrincipalCents": "156000000",
+          "requiredPrincipalCents": "156000000",
+          "gapCents": "0",
+          "firstShortfallMonth": null,
+          "endingCents": "0",
+          "fundedMonths": 384
+        }
+      }
+    }
+  },
+  "relocate": {
+    "command": [
+      "node",
+      "src/finance/planning/compare-cli.mts",
+      "housing",
+      "-"
+    ],
+    "stdin": {
+      "principalCents": 300000000,
+      "options": [
+        {
+          "people": 2,
+          "home": "甲",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 300000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 0,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "income",
+                "kind": "income",
+                "cents": 300000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "income"
+                }
+              },
+              {
+                "id": "living",
+                "kind": "expense",
+                "cents": 1200000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "living"
+                },
+                "includesRent": true
+              },
+              {
+                "id": "rent",
+                "kind": "rent",
+                "cents": 250000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "rent"
+                },
+                "includedIn": "living"
+              }
+            ]
+          }
+        },
+        {
+          "people": 2,
+          "home": "乙",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 300000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 0,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "income",
+                "kind": "income",
+                "cents": 300000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "income"
+                }
+              },
+              {
+                "id": "living",
+                "kind": "expense",
+                "cents": 800000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "living"
+                },
+                "includesRent": true
+              },
+              {
+                "id": "rent",
+                "kind": "rent",
+                "cents": 250000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "rent"
+                },
+                "includedIn": "living"
+              }
+            ]
+          }
+        },
+        {
+          "people": 2,
+          "home": "乙",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 300000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 0,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "income",
+                "kind": "income",
+                "cents": 300000,
+                "start": 1,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "income"
+                }
+              },
+              {
+                "id": "old-living",
+                "kind": "expense",
+                "cents": 1200000,
+                "start": 1,
+                "end": 6,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "old-living"
+                },
+                "includesRent": true
+              },
+              {
+                "id": "new-living",
+                "kind": "expense",
+                "cents": 800000,
+                "start": 7,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "new-living"
+                },
+                "includesRent": true
+              },
+              {
+                "id": "old-rent",
+                "kind": "rent",
+                "cents": 250000,
+                "start": 1,
+                "end": 6,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "old-rent"
+                },
+                "includedIn": "old-living"
+              },
+              {
+                "id": "new-rent",
+                "kind": "rent",
+                "cents": 250000,
+                "start": 7,
+                "end": 12,
+                "status": "confirmed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "new-rent"
+                },
+                "includedIn": "new-living"
+              },
+              {
+                "id": "move",
+                "kind": "move",
+                "cents": 2000000,
+                "start": 7,
+                "end": 7,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "move"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "stdoutSha256": "205e64c44cf3c1fd76bfa7f815d23e7eaccf90b29abd3b8d1359475e08baae39",
+    "receiptSha256": "1794f91ba25f56ca72b03c111f12f1bf78c624e10cf9d5c1878fee02ebff1be1",
+    "output": [
+      {
+        "annualDrawCents": 10800000,
+        "firstYearRatio": 0.036,
+        "moveMonths": [],
+        "july": {
+          "date": "2026-07-31",
+          "incomeCents": 300000,
+          "outflowCents": 1200000,
+          "events": [
+            "income",
+            "living"
+          ],
+          "balanceCents": 293700000,
+          "shortfallCents": 0
+        },
+        "yearEndCents": 289200000
+      },
+      {
+        "annualDrawCents": 6000000,
+        "firstYearRatio": 0.02,
+        "moveMonths": [],
+        "july": {
+          "date": "2026-07-31",
+          "incomeCents": 300000,
+          "outflowCents": 800000,
+          "events": [
+            "income",
+            "living"
+          ],
+          "balanceCents": 296500000,
+          "shortfallCents": 0
+        },
+        "yearEndCents": 294000000
+      },
+      {
+        "annualDrawCents": 10400000,
+        "firstYearRatio": 0.034666666666666665,
+        "moveMonths": [
+          "2026-07-31"
+        ],
+        "july": {
+          "date": "2026-07-31",
+          "incomeCents": 300000,
+          "outflowCents": 2800000,
+          "events": [
+            "income",
+            "move",
+            "new-living"
+          ],
+          "balanceCents": 292100000,
+          "shortfallCents": 0
+        },
+        "yearEndCents": 289600000
+      }
+    ]
+  }
+}
