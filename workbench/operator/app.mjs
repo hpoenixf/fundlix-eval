@@ -3,7 +3,7 @@ const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=
 const allowed=['first','next','all'];
 const labels={'not-started':'未执行',submitted:'已提交','submission-unconfirmed':'提交待核对','send-unknown':'发送未知 · 不重发','sent-awaiting-readback':'等待原答','no-scored-readback':'原答不可评分','unverified-capture':'证据未通过核对',scored:'已评分'};
 const verdict={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
-let current=null,busy=false,generation=0,readEpoch=0,readSequence=0,disposed=false,timer;
+let current=null,busy=false,generation=0,readEpoch=0,readSequence=0,appliedSequence=0,disposed=false,timer;
 const message=(value,error=false)=>{el('message').textContent=value;el('message').dataset.error=String(error);};
 const route=()=> './api/targets/'+encodeURIComponent(el('target').value);
 async function request(path,options){
@@ -69,11 +69,11 @@ function paint(){
 async function refresh({quiet=false}={}){
   if(disposed||!el('target').value)return;
   const g=generation,epoch=readEpoch,sequence=++readSequence;
-  const valid=()=>!disposed&&g===generation&&epoch===readEpoch&&sequence===readSequence;
+  const valid=()=>!disposed&&g===generation&&epoch===readEpoch&&sequence>appliedSequence;
   try{
     const value=await request(route());
     if(!valid())return;
-    current=value;paint();
+    appliedSequence=sequence;current=value;paint();
     if(!busy&&!quiet)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);
   }catch(e){if(valid()&&!busy&&!quiet)message('暂时未取到运行回执：'+e.message,true);}
 }
@@ -93,7 +93,21 @@ async function act(action){
     if(active()){busy=false;el('target').disabled=false;paint();await refresh({quiet:true});}
   }
 }
-el('target').onchange=()=>{generation++;readEpoch++;current=null;busy=false;el('confirm').checked=false;paint();refresh();};
+// Periodic reads are serial: a slow successful response must not be starved
+// by a new timer tick. Manual reads can overlap; only an older response than
+// one already applied (or from an invalid epoch) is discarded.
+function stopPoll(){clearTimeout(timer);timer=undefined;}
+function schedulePoll(){
+  stopPoll();
+  if(disposed||!el('target').value)return;
+  const g=generation;
+  timer=setTimeout(async()=>{
+    timer=undefined;
+    await refresh();
+    if(!disposed&&g===generation)schedulePoll();
+  },3000);
+}
+el('target').onchange=()=>{generation++;readEpoch++;current=null;busy=false;el('confirm').checked=false;paint();refresh();schedulePoll();};
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
 for(const action of allowed)el(action).onclick=()=>el('confirm').checked?act(action):undefined;
 el('recover').onclick=()=>act('recover');
@@ -105,17 +119,17 @@ async function loadTargets(){
     if(disposed||g!==generation)return;
     for(const target of targets)el('target').add(new Option(target.label,target.id));
     if(targets.length){
+      schedulePoll();
       await refresh();
-      if(!disposed&&g===generation)timer=setInterval(refresh,3000);
     }else message('尚无授权登记。');
   }catch(e){if(!disposed&&g===generation)message('未取得授权候选：'+e.message,true);}
 }
 // Attach lifetime handlers before the first network read, not after it.
-window.addEventListener('pagehide',()=>{disposed=true;generation++;readEpoch++;clearInterval(timer);});
+window.addEventListener('pagehide',()=>{disposed=true;generation++;readEpoch++;stopPoll();});
 window.addEventListener('pageshow',()=>{
   if(!disposed)return;
   disposed=false;busy=false;el('target').disabled=false;el('confirm').checked=false;
   if(!el('target').value)loadTargets();
-  else{refresh();timer=setInterval(refresh,3000);}
+  else{refresh();schedulePoll();}
 });
 await loadTargets();

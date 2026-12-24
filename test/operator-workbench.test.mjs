@@ -137,6 +137,20 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   const {view}=await get();assert.equal(view.slots.length,10);assert.ok(view.slots.every(row=>row.state==='not-started'));
   assert.equal(field('run').hidden,false);assert.equal(field('first').disabled,true);
   assert.match(field('scope').textContent,new RegExp(view.frozenSha256));
+  // A slow valid read is useful even while a newer read is still pending.
+  // Reversing completion order must discard only the genuinely older result.
+  const older=holdRead(),olderRequest=field('refresh').onclick();await older.captured;
+  const newer=holdRead(),newerRequest=field('refresh').onclick();await newer.captured;
+  const beforeRows=field('rows').children;
+  older.release();await olderRequest;
+  assert.notStrictEqual(field('rows').children,beforeRows,'earlier valid response must not starve');
+  newer.release();await newerRequest;
+  const outOfOrder=holdRead(),outOfOrderRequest=field('refresh').onclick();await outOfOrder.captured;
+  const freshest=holdRead(),freshestRequest=field('refresh').onclick();await freshest.captured;
+  freshest.release();await freshestRequest;const latestRows=field('rows').children;
+  outOfOrder.release();await outOfOrderRequest;
+  assert.strictEqual(field('rows').children,latestRows,'late older response cannot overwrite already applied newer view');
+
   // CLI consumes the exact directory just created by the browser.
   const env={PATH:process.env.PATH,HOME:home},cli=from('../bin/fundlix-eval.mjs');
   const viaCLI=(mode)=>spawnSync(process.execPath,[cli,'candidate',mode,repo,planDir],{env,encoding:'utf8'});
@@ -223,4 +237,41 @@ test('operator page can leave during its very first target read without mutating
   hide();delete globalThis.document;
   answer(new Response(JSON.stringify({targets:[{id:'fixture',label:'Owner'}]})));
   await loading;
+});
+
+test('operator target switch during initial read keeps exactly one serial periodic poll',async t=>{
+  const keys=['document','window','Option','fetch','setTimeout','clearTimeout'];
+  const saved=Object.fromEntries(keys.map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const install=(key,value)=>Object.defineProperty(globalThis,key,{value,writable:true,configurable:true});
+  t.after(()=>{for(const [key,description] of Object.entries(saved))if(description===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,description);});
+  const elements=new Map(),field=id=>{if(!elements.has(id))elements.set(id,{value:'',dataset:{},add(option){if(!this.value)this.value=option.value;}});return elements.get(id);};
+  const timers=new Map();let serial=0,hide,initialStarted,releaseInitial,pollStarted,releasePoll,holdPoll=false;
+  const initial=new Promise(resolve=>{initialStarted=resolve;});
+  const initialRead=new Promise(resolve=>{releaseInitial=resolve;});
+  const pollReady=new Promise(resolve=>{pollStarted=resolve;});
+  const pollRead=new Promise(resolve=>{releasePoll=resolve;});
+  const visible=id=>new Response(JSON.stringify({view:{schema:'fundlix-eval-candidate-unfrozen@1',candidateSha:id,version:'fixture',requestSha256:'a'.repeat(64)},working:false,dispatchAvailable:false}));
+  install('document',{getElementById:field});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')hide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('setTimeout',(fn,ms)=>{assert.equal(ms,3000);const id=++serial;timers.set(id,fn);return id;});
+  install('clearTimeout',id=>timers.delete(id));
+  install('fetch',path=>{
+    if(path==='./api/targets')return Promise.resolve(new Response(JSON.stringify({targets:[{id:'a',label:'A'},{id:'b',label:'B'}]})));
+    if(path.endsWith('/a')){initialStarted();return initialRead;}
+    if(path.endsWith('/b')&&holdPoll){pollStarted();return pollRead;}
+    assert.match(path,/\/b$/);return Promise.resolve(visible('b'));
+  });
+  const loading=import('../workbench/operator/app.mjs?initial-switch');
+  await initial;
+  field('target').value='b';field('target').onchange();
+  releaseInitial(visible('a'));await loading;
+  await field('refresh').onclick();
+  assert.match(field('scope').textContent,/候选 b/);
+  assert.equal(timers.size,1,'switching while initial read is in flight must retain a poll');
+  const [id,run]=timers.entries().next().value;timers.delete(id);holdPoll=true;
+  const running=run();await pollReady;
+  assert.equal(timers.size,0,'next automatic poll waits for current one');
+  releasePoll(visible('b'));await running;
+  assert.equal(timers.size,1);hide();assert.equal(timers.size,0);
 });
