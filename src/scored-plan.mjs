@@ -135,6 +135,7 @@ function matrixResult(plan,planSha256,selected,byId,sourceType) {
     const rows = results.map(({ caseId, status, verdict }) => ({ caseId, status, verdict }));
     const execution = { completed: 0, failed: 0, pending: 0, missing: 0 };
     for (const { status } of rows) execution[status]++;
+    const scored=summary.total-summary.unscored;
     return {
       id,
       agent,
@@ -142,7 +143,7 @@ function matrixResult(plan,planSha256,selected,byId,sourceType) {
       summary,
       rows,
       strictRate: summary.pass / summary.total,
-      observedPassRate: execution.completed ? summary.pass / execution.completed : null,
+      observedPassRate: scored ? summary.pass / scored : null,
       execution,
       retrieved: execution.completed
     };

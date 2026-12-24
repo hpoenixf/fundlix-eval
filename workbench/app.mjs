@@ -156,7 +156,7 @@ function renderMatrix(){
   for(const c of report.candidates){
     const card=node('div','');card.append(node('h3',c.id),node('p',c.agent+' / '+c.model),
       node('p','严格通过率 '+pct(c.strictRate)+' （'+c.summary.pass+'/'+c.summary.total+'）'),
-      node('p','已有回答通过率 '+pct(c.observedPassRate)+' · 已取回 '+c.retrieved),
+      node('p','已有评分通过率 '+pct(c.observedPassRate)+' · 已取回 '+c.retrieved),
       node('p','通过 '+c.summary.pass+' · 未通过 '+c.summary.fail+' · 拦截 '+c.summary.blocked+' · 未评分 '+c.summary.unscored));
     const details=node('details','');details.append(node('summary','逐题判定'));
     for(const r of c.rows)details.append(node('p',r.caseId+' · '+verdicts[r.verdict]+' · '+(states[r.status]||r.status)));

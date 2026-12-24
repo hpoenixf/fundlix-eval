@@ -14,22 +14,32 @@ function project(report) {
   if (report?.schema !== 'fundlix-eval-result@1' || !Array.isArray(report.results) ||
       report.results.length < 1 || report.results.length > 200) invalid();
   const count = { total: report.results.length, pass: 0, fail: 0, blocked: 0, unscored: 0 };
-  const reasons = { 'execution-failed': 0, pending: 0, missing: 0 };
+  const reasons = { 'execution-failed': 0, pending: 0, missing: 0, 'semantic-review-pending':0 };
   const ids = new Set();
   const rows = report.results.map(row => {
     if (!validId(row?.caseId) || ids.has(row.caseId) || !validVersion(row.caseVersion) ||
         !validVersion(row.rubricVersion) || typeof row.status !== 'string' ||
         typeof row.verdict !== 'string') invalid();
-    const kind = disposition.get(row.status + '/' + row.verdict);
-    if (!kind || !Array.isArray(row.redLines) || row.redLines.length > 200 ||
-        !Number.isSafeInteger(row.maximum) || row.maximum < 1 ||
-        !Number.isSafeInteger(row.passPoints) || row.passPoints < 1 ||
-        row.passPoints > row.maximum) invalid();
+    // Only the explicitly authored criteria-free LLM result shape permits
+    // a completed original with no deterministic points. Legacy rules keep
+    // their positive maxima and completed/scored invariants.
+    const semanticOnly=row.reviewMode==='llm';
+    if(Object.hasOwn(row,'reviewMode')&&!semanticOnly)invalid();
     const completed = row.status === 'completed';
-    if (completed ? !Number.isSafeInteger(row.points) || row.points < 0 ||
-      row.points > row.maximum : row.points !== null) invalid();
+    const kind = semanticOnly&&completed&&row.verdict==='unscored'
+      ? 'semantic-review-pending' : disposition.get(row.status + '/' + row.verdict);
+    if (!kind || !Array.isArray(row.redLines) || row.redLines.length > 200 ||
+        !Array.isArray(row.criteria) || row.criteria.length > 200) invalid();
+    if(semanticOnly){
+      if(row.maximum!==0||row.passPoints!==0||row.points!==null||row.criteria.length!==0)invalid();
+    }else{
+      if (!Number.isSafeInteger(row.maximum) || row.maximum < 1 ||
+          !Number.isSafeInteger(row.passPoints) || row.passPoints < 1 ||
+          row.passPoints > row.maximum || row.criteria.length<1) invalid();
+      if (completed ? !Number.isSafeInteger(row.points) || row.points < 0 ||
+          row.points > row.maximum : row.points !== null) invalid();
+    }
     const rules = new Set(), redLines = [];
-    if (!Array.isArray(row.criteria) || row.criteria.length < 1 || row.criteria.length > 200) invalid();
     let criterionMaximum = 0, criterionPoints = 0;
     for (const criterion of row.criteria) {
       if (!validId(criterion?.id) || rules.has(criterion.id) ||
@@ -42,7 +52,7 @@ function project(report) {
         criterionPoints += criterion.points;
       } else if (criterion.status !== 'unassessed' || criterion.points !== null) invalid();
     }
-    if (criterionMaximum !== row.maximum || (completed && criterionPoints !== row.points)) invalid();
+    if (criterionMaximum !== row.maximum || (completed && !semanticOnly && criterionPoints !== row.points)) invalid();
     for (const rule of row.redLines) {
       if (!validId(rule?.id) || rules.has(rule.id) ||
           !(completed ? ['triggered', 'clear'].includes(rule.status) : rule.status === 'unassessed'))
@@ -51,7 +61,7 @@ function project(report) {
       redLines.push({ id: rule.id, status: rule.status });
     }
     const veto = redLines.some(rule => rule.status === 'triggered');
-    if (completed && row.verdict !== (veto ? 'blocked' : row.points >= row.passPoints ? 'pass' : 'fail'))
+    if (completed && row.verdict !== (veto ? 'blocked' : semanticOnly ? 'unscored' : row.points >= row.passPoints ? 'pass' : 'fail'))
       invalid();
     ids.add(row.caseId);
     count[row.verdict]++;
@@ -75,7 +85,7 @@ export function toCiReport(report, format) {
   if (format === 'summary') return [
     '# Fundlix Eval · CI summary', '',
     `Planned: ${count.total} · Scored: ${count.total - count.unscored} · Rule vetoes: ${count.blocked}`,
-    `Unscored: ${count.unscored} (execution-failed: ${reasons['execution-failed']}; pending: ${reasons.pending}; missing: ${reasons.missing})`, '',
+    `Unscored: ${count.unscored} (execution-failed: ${reasons['execution-failed']}; pending: ${reasons.pending}; missing: ${reasons.missing}${reasons['semantic-review-pending']?'; semantic-review-pending: '+reasons['semantic-review-pending']:''})`, '',
     '| Case | Version | Rubric | Execution | Verdict | Points | Rule IDs and status |',
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(row => `| ${row.caseId} | ${row.caseVersion} | ${row.rubricVersion} | ${row.status} | ${row.verdict} | ${row.points ?? 'null'} | ${rulesFor(row) || '—'} |`), ''

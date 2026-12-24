@@ -66,6 +66,15 @@ try {
   const due=JSON.parse(cli('judge','prepare-reviews',reviewDir));assert.equal(due.prepared.length,2);
   assert.deepEqual(due.summary,{planned:1,initialRequired:1,failureReviewRequired:1,pending:1});
   assert.equal(JSON.parse(cli('judge','workflow',reviewDir)).rows[0].failureReview.state,'pending');
+  const llmOnly=structuredClone(reviewBook);llmOnly.cases[0].rubric.review.mode='llm';
+  llmOnly.cases[0].rubric.criteria=[];llmOnly.cases[0].rubric.passPoints=0;
+  writeFileSync(join(cwd,'semantic-cases.json'),JSON.stringify(llmOnly));
+  writeFileSync(join(cwd,'semantic-answers.json'),JSON.stringify(reviewAnswers));
+  cli('evaluate','semantic-cases.json','semantic-answers.json','semantic-out');
+  const semanticResult=JSON.parse(readFileSync(join(cwd,'semantic-out','result.json')));
+  assert.equal(semanticResult.results[0].points,null);assert.equal(semanticResult.results[0].verdict,'unscored');
+  assert.match(cli('report-ci','semantic-out/result.json','junit'),/failures="0" errors="1"/);
+  assert.match(cli('report-ci','semantic-out/result.json','summary'),/semantic-review-pending: 1/);
 
   const memory = JSON.parse(cli('memory', 'demo'));
   assert.equal(memory.population, 'synthetic-fixture');

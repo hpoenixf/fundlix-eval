@@ -171,7 +171,8 @@ export function evaluate(casesDocument, answersDocument) {
       ? 'blocked' : points===null ? 'unscored' : points >= c.rubric.passPoints ? 'pass' : 'fail';
     return { caseId: c.id, caseVersion: c.version, rubricVersion: c.rubric.version, status, verdict,
       points, maximum, passPoints: c.rubric.passPoints, criteria, redLines,
-      executionFailure: a?.status === 'failed' ? a.reason : null };
+      executionFailure: a?.status === 'failed' ? a.reason : null,
+      ...(maximum===0&&c.rubric.review?.mode==='llm'?{reviewMode:'llm'}:{}) };
   });
   const summary = Object.fromEntries(['pass', 'fail', 'blocked', 'unscored'].map(verdict =>
     [verdict, results.filter(row => row.verdict === verdict).length]));

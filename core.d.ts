@@ -14,6 +14,8 @@ export interface Evaluation {
     maximum: number;
     passPoints: number;
     executionFailure: string | null;
+    /** Present only for criteria-free LLM cases with no deterministic points. */
+    reviewMode?: 'llm';
     criteria: Array<{
       id: string; label: string; status: 'met' | 'not-met' | 'unassessed';
       points: number | null; maximum: number; matchedLine: string | null;
