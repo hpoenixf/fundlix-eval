@@ -23,7 +23,7 @@ try {
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
-    'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
+    'advisory/judge-execute.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
     'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
@@ -42,6 +42,22 @@ try {
     }
   }
   const cli = (...args) => run(join(cwd, 'node_modules/.bin/fundlix-eval'), ...args);
+  const judge = JSON.parse(cli('judge', 'prompt'));
+  assert.equal(createHash('sha256').update(judge.instructions).digest('hex'), judge.sha256);
+  assert.match(cli('judge', '--help'), /--admission-module/);
+  assert.throws(() => cli('judge', 'run-one', 'missing', 'item'), e => e.status === 2 && !e.stdout);
+  const judgeDir=join(cwd,'judge-fixture');mkdirSync(judgeDir,{mode:0o700});
+  const judgeHash=x=>createHash('sha256').update(x).digest('hex');
+  const question='What value was disclosed?',criterion='Report only the disclosed value.',itemId='item-1',sourceText='A fictional value of 8.';
+  const rubric={schema:'fundlix-eval-live-judge-rubric@1',revision:'1',maxOutputTokens:256,criteria:[{itemId,caseId:'fixture',caseVersion:'1',criterionId:'exact',question,questionSha256:judgeHash(question),criterion}]};
+  const rubricBytes=JSON.stringify(rubric);writeFileSync(join(judgeDir,'rubric.json'),rubricBytes);
+  const plan={schema:'fundlix-eval-advisory-plan@1',sourceType:'synthetic-fixture',judge:{modelRevision:'openai/fixture-model',promptSha256:judge.sha256,rubricSha256:judgeHash(rubricBytes)},items:[{itemId,caseId:'fixture',caseVersion:'1',criterionId:'exact',runId:'fixture-run',risk:'standard',answerSha256:judgeHash('8'),sources:[{sourceId:'source',sha256:judgeHash(sourceText)}]}]};
+  writeFileSync(join(judgeDir,'plan.json'),JSON.stringify(plan));
+  writeFileSync(join(judgeDir,'originals.json'),JSON.stringify({schema:'fundlix-eval-advisory-originals@1',sourceType:'synthetic-fixture',items:[{itemId,answer:'8',sources:[{sourceId:'source',text:sourceText}]}]}));
+  const preview=JSON.parse(cli('judge','preview',judgeDir,itemId));assert.equal(preview.state,'synthetic-fixture');
+  assert.equal(JSON.parse(cli('judge','inspect',judgeDir,itemId)).previewSha256,preview.previewSha256);
+  assert.throws(()=>cli('judge','run-one',judgeDir,itemId,'--live','--confirm-preview',preview.previewSha256,'--admission-module','missing.mjs'),e=>e.status===1&&!e.stdout);
+
   const memory = JSON.parse(cli('memory', 'demo'));
   assert.equal(memory.population, 'synthetic-fixture');
   assert.equal(memory.on.summary.recall.hits, 6);

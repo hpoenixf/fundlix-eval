@@ -65,7 +65,7 @@ export function adapterEnv(protocol, origin, key, model) {
   return { ...env, OPENAI_BASE_URL: origin + '/v1', OPENAI_API_KEY: key };
 }
 
-export function upstreamSender({ protocol, endpoint }, key, request = fetch) {
+export function upstreamSender({ protocol, endpoint }, key, request = fetch, { captureResponse = false } = {}) {
   const headers = { 'content-type': 'application/json' };
   if (protocol === 'anthropic') {
     headers['x-api-key'] = key;
@@ -81,7 +81,30 @@ export function upstreamSender({ protocol, endpoint }, key, request = fetch) {
       body: JSON.stringify(body)
     });
     if (!response.ok) throw Error('UPSTREAM_FAILED');
-    return response.json();
+    if (!captureResponse) return response.json();
+    // Opt-in metadata for one actual Judge request. Other Agent callers keep
+    // the original JSON-only result. A provider response ID is not a request ID.
+    const reader = response.body?.getReader();
+    if (!reader) throw Error('UPSTREAM_RESPONSE_MISSING');
+    const chunks = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 2 * 1024 * 1024) throw Error('UPSTREAM_RESPONSE_TOO_LARGE');
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      // A completed response has no more data; cancellation is also safe on
+      // the over-limit path, and must not replace the original error.
+      await reader.cancel().catch(() => {});
+    }
+    const raw = Buffer.concat(chunks);
+    let result = null;
+    try { result = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)); } catch {}
+    return { result, raw, providerRequestId: response.headers.get('x-request-id') };
   };
 }
 

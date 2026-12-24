@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const [command = 'offline', ...args] = process.argv.slice(2);
 const routes = new Map([
   ['offline', 'cli'], ['--example', 'cli'], ['questions', 'cli'],
-  ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'], ['memory', 'memory'],
+  ['judge', 'judge'], ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'], ['memory', 'memory'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
   ['native-data', 'native-data'], ['native-data-temporal', 'native-data-temporal'],
@@ -44,6 +44,10 @@ fundlix-eval pilot questions PLAN.json
 fundlix-eval pilot report PLAN.json EVIDENCE.json
 fundlix-eval pilot pair LEFT_PLAN.json LEFT_EVIDENCE.json RIGHT_PLAN.json RIGHT_EVIDENCE.json
 
+Optional semantic Judge (advisory only; explicit live admission):
+fundlix-eval judge prompt|preview|inspect|run-one
+fundlix-eval judge --help
+
 Optional Agent comparison (disabled by default):
 fundlix-eval agents enable|doctor|check|compare|disable|uninstall
 fundlix-eval agents --help
@@ -77,6 +81,9 @@ if (['help', '-h', '--help'].includes(command)) {
   !routes.has(command) || (command === 'demo' && args.length) || (command === 'score' && !args.length)) {
   console.error(usage);
   process.exitCode = 2;
+} else if (command === 'judge') {
+  const { judgeCli } = await import('../advisory/judge-execute.mjs');
+  await judgeCli(args);
 } else if (command === 'agents') {
   // A live comparison already owns shutdown/abort handling. Run in-process
   // so a stop signal reaches it instead of abandoning the gateway owner.

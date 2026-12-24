@@ -290,3 +290,19 @@ execution details and local file paths.
 Exit 0 means the report was exported, **not** that any case passed. Invalid
 input produces no report and exits 1; invalid arguments exit 2. A CI gate
 should still run separately against its established criteria.
+
+## Optional semantic Judge (advisory)
+
+The development branch supports a single explicitly authorized OpenAI Responses request for an existing original answer, independently of rule scoring. It does not run the original task again. The plan, answer, source snippets, versioned criterion and exact Judge instruction are frozen before the model call. Offline commands and existing release scores remain unchanged.
+
+```sh
+fundlix-eval judge prompt
+fundlix-eval judge preview PRIVATE_DIR ITEM_ID
+fundlix-eval judge inspect PRIVATE_DIR ITEM_ID
+# Only when the trusted host has approved and reserved this exact preview:
+fundlix-eval judge run-one PRIVATE_DIR ITEM_ID --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
+# Private explanation and importable judgment; do not publish automatically:
+fundlix-eval judge inspect PRIVATE_DIR ITEM_ID --private
+```
+
+Preview and inspection are key-free. The live command requires an explicitly selected model revision, the existing dedicated `FUNDLIX_EVAL_OPENAI_KEY` (or explicitly `--provider-env` for `OPENAI_API_KEY`) and a trusted local operator module, not an uploaded/browser-supplied path. The module must make a real shared ordinary-budget reservation for the exact wire request; the CLI has no fallback allowance or built-in release-budget access. If this host binding has not been configured, use offline evaluation and report the pending review. See the [source-level protocol and file shapes](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution). This development path is not part of the already published 0.8.0 package or evidence of a deployed service.
