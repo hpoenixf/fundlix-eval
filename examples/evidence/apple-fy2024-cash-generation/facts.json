@@ -1,0 +1,184 @@
+{
+  "sourceGroup": "aapl-2024-10-k-0000320193-24-000123",
+  "primarySlot": "free-cash",
+  "questionSha256": "44d7884676badf663b71872b41037fa5cadcb11e6d56629693c0a8f3290dd3ae",
+  "asOf": "2024-11-02T12:00:00Z",
+  "unit": "USD million",
+  "filing": {
+    "issuer": "Apple Inc.",
+    "cik": "0000320193",
+    "accession": "0000320193-24-000123",
+    "filedOn": "2024-11-01",
+    "periodEnd": "2024-09-28",
+    "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/aapl-20240928.htm",
+    "indexUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019324000123/0000320193-24-000123-index.htm",
+    "locator": {
+      "salesAndIncome": "Item 8, Consolidated Statements of Operations, printed page 29",
+      "cashFlows": "Item 8, Consolidated Statements of Cash Flows, printed page 33",
+      "fiscalWeeks": "Note 1, basis of presentation, printed page 34",
+      "taxCharge": "Item 7, provision for income taxes, printed page 25; Note 7, printed page 40",
+      "stateAidPayable": "Item 7, liquidity and capital resources, printed page 26"
+    }
+  },
+  "observations": [
+    {
+      "fiscalYear": 2024,
+      "periodEnd": "2024-09-28",
+      "weeks": 52,
+      "netSales": 391035,
+      "netIncome": 93736,
+      "operatingCashFlow": 118254,
+      "ppeAcquisitionCashFlow": -9447,
+      "cashPaidForIncomeTaxes": 26102
+    },
+    {
+      "fiscalYear": 2023,
+      "periodEnd": "2023-09-30",
+      "weeks": 53,
+      "netSales": 383285,
+      "netIncome": 96995,
+      "operatingCashFlow": 110543,
+      "ppeAcquisitionCashFlow": -10959,
+      "cashPaidForIncomeTaxes": 18679
+    },
+    {
+      "fiscalYear": 2022,
+      "periodEnd": "2022-09-24",
+      "weeks": 52,
+      "netSales": 394328,
+      "netIncome": 99803,
+      "operatingCashFlow": 122151,
+      "ppeAcquisitionCashFlow": -10708,
+      "cashPaidForIncomeTaxes": 19573
+    }
+  ],
+  "operatingCashBridgeFY24FY23": {
+    "netIncome": [
+      93736,
+      96995
+    ],
+    "depreciation": [
+      11445,
+      11519
+    ],
+    "shareBasedCompensation": [
+      11688,
+      10833
+    ],
+    "otherAdjustments": [
+      -2266,
+      -2227
+    ],
+    "accountsReceivable": [
+      -3788,
+      -1688
+    ],
+    "vendorNonTradeReceivables": [
+      -1356,
+      1271
+    ],
+    "inventory": [
+      -1046,
+      -1618
+    ],
+    "otherAssets": [
+      -11731,
+      -5684
+    ],
+    "accountsPayable": [
+      6020,
+      -1889
+    ],
+    "otherLiabilities": [
+      15552,
+      3031
+    ]
+  },
+  "taxContext": {
+    "oneTimeNetIncomeTaxChargeUSDMillionApprox": 10200,
+    "reportedStateAidPayableUSDMillionApprox": 15800,
+    "payableExpectedWithinMonths": 12,
+    "escrowRestrictedAsOf": "2024-09-28"
+  },
+  "issuerCrossCheck": {
+    "publishedOn": "2024-10-31",
+    "url": "https://www.apple.com/newsroom/2024/10/apple-reports-fourth-quarter-results/",
+    "pdfUrl": "https://www.apple.com/newsroom/pdfs/fy2024-q4/FY24_Q4_Consolidated_Financial_Statements.pdf",
+    "relationship": "same issuer, unaudited condensed statements; not an independent financial sample",
+    "pdfSha256": "af9646018330484238d357f1168ae74194fd768f4ea9921e4b2828c88309320c",
+    "parentHtmlSha256": "fcb2789f99949a1077be0aa5c63c4c8d353d0c63e8e92398c275c4e97441edc8",
+    "pdfBytes": 4919216,
+    "agentReceipt": {
+      "candidateSha": "59a7d6ed405fa72d1cefb36aa56dae58e3ea7b14",
+      "sourceTree": "5dd6575a628f589f96ba6e132603fb147971ab86",
+      "parser": "pdf2json@4.1.0",
+      "sourceType": "public-original-bytes-local-fixture-authority-and-transport",
+      "physicalPages": 4,
+      "readbacks": [
+        {
+          "page": 1,
+          "pageSha256": "7c3370b5f4e394a5f84ef8329c3dfbe2dd5ebf6c2afbb82660c23d0e5217a724",
+          "sourceRef": "web-pdf-page:sha256:93b09776663be258578790449fa60c2e087cc7a4dcd5e1c384c637c275afd60f",
+          "originalSha256": "af9646018330484238d357f1168ae74194fd768f4ea9921e4b2828c88309320c"
+        },
+        {
+          "page": 3,
+          "pageSha256": "9bd4fb9f1ee386f7c6b0bc00626aaed489c1845f544631a73747a5d906a5c1b5",
+          "sourceRef": "web-pdf-page:sha256:129e3b21dc215c694002e4be1362d6c56ed59b852f5d79324f5e6538f3119197",
+          "originalSha256": "af9646018330484238d357f1168ae74194fd768f4ea9921e4b2828c88309320c"
+        }
+      ],
+      "rows": {
+        "netSalesThreeMonths24ThreeMonths23TwelveMonths24TwelveMonths23": [
+          94930,
+          89498,
+          391035,
+          383285
+        ],
+        "netIncomeThreeMonths24ThreeMonths23TwelveMonths24TwelveMonths23": [
+          14736,
+          22956,
+          93736,
+          96995
+        ],
+        "operatingCashFlowTwelveMonths24TwelveMonths23": [
+          118254,
+          110543
+        ],
+        "signedPpeAcquisitionTwelveMonths24TwelveMonths23": [
+          -9447,
+          -10959
+        ]
+      },
+      "tableAvailability": "WEB_PDF_NO_STRUCTURED_TABLE",
+      "localAcquisitions": 1,
+      "coldSameReceipt": true,
+      "coldBridgeAcquisitions": 0,
+      "modelRequests": 0
+    }
+  },
+  "expectedDerived": {
+    "freeCashFlowFY24FY23FY22": [
+      108807,
+      99584,
+      111443
+    ],
+    "netSalesYoYPct": 2.02,
+    "operatingCashFlowYoYPct": 6.98,
+    "freeCashFlowYoYPct": 9.26,
+    "freeCashFlowMarginsFY24FY23Pct": [
+      27.83,
+      25.98
+    ],
+    "freeCashFlowMarginChangePercentagePoints": 1.84,
+    "netIncomeYoYPct": -3.36,
+    "freeCashFlowChange": 9223,
+    "operatingCashFlowContribution": 7711,
+    "lowerCapitalSpendingContribution": 1512,
+    "operatingCashFlowContributionPct": 83.61,
+    "lowerCapitalSpendingContributionPct": 16.39,
+    "accountsPayableChangeInCashFlowPresentation": 7909,
+    "otherLiabilitiesChangeInCashFlowPresentation": 12521,
+    "remainingOperatingReconciliationChanges": -12719
+  }
+}
