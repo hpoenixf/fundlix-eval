@@ -8,6 +8,7 @@ import {
   rmSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   writeFileSync
 } from 'node:fs';
@@ -21,7 +22,7 @@ import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/fre
 import { grade, compare } from '../pilot/report.mjs';
 import { unknown } from '../pilot/evidence.mjs';
 import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
-import { ordinaryBudget, reportedCost } from '../src/ordinary-budget.mjs';
+import { ordinaryBudget, reportedCost, slotExposure, validateSlotReservation, ordinaryAdmission, buildSlotReservation, budgetDay } from '../src/ordinary-budget.mjs';
 
 const routes = { luna: 'gpt-6-luna', terra: 'gpt-6.1-terra', astra: 'gpt-6.3-astra' };
 // Publish complete bytes without replacing another operator's reservation.
@@ -82,7 +83,7 @@ function requestProfile(value){
     'INVALID_STUDY_REQUEST_PROFILE');
   return {schema:value.schema,maxOutputTokens:value.maxOutputTokens};
 }
-function profileSummary(profile){return {schema:profile.schema,maxModelRequests:1,maxOutputTokens:profile.maxOutputTokens,amountAdmission:'unavailable'};}
+function profileSummary(profile,managed=false){return {schema:profile.schema,maxModelRequests:1,maxOutputTokens:profile.maxOutputTokens,amountAdmission:managed?'host-reservation-required':'unavailable'};}
 function nativeLimitMatches(project,profile){
   return !profile||(project.gateway.maxOutputTokens===profile.maxOutputTokens&&
     project.limits?.model===1&&project.limits?.maxRounds===1&&project.limits?.tool===1&&project.limits?.maxTools===1);
@@ -115,14 +116,14 @@ const paths = (dir, role) => ({
   input: join(dir, role + '.config.json'),
   plan: join(dir, role + '.plan.json')
 });
-function previewStudy(path,repo,commit,roles,profile) {
+function previewStudy(path,repo,commit,roles,profile,managed) {
   schedule(roles);
   checkout(repo,commit);
   check(!existsSync(path),'ALREADY_RESERVED');
   const requestSha256=digest({commit,roles,suiteSha256,...(profile?{requestProfile:profile}:{})});
   return {schema:'fundlix-study-unfrozen@1',requestSha256,candidateSha:commit,
     models:roles.map(role=>({role,model:routes[role]})),planned:roles.length*suite.book.cases.length,
-    ...(profile?{requestProfile:profileSummary(profile)}:{})};
+    ...(profile?{requestProfile:profileSummary(profile,managed)}:{})};
 }
 
 async function freeze(path, repo, commit, roles, signal,profile) {
@@ -295,7 +296,9 @@ function checkMarkers(study, job) {
   const id = marker(study, job);
   const submitted = existsSync(file('submitted')),
     started = existsSync(file('work'));
-  check(same(load(file('reserved')), id), 'RESERVATION_CHANGED');
+  const stored=load(file('reserved')),budget=study.profile?stored.budget:undefined;
+  check(same(stored,study.profile?{...id,budget}:id),'RESERVATION_CHANGED');
+  if(study.profile)validateSlotReservation(budget,routes[job.role],study.profile.maxOutputTokens);
   if (!existsSync(file('manifest'))) {
     // The process can stop between reserving the slot and writing the manifest.
     check(
@@ -303,12 +306,12 @@ function checkMarkers(study, job) {
         !['usage', 'report.json', 'score', 'rejected'].some((k) => existsSync(file(k))),
       'RESERVATION_CHANGED'
     );
-    return { submitted, started };
+    return { submitted, started,budget };
   }
   check(same(load(file('manifest')), manifest(job)), 'RESERVATION_CHANGED');
   if (submitted) check(same(load(file('submitted')), id), 'SUBMISSION_CHANGED');
   if (started) check(submitted && same(load(file('work')), id), 'WORK_CHANGED');
-  return { submitted, started };
+  return { submitted, started,budget };
 }
 
 async function snapshot(study, job) {
@@ -324,21 +327,24 @@ async function snapshot(study, job) {
     );
     return null;
   }
-  const { submitted, started } = checkMarkers(study, job);
+  const { submitted, started,budget } = checkMarkers(study, job);
   if (submitted) verifyTask(job);
   if (existsSync(file('rejected'))) {
+    const rejection=load(file('rejected')),budgetViolation=study.profile&&rejection?.budgetViolation===true;
     check(
-      started && !saved && same(load(file('rejected')), marker(study, job)),
+      started && !saved && same(rejection,{...marker(study,job),...(budgetViolation?{budgetViolation:true}:{})}),
       'REJECTION_CHANGED'
     );
-    return { submitted, started, rejected:true, row: attempt(job, null, null), pending: false };
+    return { submitted, started,budget,budgetViolation, rejected:true, row: attempt(job, null, null), pending: false };
   }
-  if (!saved) return { submitted, started, row: null, pending: true };
+  if (!saved) return { submitted, started,budget, row: null, pending: true };
   const stored = load(file('score'));
   const captured = existsSync(file('report.json')) ? await original(job) : null;
   check(captured && started, 'REPORT_WITHOUT_WORK');
   const row = attempt(job, captured?.answer, stored.result.latencyMs);
   const usage = existsSync(file('usage')) ? load(file('usage')) : null;
+  const settledAtMs=study.profile?stored.budgetSettledAtMs:undefined;
+  if(study.profile)check(Number.isSafeInteger(settledAtMs)&&settledAtMs>=budget.reservedAtMs,'SNAPSHOT_CHANGED');
   check(
     same(stored, {
       ...marker(study, job),
@@ -346,11 +352,108 @@ async function snapshot(study, job) {
       started,
       source: captured?.source ?? null,
       result: score(study, job, row),
-      usageSha256: usage ? digest(usage) : null
+      usageSha256: usage ? digest(usage) : null,
+      ...(study.profile?{budgetReservationSha256:digest(budget),budgetSettledAtMs:settledAtMs}:{})
     }),
     'SNAPSHOT_CHANGED'
   );
-  return { submitted, started, row, pending: false, usage, result:stored.result, source:captured.source };
+  return { submitted, started,budget,settledAtMs,row, pending: false, usage, result:stored.result, source:captured.source };
+}
+
+// Read only the original managed Study slots. Call under the one shared
+// admission writer (not under a new per-interface accounting store).
+export async function ordinaryStudyExposure(directory,pin,nowMs,offsetMinutes){
+  const study=openStudy(realpathSync(directory),pin);
+  check(study.profile,'UNMANAGED_ORDINARY_STUDY');
+  let amountMicrosUsd=0,unresolved=0;
+  for(const job of study.jobs){
+    const s=await snapshot(study,job);
+    if(!s)continue;
+    check(!s.budgetViolation,'BUDGET_WIRE_BOUND_MISMATCH');
+    const exposure=slotExposure(s.budget,routes[job.role],study.profile.maxOutputTokens,{usage:s.usage,settledAtMs:s.settledAtMs},nowMs,offsetMinutes);
+    amountMicrosUsd+=exposure.amountMicrosUsd;
+    check(Number.isSafeInteger(amountMicrosUsd),'BUDGET_OVERFLOW');
+    if(exposure.unresolved)unresolved++;
+  }
+  study.verify();
+  return {amountMicrosUsd,unresolved};
+}
+
+// One shared admission factory; no arbitrary callback can open managed live work.
+const managedReservations=new WeakSet();
+export const isManagedStudyReservation=value=>managedReservations.has(value);
+const amount=x=>Number.isSafeInteger(x)&&x>=0;
+export function sharedStudyReservation({registeredStudies,studyRoot,pricePolicyFile,dayOffsetMinutes,
+  confirmWireBound,verifiedExternalExposure,clock=Date.now}){
+  check(typeof registeredStudies==='function'&&typeof pricePolicyFile==='string'&&typeof studyRoot==='string'&&
+    resolve(studyRoot)===studyRoot&&realpathSync(studyRoot)===studyRoot&&
+    typeof confirmWireBound==='function'&&typeof verifiedExternalExposure==='function'&&typeof clock==='function','HOST_BUDGET_REQUIRED');
+  budgetDay(clock(),dayOffsetMinutes);
+  const writerPath=join(studyRoot,'.ordinary-budget.writer');
+  const reserve=async(subject,record)=>{
+    const release=acquireWriter(writerPath,'ORDINARY_BUDGET_WRITER_BUSY');
+    try{
+      const now=clock(),day=budgetDay(now,dayOffsetMinutes);
+      const {doc,sha256:policySha256}=await readJson(pricePolicyFile),policy=ordinaryBudget(doc);
+      const entries=await registeredStudies();
+      check(Array.isArray(entries)&&entries.length>0,'ORDINARY_REGISTRY_REQUIRED');
+      const registry=entries.map(entry=>{
+        check(typeof entry?.directory==='string'&&dirname(entry.directory)===studyRoot&&
+          /^[a-z0-9][a-z0-9._-]{0,127}$/.test(basename(entry.directory))&&!entry.directory.endsWith('.writer')&&
+          hex(entry.studySha256)&&realpathSync(entry.directory)===entry.directory,'ORDINARY_REGISTRY_INVALID');
+        return {directory:entry.directory,studySha256:entry.studySha256};
+      }).sort((a,b)=>a.directory.localeCompare(b.directory));
+      check(new Set(registry.map(x=>x.directory)).size===registry.length&&
+        registry.some(x=>x.directory===subject.directory&&x.studySha256===subject.studySha256),'ORDINARY_REGISTRY_INVALID');
+      // Independent enrollment must cover every physical ordinary Study in
+      // the one configured state root. Do not let a removed UI enrollment or
+      // restart quietly drop an existing (possibly still unresolved) hold.
+      for(const entry of readdirSync(studyRoot,{withFileTypes:true})){
+        const path=join(studyRoot,entry.name);
+        check(entry.isDirectory(),'ORDINARY_REGISTRY_INVALID');
+        if(entry.name.endsWith('.writer')){
+          try{check(readdirSync(path).length===0,'ORDINARY_REGISTRY_INVALID');}
+          catch(error){if(error.code!=='ENOENT')throw error;} // a completed empty writer may disappear during readback
+          continue;
+        }
+        check(registry.some(x=>x.directory===path),'ORDINARY_REGISTRY_INCOMPLETE');
+      }
+      // Host must independently confirm matching route, account tariff, exact
+      // wire input/output/no-retry bound. A caller's question count is not it.
+      const bound=await confirmWireBound(subject);
+      check(bound?.maxOutputTokens===subject.profile.maxOutputTokens&&bound?.maxRequests===1,'UNBOUNDED_OR_UNKNOWN_EXPOSURE');
+      // Committed exposure outside this registry and actual release exposure
+      // must be independently verified figures. In addition, the separate
+      // release lane needs a proven hard ceiling: its future concurrent work
+      // must not outrun the amount held back here. Null is never zero.
+      const other=await verifiedExternalExposure({day,policySha256});
+      check(amount(other?.ordinaryOutsideRegistryMicrosUsd)&&amount(other?.releaseExposureMicrosUsd)&&
+        amount(other?.releaseHardCapMicrosUsd)&&hex(other?.sourceSha256)&&hex(other?.releaseBoundProofSha256),
+        'UNBOUNDED_OR_UNKNOWN_EXPOSURE');
+      let current=other.ordinaryOutsideRegistryMicrosUsd;
+      for(const entry of registry){
+        const exposure=await ordinaryStudyExposure(entry.directory,entry.studySha256,now,dayOffsetMinutes);
+        current+=exposure.amountMicrosUsd;
+        check(amount(current),'BUDGET_OVERFLOW');
+      }
+      const exposure={ordinaryExposureMicrosUsd:current,releaseExposureMicrosUsd:other.releaseExposureMicrosUsd,releaseHardCapMicrosUsd:other.releaseHardCapMicrosUsd};
+      const admission=ordinaryAdmission(policy,exposure,subject.model,bound);
+      check(admission.allowed,admission.reason);
+      // If midnight occurred during authoritative readbacks, restart with
+      // current evidence rather than silently spending against yesterday.
+      const reservedAtMs=clock();
+      check(budgetDay(reservedAtMs,dayOffsetMinutes)===day,'BUDGET_DAY_CHANGED');
+      const reservation=buildSlotReservation(policy,subject.model,bound,{
+        policySha256,externalExposureSha256:other.sourceSha256,releaseBoundProofSha256:other.releaseBoundProofSha256,registrySha256:digest(registry),reservedAtMs,dayOffsetMinutes
+      },exposure);
+      // The single atomic write is the existing original slot marker under
+      // both writers. It remains a hold even if the original process dies.
+      record(reservation);
+      return true;
+    }finally{release();}
+  };
+  managedReservations.add(reserve);
+  return reserve;
 }
 
 function telemetry(work, role) {
@@ -396,7 +499,7 @@ async function stageReport(job, report) {
   }
 }
 
-async function collect(study, job, repo, recover, key,signal) {
+async function collect(study, job, repo, recover, key,signal,reserveOrdinarySlot) {
   const { file, question, project, ticket, role } = job;
   const id = marker(study, job);
   const validate = () => {
@@ -410,7 +513,19 @@ async function collect(study, job, repo, recover, key,signal) {
   const start = Date.now();
   if (!recover) {
     check(typeof key === 'string' && key.trim() === key && key.length, 'CLI_API_KEY_ENV_REQUIRED');
-    save(file('reserved'), id);
+    if(study.profile){
+      let wrote=false;
+      const admitted=await reserveOrdinarySlot({
+        directory:study.dir,studySha256:study.pin,runId:ticket.runId,role,model:routes[role],
+        commit:study.controls.commit,profile:structuredClone(study.profile)
+      },budget=>{
+        check(!wrote,'DUPLICATE_BUDGET_RESERVATION');
+        validate();
+        validateSlotReservation(budget,routes[role],study.profile.maxOutputTokens);
+        save(file('reserved'),{...id,budget});wrote=true;
+      });
+      check(admitted===true&&wrote,'ORDINARY_ADMISSION_REQUIRED');
+    }else save(file('reserved'), id);
     save(file('manifest'), manifest(job));
     const receipt = await run('submit', [
       '--question',
@@ -437,13 +552,18 @@ async function collect(study, job, repo, recover, key,signal) {
     let usage;
     try {
       usage = telemetry(work, role);
+      if(study.profile&&usage){
+        const {budget}=checkMarkers(study,job);
+        check(usage.input===null||usage.input<=budget.bound.maxInputTokens,'BUDGET_WIRE_BOUND_MISMATCH');
+        check(usage.output===null||usage.output<=budget.bound.maxOutputTokens,'BUDGET_WIRE_BOUND_MISMATCH');
+      }
     } catch (error) {
-      save(file('rejected'), id);
+      save(file('rejected'),study.profile&&['BUDGET_WIRE_BOUND_MISMATCH','WIRE_MISMATCH'].includes(error.message)?{...id,budgetViolation:true}:id);
       throw error;
     }
     if (usage) save(file('usage'), usage);
   }
-  const { submitted, started } = checkMarkers(study, job);
+  const { submitted, started,budget } = checkMarkers(study, job);
   check(started, 'NO_WORK_TO_RECOVER');
   verifyTask(job);
   check(!existsSync(file('rejected')), 'REJECTED_CAPTURE');
@@ -493,7 +613,8 @@ async function collect(study, job, repo, recover, key,signal) {
     started,
     source,
     result,
-    usageSha256: usage ? digest(usage) : null
+    usageSha256: usage ? digest(usage) : null,
+    ...(study.profile?{budgetReservationSha256:digest(budget),budgetSettledAtMs:Date.now()}:{})
   });
   return { role, caseId: ticket.caseId, status: result.status, verdict: result.verdict };
 }
@@ -559,15 +680,23 @@ async function summarize(study) {
 
 // Public-source, host-private read adapter. It exposes only the exact original
 // slots, validated score metadata and pair counts, not answer text or config.
-function projectStudyView(study,{snapshots,counts,arms}) {
+function projectStudyView(study,{snapshots,counts,arms},managed) {
   const {controls,plans,jobs,pin}=study;
   const slots=jobs.map((job,i)=>{
     const s=snapshots[i];
+    let reservation;
+    if(s?.budget){
+      const {maximumMicrosUsd,policySha256,reservedAtMs,dayOffsetMinutes}=s.budget;
+      const exposure=s.budgetViolation?null:slotExposure(s.budget,routes[job.role],study.profile.maxOutputTokens,{usage:s.usage,settledAtMs:s.settledAtMs},Date.now(),dayOffsetMinutes);
+      reservation={maximumMicrosUsd,policySha256,day:budgetDay(reservedAtMs,dayOffsetMinutes),
+        state:s.budgetViolation?'wire-bound-violation':exposure.unresolved?'held-unknown':'verified-usage'};
+    }
     const state=!s?'not-started':s.rejected?'unverified-capture':s.result?'scored':
       s.started?'send-unknown':s.submitted?'submitted':'submission-unconfirmed';
     return {role:job.role,position:job.i,caseId:job.ticket.caseId,runId:job.ticket.runId,state,
       verdict:s?.result?.verdict??null,
-      ...(s?.source?{evidence:{reportSha256:s.source.reportSha256,answerSha256:s.source.answerSha256}}:{})};
+      ...(s?.source?{evidence:{reportSha256:s.source.reportSha256,answerSha256:s.source.answerSha256}}:{}),
+      ...(reservation?{reservation}:{})};
   });
   const pairs=[];
   for(const [i,left] of controls.roles.entries())for(const right of controls.roles.slice(i+1)) {
@@ -583,7 +712,7 @@ function projectStudyView(study,{snapshots,counts,arms}) {
   }
   return {schema:'fundlix-study-view@1',studySha256:pin,candidateSha:controls.commit,
     models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs,
-    ...(study.profile?{requestProfile:profileSummary(study.profile)}:{})};
+    ...(study.profile?{requestProfile:profileSummary(study.profile,managed)}:managed?{managedLegacyReadonly:true}:{})};
 }
 
 async function projectStudyBudget(study,snapshots,policyPath){
@@ -611,8 +740,9 @@ async function projectStudyBudget(study,snapshots,policyPath){
     estimateScope:'observed-originals-whole-study-only',dailySpendVerified:false,executionAdmission:false,models};
 }
 
-export async function main([mode, path, ...args], emit = () => {},{signal,expectedPreparationSha}={}) {
+export async function main([mode, path, ...args], emit = () => {},{signal,expectedPreparationSha,reserveOrdinarySlot}={}) {
   ensureActive(signal);
+  const managed=isManagedStudyReservation(reserveOrdinarySlot);
   check(
     path &&
       ['preview', 'freeze', 'status', 'inspect', 'budget-preview', 'evidence', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
@@ -621,10 +751,11 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   if (mode === 'freeze'||mode==='preview') {
     const [repo, commit, ...roles] = args;
     const profile=roles.at(-2)==='--request-profile'?requestProfile((await readJson(roles.splice(-2,2)[1])).doc):undefined;
+    check(!managed||profile,'MANAGED_LEGACY_STUDY_READONLY');
     check(repo && sha(commit), 'USAGE');
     const absolute=resolve(path),dir=join(realpathSync(dirname(absolute)),basename(absolute));
     const checkoutPath=realpathSync(repo);
-    if(mode==='preview')return previewStudy(dir,checkoutPath,commit,roles,profile);
+    if(mode==='preview')return previewStudy(dir,checkoutPath,commit,roles,profile,managed);
     if(expectedPreparationSha!==undefined)
       check(previewStudy(dir,checkoutPath,commit,roles,profile).requestSha256===expectedPreparationSha,'STUDY_PREPARATION_CHANGED');
     const release=acquireWriter(dir+'.writer','STUDY_WRITER_BUSY');
@@ -652,7 +783,7 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   const { snapshots, counts, arms } = await summarize(study);
   if (mode === 'inspect') {
     check(!tail.length||(tail.length===2&&tail[0]==='--budget-policy'),'USAGE');
-    const view=projectStudyView(study,{snapshots,counts,arms});
+    const view=projectStudyView(study,{snapshots,counts,arms},managed);
     if(tail.length){
       try{view.budget=await projectStudyBudget(study,snapshots,tail[1]);}
       catch{view.budget={schema:'fundlix-study-budget-unavailable@1',executionAdmission:false,reason:'PRICE_POLICY_UNAVAILABLE'};}
@@ -683,7 +814,8 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   // shared dollar admission. Unlike legacy manually operated historical
   // studies, a new bounded study may not cross this seam without the real
   // host reservation integration. Do not consume a slot or call native.
-  check(recover||!study.profile,'ORDINARY_ADMISSION_REQUIRED');
+  check(recover||!study.profile||managed,'ORDINARY_ADMISSION_REQUIRED');
+  check(recover||!managed||study.profile,'MANAGED_LEGACY_STUDY_READONLY');
   check(tail.length === (recover ? 1 : 2) && (recover || tail[1] === '--live'), 'USAGE');
   const repo = realpathSync(tail[0]);
   const first = jobs.filter((j) => j.i === 0);
@@ -708,7 +840,7 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
       repo,
       recover,
       recover ? undefined : process.env.ETF_OPENAI_API_KEY,
-      signal
+      signal,reserveOrdinarySlot
     );
     emit(event);
     if (event.reason === 'READBACK_UNAVAILABLE') unavailable = true;

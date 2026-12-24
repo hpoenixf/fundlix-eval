@@ -18,15 +18,15 @@ import {
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { main as study, schedule } from '../integrations/study.mjs';
+import { main as study, schedule, sharedStudyReservation, ordinaryStudyExposure } from '../integrations/study.mjs';
 import { operatorHandler } from '../workbench/operator/handler.mjs';
 import { nodeOperator } from '../workbench/operator/node-http.mjs';
 const entry = fileURLToPath(new URL('../integrations/study.mjs', import.meta.url));
-function fixture(t, roles = ['terra'],prepared=true) {
+function fixture(t, roles = ['terra'],prepared=true,statePath) {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'model-study-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = join(dir, 'checkout'),
-    state = join(dir, 'state');
+    state = statePath??join(dir, 'state');
   mkdirSync(repo);
   mkdirSync(join(repo, 'src'));
   copyFileSync(
@@ -626,4 +626,127 @@ test('bounded Study prepare is identical across CLI and GUI and cannot dispatch 
   assert.match(field('execution').textContent,/每题最多 1 次模型请求、1024 个输出 Token/);
   assert.match(field('execution').textContent,/金额准入尚未接入/);
   assert.equal(x.count(),0);
+});
+
+// Managed profile tests use only the existing fake native child; no provider
+// credential, external call, separate spend log or new worker exists here.
+test('shared ordinary reservations use original slots across CLI/GUI, hold unknown across days and settle known usage',async t=>{
+  const managedRoot=()=>{const root=mkdtempSync(join(realpathSync(tmpdir()),'managed-study-root-'));t.after(()=>rmSync(root,{recursive:true,force:true}));return root;};
+  const root=managedRoot(),knownRoot=managedRoot();
+  const create=(root,name)=>{
+    const x=fixture(t,['terra'],false,join(root,name)),file=join(dirname(x.repo),'bounded-profile.json');
+    writeFileSync(file,JSON.stringify({schema:'fundlix-study-single-response@1',maxOutputTokens:1024}));
+    const {studySha256}=x.run(['freeze',x.state,x.repo,x.sha,'terra','--request-profile',file]);
+    return {...x,pin:studySha256};
+  };
+  const a=create(root,'first'),b=create(root,'second'),price=join(dirname(a.repo),'price-policy.json'),lock=join(root,'.ordinary-budget.writer');
+  const tariff={model:'gpt-6.1-terra',sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000000,
+    short:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:1000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:1000000}};
+  writeFileSync(price,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs:[tariff]}));
+  const registry=x=>({directory:x.state,studySha256:x.pin});
+  let entries=[registry(a),registry(b)],external={ordinaryOutsideRegistryMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000,sourceSha256:'b'.repeat(64),releaseBoundProofSha256:'d'.repeat(64)},advance=0;
+  const reserve=sharedStudyReservation({registeredStudies:()=>entries,studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,
+    confirmWireBound:()=>({maxInputTokens:1000000,maxOutputTokens:1024,maxRequests:1,wireLimitProofSha256:'c'.repeat(64)}),
+    verifiedExternalExposure:()=>external,clock:()=>Date.now()+advance});
+  const priorKey=process.env.ETF_OPENAI_API_KEY;
+  process.env.ETF_OPENAI_API_KEY='test-only-credential';
+  t.after(()=>{if(priorKey===undefined)delete process.env.ETF_OPENAI_API_KEY;else process.env.ETF_OPENAI_API_KEY=priorKey;});
+  const runArgs=x=>['first',x.state,x.pin,x.repo,'--live'];
+  const legacy=fixture(t),freshLegacy=fixture(t,['terra'],false);
+  assert.equal((await study(['inspect',legacy.state,legacy.pin],()=>{},{reserveOrdinarySlot:reserve})).managedLegacyReadonly,true);
+  await assert.rejects(study(runArgs(legacy),()=>{},{reserveOrdinarySlot:reserve}),/MANAGED_LEGACY_STUDY_READONLY/);
+  await assert.rejects(study(['freeze',freshLegacy.state,freshLegacy.repo,freshLegacy.sha,'terra'],()=>{},{reserveOrdinarySlot:reserve}),/MANAGED_LEGACY_STUDY_READONLY/);
+  const oldTarget={id:'history',kind:'study',label:'History',directory:legacy.state,studySha256:legacy.pin,checkout:legacy.repo};
+  assert.throws(()=>operatorHandler({targets:[oldTarget],authorize:()=>true,reserveOrdinarySlot:()=>true}),/HOST_BUDGET_REQUIRED/);
+  let oldSubmit=0;
+  const oldHandler=operatorHandler({targets:[oldTarget],authorize:()=>true,reserveOrdinarySlot:reserve,submit:()=>{oldSubmit++;return true;}});
+  const oldUrl='http://localhost/operator/api/targets/history';
+  assert.equal((await (await oldHandler(new Request(oldUrl))).json()).dispatchAvailable,false);
+  assert.equal((await oldHandler(new Request(oldUrl,{method:'POST',headers:{origin:'http://localhost','content-type':'application/json'},
+    body:JSON.stringify({action:'first',pin:legacy.pin})}))).status,403);
+  assert.equal(oldSubmit,0);assert.equal(legacy.count(),0);assert.equal(existsSync(freshLegacy.state),false);
+  // Neither an arbitrary caller callback nor absent independent release
+  // exposure admits a single slot.
+  await assert.rejects(study(runArgs(a),()=>{},{reserveOrdinarySlot:()=>true}),/ORDINARY_ADMISSION_REQUIRED/);
+  external={...external,releaseExposureMicrosUsd:null};
+  await assert.rejects(study(runArgs(a),()=>{},{reserveOrdinarySlot:reserve}),/UNBOUNDED_OR_UNKNOWN_EXPOSURE/);
+  external={...external,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:null};
+  await assert.rejects(study(runArgs(a),()=>{},{reserveOrdinarySlot:reserve}),/UNBOUNDED_OR_UNKNOWN_EXPOSURE/);
+  // A larger independently authorized release ceiling keeps enough future
+  // headroom even when the lane has not yet spent anything today.
+  external={...external,releaseHardCapMicrosUsd:3000000};
+  await assert.rejects(study(runArgs(a),()=>{},{reserveOrdinarySlot:reserve}),/ORDINARY_BUDGET_EXHAUSTED/);
+  external={...external,releaseHardCapMicrosUsd:2000000};
+  assert.equal(a.count(),0);
+  const abort=new AbortController();t.after(()=>abort.abort());a.set('wait');
+  const running=study(runArgs(a),()=>{},{reserveOrdinarySlot:reserve,signal:abort.signal});
+  const until=async predicate=>{for(let i=0;i<150;i++){if(await predicate())return;await delay(20);}throw Error('fixture timeout');};
+  await until(()=>existsSync(join(a.state,'terra','work-pid')));
+  const slot='terra-sales.reserved',marker=JSON.parse(readFileSync(join(a.state,slot)));
+  assert.equal(marker.studySha256,a.pin);assert.equal(marker.budget.maximumMicrosUsd,2001024);
+  assert.deepEqual(marker.budget.receipt,{ordinaryLimitMicrosUsd:3000000,afterAdmissionMicrosUsd:2001024,releaseHoldMicrosUsd:2000000});
+  assert.equal(existsSync(lock),false);
+  // Original per-study writer is independent of the one shared amount lock.
+  // The second Study sees the first original hold even while worker waits.
+  await assert.rejects(study(runArgs(b),()=>{},{reserveOrdinarySlot:reserve}),/ORDINARY_BUDGET_EXHAUSTED/);
+  assert.equal(existsSync(join(b.state,slot)),false);assert.equal(b.count(),0);
+  abort.abort();await assert.rejects(running,/STUDY_INTERRUPTED/);
+  assert.equal(a.count(),1);
+  // Existing same-Run readback only, no second native work. Without original
+  // usage it may yield a score, but still cannot refund the financial hold.
+  a.set('pass');await study(['recover',a.state,a.pin,a.repo],()=>{});
+  assert.equal(a.count(),1);
+  const exposure=await ordinaryStudyExposure(a.state,a.pin,Date.now()+86400000,480);
+  assert.deepEqual(exposure,{amountMicrosUsd:2001024,unresolved:1});
+  advance=86400000;
+  await assert.rejects(study(runArgs(b),()=>{},{reserveOrdinarySlot:reserve}),/ORDINARY_BUDGET_EXHAUSTED/);
+  assert.equal(b.count(),0);assert.equal(existsSync(join(b.state,slot)),false);
+  entries=[registry(b)];
+  await assert.rejects(study(runArgs(b),()=>{},{reserveOrdinarySlot:reserve}),/ORDINARY_REGISTRY_INCOMPLETE/);
+  assert.equal(b.count(),0);
+  // Separate synthetic fixture budget: verified original usage settles only
+  // the same slot's conservative amount. CLI and actual HTTP GUI use the
+  // exact same reservation factory and its original directory set.
+  const c=create(knownRoot,'known-first'),d=create(knownRoot,'known-second');
+  const knownEntries=[registry(c),registry(d)];
+  const knownReserve=sharedStudyReservation({registeredStudies:()=>knownEntries,studyRoot:knownRoot,pricePolicyFile:price,dayOffsetMinutes:480,
+    confirmWireBound:()=>({maxInputTokens:1000000,maxOutputTokens:1024,maxRequests:1,wireLimitProofSha256:'c'.repeat(64)}),
+    verifiedExternalExposure:()=>external});
+  await study(runArgs(c),()=>{},{reserveOrdinarySlot:knownReserve});
+  const known=await ordinaryStudyExposure(c.state,c.pin,Date.now(),480);
+  assert.deepEqual(known,{amountMicrosUsd:610,unresolved:0});
+  const pending=[];
+  const handler=operatorHandler({targets:[{id:'managed',kind:'study',label:'Managed fixture',directory:d.state,studySha256:d.pin,checkout:d.repo}],
+    authorize:()=>true,reserveOrdinarySlot:knownReserve,submit:(_meta,work)=>{pending.push(work());return true;}});
+  let mount;const server=createServer((req,res)=>mount(req,res));server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+'/operator/api/targets/managed';mount=nodeOperator(handler,{origin});
+  const get=async()=>await (await fetch(url)).json();
+  const initial=await get();assert.equal(initial.dispatchAvailable,true);assert.equal(initial.view.requestProfile.amountAdmission,'host-reservation-required');
+  const accepted=await fetch(url,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'first',pin:d.pin})});
+  assert.equal(accepted.status,202);await Promise.all(pending);
+  const final=await get();
+  assert.deepEqual(final.view,await study(['inspect',d.state,d.pin],()=>{},{reserveOrdinarySlot:knownReserve}));
+  assert.equal(final.view.slots[0].state,'scored');assert.equal(final.view.slots[0].reservation.state,'verified-usage');
+  assert.equal(c.count(),1);assert.equal(d.count(),1);
+  assert.equal(existsSync(join(d.state,slot)),true);
+  assert.deepEqual(await ordinaryStudyExposure(d.state,d.pin,Date.now(),480),{amountMicrosUsd:610,unresolved:0});
+  // A mutated stored reservation or settlement is not a refund or a new run.
+  const corrupted=JSON.parse(readFileSync(join(c.state,slot)));corrupted.budget.maximumMicrosUsd--;
+  writeFileSync(join(c.state,slot),JSON.stringify(corrupted));
+  await assert.rejects(study(['next',d.state,d.pin,d.repo,'--live'],()=>{},{reserveOrdinarySlot:knownReserve}),/INVALID_BUDGET_RESERVATION/);
+  assert.equal(d.count(),1);
+  // A verified gateway response above the reserved wire boundary is not a
+  // routine rejected answer. The original rejection retains this evidence
+  // and the whole managed lane refuses further paid admissions.
+  const badRoot=managedRoot(),e=create(badRoot,'over-bound'),f=create(badRoot,'later');
+  const badReserve=sharedStudyReservation({registeredStudies:()=>[registry(e),registry(f)],studyRoot:badRoot,pricePolicyFile:price,dayOffsetMinutes:480,
+    confirmWireBound:()=>({maxInputTokens:1000000,maxOutputTokens:1024,maxRequests:1,wireLimitProofSha256:'c'.repeat(64)}),
+    verifiedExternalExposure:()=>external});
+  e.set('over-bound');
+  await assert.rejects(study(runArgs(e),()=>{},{reserveOrdinarySlot:badReserve}),/BUDGET_WIRE_BOUND_MISMATCH/);
+  const rejected=JSON.parse(readFileSync(join(e.state,'terra-sales.rejected')));
+  assert.equal(rejected.budgetViolation,true);
+  await assert.rejects(study(runArgs(f),()=>{},{reserveOrdinarySlot:badReserve}),/BUDGET_WIRE_BOUND_MISMATCH/);
+  assert.equal(e.count(),1);assert.equal(f.count(),0);assert.equal(existsSync(join(f.state,slot)),false);
 });

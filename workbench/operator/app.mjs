@@ -59,7 +59,7 @@ function paint(){
   el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?(study?' · '+view.planned+' 个计划回答 · '+view.models.map(m=>m.model).join(' / '):' · '+view.version):study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
   el('execute-controls').hidden=study&&!current?.dispatchAvailable;el('study-pairs').hidden=!study;el('recover').hidden=!study;
   el('budget').hidden=true;
-  const bound=view?.requestProfile,limitText=bound?'每题最多 '+bound.maxModelRequests+' 次模型请求、'+bound.maxOutputTokens+' 个输出 Token。金额准入尚未接入；不会发起真实请求。':'';
+  const bound=view?.requestProfile,limitText=bound?'每题最多 '+bound.maxModelRequests+' 次模型请求、'+bound.maxOutputTokens+' 个输出 Token。'+(bound.amountAdmission==='host-reservation-required'?'每题须通过原账本共享金额预留，未获准不会派发。':'金额准入尚未接入；不会发起真实请求。'):'';
   el('prepare-hint').textContent=unfrozen?'冻结只准备题目和校验输入，不消耗模型额度。'+limitText:'';
   if(!frozen)return;
   const met=el('metrics');met.replaceChildren();
@@ -82,7 +82,7 @@ function paint(){
       }else budget.append(node('p','费用策略暂不可读；仅展示原结果，不把费用未知记为零。'));
     }
     el('execution').textContent=current.dispatchAvailable?
-      '由主机预算和授权接纳后推进原 Study；只取回原答案不发送新请求。':(bound?limitText:'读取已登记的多模型 Study；未登记执行权限。此页查看不触发任何模型。');
+      (limitText||'由主机预算和授权接纳后推进原 Study；只取回原答案不发送新请求。'):(bound?limitText:view.managedLegacyReadonly?'历史未限额 Study 仅可查看原结果，不能从已启用共享预算的宿主发起新请求。':'读取已登记的多模型 Study；未登记执行权限。此页查看不触发任何模型。');
     const blocked=busy||current.working||!current.dispatchAvailable;
     for(const action of allowed)el(action).disabled=blocked||!el('confirm').checked;
     el('recover').disabled=blocked;el('first').textContent='开始各模型首题';
@@ -90,6 +90,7 @@ function paint(){
     for(const row of view.slots){
       const details=node('details','');details.append(node('summary',row.role+' · '+row.caseId+' · '+labels[row.state]+(row.verdict?' · '+verdict[row.verdict]:'')),node('p','原 Run ID：'+row.runId));
       if(row.evidence)details.append(node('p','原报告 SHA-256：'+row.evidence.reportSha256),node('p','原答 SHA-256：'+(row.evidence.answerSha256??'无核实原答')));
+      if(row.reservation)details.append(node('p','原槽金额预留 $'+(row.reservation.maximumMicrosUsd/1000000).toFixed(6)+' · '+row.reservation.day+' · '+({ 'held-unknown':'费用待核，保留额度','verified-usage':'原用量已核实估算','wire-bound-violation':'实际边界异常，停止新增执行'}[row.reservation.state]??'未确认')));
       originalButton(details,row,true);rows.append(details);
     }
     const pairs=el('study-pairs');pairs.replaceChildren(node('h3','Study 配对'));

@@ -2,7 +2,7 @@
 // store credentials, or invent a second ledger. Mount only behind host auth.
 import {readFile} from 'node:fs/promises';
 import {main as candidate} from '../../integrations/candidate.mjs';
-import {main as study} from '../../integrations/study.mjs';
+import {main as study,isManagedStudyReservation} from '../../integrations/study.mjs';
 const actions=new Set(['freeze','first','next','all','recover']);
 const assets=new Map([['','index.html'],['app.mjs','app.mjs'],['style.css','../style.css']]);
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
@@ -11,11 +11,12 @@ const send=(body,status=200,type='application/json')=>new Response(type==='appli
 const problem=(code,status)=>send({error:code},status);
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 const errorCode=e=>typeof e?.message==='string'&&/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
-export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}){
+export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,reserveOrdinarySlot}){
   // authorize is the existing host's identity/capability check for ALL reads.
   // submit is the existing budget/supervisor admission path, not a provider.
   // With no such service, still supports legitimate freeze and reading results.
   if(typeof authorize!=='function'||!Array.isArray(targets)||targets.length===0)throw Error('HOST_AUTHORIZATION_REQUIRED');
+  if(reserveOrdinarySlot!==undefined&&!isManagedStudyReservation(reserveOrdinarySlot))throw Error('HOST_BUDGET_REQUIRED');
   const enrolled=new Map(),inFlight=new Map(),lastError=new Map();
   for(const t of targets){
     const kind=t.kind??'candidate';
@@ -30,11 +31,11 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
   }
   async function invoke(t,action,expectedFrozen,request){
     if(t.kind==='study'){
-      if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256,...(t.budgetPolicyFile?['--budget-policy',t.budgetPolicyFile]:[])]):
-        study(['preview',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])]);
+      if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256,...(t.budgetPolicyFile?['--budget-policy',t.budgetPolicyFile]:[])],()=>{},{reserveOrdinarySlot}):
+        study(['preview',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])],()=>{},{reserveOrdinarySlot});
       if(action==='freeze'){
         const receipt=await study(['freeze',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])],()=>{},
-          {signal,expectedPreparationSha:expectedFrozen});
+          {signal,expectedPreparationSha:expectedFrozen,reserveOrdinarySlot});
         // Existing enrollment storage remains the authoritative independent pin.
         // If registration fails the frozen directory remains; never freeze again.
         let recorded=false;
@@ -49,7 +50,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
       }
       if(t.studySha256!==expectedFrozen||typeof t.checkout!=='string')throw Error('STUDY_PREPARATION_CHANGED');
       const mode=action==='all'?'rest':action,flags=mode==='recover'?[]:['--live'];
-      return study([mode,t.directory,t.studySha256,t.checkout,...flags],()=>{},{signal});
+      return study([mode,t.directory,t.studySha256,t.checkout,...flags],()=>{},{signal,reserveOrdinarySlot});
     }
     let data;
     const code=await candidate([action,t.checkout,t.planDir],{
@@ -99,7 +100,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
     if(request.method==='GET'){
       try{const view=await invoke(t,'inspect');return send({view,working:inFlight.has(id),lastError:lastError.get(id)??null,
         evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),
-        dispatchAvailable:view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+        dispatchAvailable:!view.managedLegacyReadonly&&view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
@@ -131,7 +132,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
         await invoke(t,'freeze',pin,request);return send({view:await invoke(t,'inspect')});
       }
       if(unfrozen||(isStudy?view.studySha256:view.frozenSha256)!==pin)return problem('FROZEN_INPUT_CHANGED',409);
-      if((isStudy&&action!=='recover'&&view.requestProfile?.amountAdmission==='unavailable')||(!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
+      if((isStudy&&action!=='recover'&&(view.managedLegacyReadonly||view.requestProfile?.amountAdmission==='unavailable'))||(!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
       // Study reservation consumes a slot before submit. Candidate uses an
       // attempt after submit, so a confirmed submission can still be dispatched.
       const canSend=row=>isStudy?row.state==='not-started':['not-started','submitted'].includes(row.state);

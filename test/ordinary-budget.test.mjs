@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ordinaryBudget, reportedCost, quoteReservation, ordinaryAdmission } from '../src/ordinary-budget.mjs';
+import { ordinaryBudget, reportedCost, quoteReservation, ordinaryAdmission, buildSlotReservation, slotExposure } from '../src/ordinary-budget.mjs';
 const tariff={model:'fixture/model',sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
   short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},
   long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}};
@@ -29,4 +29,19 @@ test('ordinary admission reserves release amount, rejects unknowns and computes 
   assert.equal(ordinaryAdmission(policy,{ordinaryExposureMicrosUsd:0,releaseExposureMicrosUsd:0},model,{...bound,wireLimitProofSha256:'no-proof'}).allowed,false);
   assert.throws(()=>ordinaryBudget({...config,tariffs:[tariff,tariff]}),/INVALID_TARIFF/);
   assert.throws(()=>ordinaryBudget({...config,releaseReservedMicrosUsd:5000001}),/INVALID_BUDGET_POLICY/);
+});
+
+test('one original reservation carries unresolved cost across days and charges cross-midnight verified usage conservatively',()=>{
+  const policy=ordinaryBudget(config),bound={maxInputTokens:1000,maxOutputTokens:256,maxRequests:1,wireLimitProofSha256:'c'.repeat(64)};
+  const start=Date.parse('2026-12-22T15:59:00Z'),settled=Date.parse('2026-12-22T16:01:00Z');
+  const held=buildSlotReservation(policy,tariff.model,bound,{policySha256:'a'.repeat(64),externalExposureSha256:'b'.repeat(64),
+    releaseBoundProofSha256:'d'.repeat(64),registrySha256:'e'.repeat(64),reservedAtMs:start,dayOffsetMinutes:480},
+    {ordinaryExposureMicrosUsd:0,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000});
+  assert.deepEqual(slotExposure(held,tariff.model,256,{usage:null},settled+3*86400000,480),{amountMicrosUsd:1512,unresolved:true});
+  const observed={usage:{input:300,output:10,cached:0},settledAtMs:settled};
+  assert.deepEqual(slotExposure(held,tariff.model,256,observed,settled-1,480),{amountMicrosUsd:1512,unresolved:true});
+  assert.deepEqual(slotExposure(held,tariff.model,256,observed,settled+60000,480),{amountMicrosUsd:320,unresolved:false});
+  assert.deepEqual(slotExposure(held,tariff.model,256,observed,settled+86400000,480),{amountMicrosUsd:0,unresolved:false});
+  assert.throws(()=>slotExposure(held,tariff.model,256,observed,settled+60000,0),/BUDGET_CALENDAR_CHANGED/);
+  assert.throws(()=>slotExposure(held,tariff.model,256,{...observed,usage:{input:1001,output:10,cached:0}},settled+60000,480),/BUDGET_WIRE_BOUND_MISMATCH/);
 });

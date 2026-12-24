@@ -45,11 +45,11 @@ function ownerProbe(url,canonical,request){
 // authorizeScope is existing host-owned target/action enrollment policy. The
 // authenticated principal is the one real owner of the enrolled AccountSite,
 // never a request field. No default scope is granted by this composition.
-export function ownerProbeOperator({origin,probeUrl,authorizeScope,targets,submit,recordStudyPin,signal}){
+export function ownerProbeOperator({origin,probeUrl,authorizeScope,targets,submit,recordStudyPin,signal,reserveOrdinarySlot}){
   const probe=probeBinding(probeUrl),canonical=new URL(origin);
   if(typeof authorizeScope!=='function')throw Error('HOST_SCOPE_REQUIRED');
   const verified=new WeakSet();
-  const handle=operatorHandler({targets,submit,recordStudyPin,signal,authorize:(request,operation)=>
+  const handle=operatorHandler({targets,submit,recordStudyPin,signal,reserveOrdinarySlot,authorize:(request,operation)=>
     verified.has(request)&&authorizeScope(operation)});
   return nodeOperator(async request=>{
     const status=await ownerProbe(probe,canonical,request);

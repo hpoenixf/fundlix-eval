@@ -37,7 +37,7 @@ if(op==='init'){
   appendFileSync(local('calls'),id+'\n');
   if(behavior==='wait'){save(local('work-pid'),String(process.pid));await new Promise(r=>setTimeout(r,30000));}
   if(behavior==='lost'){console.error('not-for-parent');process.exit(1);}
-  output({usageDiagnostics:[{normalized:{input:300,output:10},comparison:{
+  output({usageDiagnostics:[{normalized:{input:300,output:behavior==='over-bound'?1025:10},comparison:{
     model:behavior==='mismatch'?'another':config.gateway.model,
     toolsSha256:sha('[]'),systemSha256:sha('[]'),reasoningSha256:null,
     requestWithoutModelSha256:sha(json(path).definition.question),cachedInputTokens:0

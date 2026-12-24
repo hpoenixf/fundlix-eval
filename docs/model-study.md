@@ -206,4 +206,31 @@ node integrations/study.mjs freeze STATE CHECKOUT COMMIT terra luna --request-pr
 
 The profile limits the **existing native project** to one model request/round per task and its approved output cap (256–32768); the freeze readback must prove these stored limits, and the exact profile participates in the new immutable `fundlix-study@2` identity. Old `@1` studies, default invocation, question ordering and historic scoring remain unchanged. Operator preview/freeze and CLI share the same code and checks. Changing the profile after preview requires a new preview; no implicit replacement.
 
-This is the first bounded preparation seam, not a dollar reservation. The price policy still needs independently qualified input-token bounds, tariffs matching the actual account, shared ordinary and release exposure and a durable reservation in the original run ledger. Until this actual host admission is connected, `@2` explicitly refuses `first/next/rest --live` before reserving or dispatching a slot, including from the GUI; no amount is assumed from request count or average past usage. No-key freeze, inspect and ordinary source verification remain available.
+This is the first bounded preparation seam, not a dollar reservation. The price policy still needs independently qualified input-token bounds, tariffs matching the actual account, shared ordinary and release exposure and a durable reservation in the original run ledger. Without a configured, independently qualified managed host admission, standalone `@2` explicitly refuses `first/next/rest --live` before reserving or dispatching a slot, including from the GUI; no amount is assumed from request count or average past usage. No-key freeze, inspect and ordinary source verification remain available.
+
+### Shared managed ordinary reservation (host composition, not account activation)
+
+The **existing** Study Run is the amount ledger. A managed host uses one dedicated, canonical `studyRoot` for **all** bounded ordinary Studies and its existing durable independent enrollment registry for their directory/pin pairs. The one shared lock is derived from that root, not chosen separately per CLI, browser or target. Missing physical directories or omitted original enrolled directories fail admission; keep original directories and their independent pins across upgrades. No detached spend DB, retry process or new native executor exists.
+
+```js
+import {main as study, sharedStudyReservation} from './integrations/study.mjs'
+const reserveOrdinarySlot = sharedStudyReservation({
+  studyRoot: existingOrdinaryRoot,
+  registeredStudies: completeIndependentHostRegistry,
+  pricePolicyFile: approvedPricingPolicy,
+  dayOffsetMinutes: approvedBudgetCalendarOffset,
+  confirmWireBound: qualifyActualPinnedNativeWire,
+  verifiedExternalExposure: readIndependentBoundedExposure
+})
+// The already authorized managed CLI uses the same original function and
+// reservation that the protected GUI's host installs:
+await study(argv, emitReceipt, {signal, reserveOrdinarySlot})
+// Existing ownerProbeOperator / operatorHandler also receives reserveOrdinarySlot,
+// as well as its existing authenticated scope and budgeted submit supervisor.
+```
+
+The real host must independently prove the actual pinned route/model, maximum input tokens (not an assumed character ratio), configured maximum output tokens, one native request with no retries, applicable account pricing tier/premiums, and original enrollment completeness. `confirmWireBound` returns `{maxInputTokens,maxOutputTokens,maxRequests:1,wireLimitProofSha256}` only from that reviewed evidence. `verifiedExternalExposure({day,policySha256})` must independently return conservative `ordinaryOutsideRegistryMicrosUsd` including all committed external usage, actual committed `releaseExposureMicrosUsd`, the **enforced** future separate lane `releaseHardCapMicrosUsd`, and `sourceSha256`/ `releaseBoundProofSha256`. Unknown external exposure or unknown release hard ceiling is a rejection, not a zero dollar assumption. A present formal release *request count* limit is not proof of its currency ceiling. If outside work is not separately bounded or shares this allocation, do not admit ordinary requests.
+
+Before native submit/work, while holding both the existing per-Study writer and shared root writer, reconcile all original managed slot markers, calculate the conservative amount, and atomically write the original `.reserved` marker with the frozen rate, proven wire limits, conservative exposure, external/registry/policy proof digests, admission figures and reservation time. The original score also binds this reservation and its verified usage. No separate charge marker or duplicate send. Unresolved usage holds its full amount across days, including original cancellation, interruption, readback-only recovery, and a scored answer with no verified usage. Verified original usage uses the frozen conservative tariff; if settlement crosses midnight, count it on both admission and settlement dates. Calendar changes require reconciliation. A native response beyond its claimed bound leaves the original rejection as a budget violation and prevents all new managed work until resolved. The official provider bill is distinct; this is conservative amount-admission accounting. Do not activate a real host without the actual evidence above.
+
+The default standalone CLI command and arbitrary submit callback **still cannot** dispatch new bounded work. Once this managed reservation factory is installed, historical unbounded @1 Studies are read/recovery-only in that host and new unbounded preparation/live work is rejected; the managed host must not supply its actual key to an unconstrained legacy command. Only host-composed shared reservation authority, then the existing original native executor, can do so. The in-repository fixture proves original marker behavior, concurrent shared quota, unknown and settlement cases without any paid work.
