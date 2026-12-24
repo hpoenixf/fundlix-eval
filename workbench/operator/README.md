@@ -57,3 +57,22 @@ const handle = operatorHandler({
 宿主对允许阅读原答的特定 target 显式设置 `allowOriginalEvidence:true`，并为每次 `authorize(request,{operation:'evidence',id})` 单独确认主人权限，默认不开放。点击已核实题的「查看已核实问答」才读取该冻结原问题和原回答，用同一个 CLI `evidence` 原评分/原hash核对路径；未知、未评分、篡改、错配均不返回原文且不执行模型。只向本次经授权同源请求返回所选一题，使用纯文本和 no-store，身份撤销、切任务、证据失效、离开页面即清空原文，默认导出的运行摘要仍不包括原问答。不要将此目录挂到公开静态服务器，也不要记录该响应正文。CLI：Candidate `fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID`；Study `node integrations/study.mjs evidence STATE STUDY_SHA256 ROLE CASE_ID`。
 
 新预登记的普通 Study 可提供 `requestProfileFile`（宿主配置，不能由浏览器传文件路径）。`preview` 与 `freeze` 均绑定现有 native 项目的每题一次请求/轮次和明确输出上限，保留历史 @1；新 @2 立即展示配置和金额准入未接入，拒绝所有新增真实执行（包括 CLI），不能由一般 fixture submit 解锁，也不消耗题槽。见 [有界预检命令](../../docs/model-study.md#explicitly-bounded-preparation-for-a-new-study)。真正的输入计量、适用费率、共享日额度和原槽持久预留仍由实际宿主接入而非新增执行器。
+
+### 复用已有 Fundlix 登录，避免第二套账号或鉴权
+
+Fundlix AccountSite 的已登记、唯一 Owner 在当前有效会话下可以得到只读 `GET /api/account/operator-authorization` 空 204 + no-store；无登录401、非Owner403、认证不可用503（普通 `/api/account/status` 的200不是授权）。有这个真实宿主接口的部署可使用：
+
+```js
+import {ownerProbeOperator} from './workbench/operator/owner-mount.mjs';
+const mount=ownerProbeOperator({
+  origin: approvedAccountSiteHttpsOrigin,
+  probeUrl: approvedLiteralLoopbackAccountProbeUrl,
+  targets: enrolledTargets,
+  authorizeScope: existingTargetAndOperationScope,
+  recordStudyPin: existingEnrollmentRegistry
+  // submit: existingBudgetedSupervisor, // only once independently qualified
+});
+// Existing same-origin Node routing only: mount(req,res) for /operator/...
+```
+
+宿主必须从经验证的同机 AccountSite 配置取得精确 literal loopback HTTP probe URL（包含本机已登记端口和固定路径），不能从浏览器或 Host/Forwarded 导出。适配器直接将同源会话 cookie 交原认证接口，不请求其他 URL、不跟随重定向、三秒内失败关闭；仅204无正文和 no-store通过，随后去掉 cookie/Authorization/身份字段，只把经验证 Request 和独立宿主 scope 交同一原 handler。每次读取/操作重新核原会话，权限撤销无需第二套登录或 token。未设置原 budgeted supervisor 仍只能合法预检、冻结和查看证据；普通/发版预算不可互借。这个适配器不启动服务、不安装代理、不改变 AccountSite 或创建凭据，必须由已有授权维护方式登记同源挂载。公开 /eval/ 静态页面不得加上私有操作接口。
