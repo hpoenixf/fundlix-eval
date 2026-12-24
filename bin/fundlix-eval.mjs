@@ -45,7 +45,7 @@ fundlix-eval pilot report PLAN.json EVIDENCE.json
 fundlix-eval pilot pair LEFT_PLAN.json LEFT_EVIDENCE.json RIGHT_PLAN.json RIGHT_EVIDENCE.json
 
 Optional semantic Judge (advisory only; explicit live admission):
-fundlix-eval judge prompt|preview|inspect|run-one
+fundlix-eval judge prompt|preview|inspect|run-one|workflow|prepare-reviews|run-review
 fundlix-eval judge --help
 
 Optional Agent comparison (disabled by default):

@@ -204,7 +204,7 @@ export async function runJudgeOne(directory,itemId,{expectedPreviewSha256,author
   }finally{release();}
 }
 
-const usageText='fundlix-eval judge prompt\nfundlix-eval judge preview DIRECTORY ITEM_ID\nfundlix-eval judge inspect DIRECTORY ITEM_ID [--private]\nfundlix-eval judge run-one DIRECTORY ITEM_ID --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]';
+const usageText='fundlix-eval judge workflow DIRECTORY\nfundlix-eval judge prepare-reviews DIRECTORY\nfundlix-eval judge run-review DIRECTORY CASE_ID PHASE --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]\nfundlix-eval judge prompt\nfundlix-eval judge preview DIRECTORY ITEM_ID\nfundlix-eval judge inspect DIRECTORY ITEM_ID [--private]\nfundlix-eval judge run-one DIRECTORY ITEM_ID --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]';
 
 // Ordinary CLI prints only operational metadata. The explicit private view
 // includes the judgment explanation and can be supplied to existing reconcile.
@@ -220,23 +220,39 @@ export async function judgeCli(args){
   try{
     if((mode==='--help'||mode==='help')&&args.length===1){console.log(usageText);return;}
     let value;
-    if(mode==='prompt'&&args.length===1)value={instructions:judgeInstructions,sha256:judgePromptSha256};
+    if(['workflow','prepare-reviews'].includes(mode)&&args.length===2){
+      const {inspectReviewWorkflow,prepareReviewWorkflow}=await import('./review-workflow.mjs');
+      value=await (mode==='workflow'?inspectReviewWorkflow:prepareReviewWorkflow)(dir);
+    }else if(mode==='prompt'&&args.length===1)value={instructions:judgeInstructions,sha256:judgePromptSha256};
     else if(mode==='preview'&&args.length===3)value=await previewJudge(dir,item);
     else if(mode==='inspect'&&[0,1].includes(tail.length)&&(!tail.length||tail[0]==='--private')) {
       value=await inspectJudge(dir,item);
       if(tail[0]!=='--private')value=publicSummary(value);
-    }else if(mode==='run-one'&&[5,6].includes(tail.length)&&tail[0]==='--live'&&tail[1]==='--confirm-preview'&&
-      tail[3]==='--admission-module'&&(tail.length===5||tail[5]==='--provider-env')){
-      const preview=await previewJudge(dir,item);
-      require(tail[2]===preview.previewSha256,'JUDGE_PREVIEW_CHANGED');
-      if(preview.state==='no-original'){console.log(JSON.stringify(preview,null,2));return;}
-      const prior=await inspectJudge(dir,item);
-      if(prior.attempted===true||prior.schema==='fundlix-eval-live-judge-receipt@1'){
-        console.log(JSON.stringify(publicSummary(prior),null,2));
-        if(prior.state==='unknown')process.exitCode=1;
-        return;
+    }else if(['run-one','run-review'].includes(mode)){
+      const phase=mode==='run-review'?tail.shift():null;
+      require([5,6].includes(tail.length)&&tail[0]==='--live'&&tail[1]==='--confirm-preview'&&
+        tail[3]==='--admission-module'&&(tail.length===5||tail[5]==='--provider-env'),'USAGE');
+      let run,preview;
+      if(mode==='run-review'){
+        const {inspectReviewWorkflow,runReviewPhase}=await import('./review-workflow.mjs');
+        require(['initial','failureReview'].includes(phase),'USAGE');
+        const view=await inspectReviewWorkflow(dir),row=view.rows.find(x=>x.caseId===item);
+        require(view.sealed&&row?.[phase]?.required&&row.previews[phase]!==null,'REVIEW_PHASE_NOT_PREPARED');
+        require(row.previews[phase]===tail[2],'JUDGE_PREVIEW_CHANGED');
+        run=options=>runReviewPhase(dir,item,phase,options);
+      }else{
+        preview=await previewJudge(dir,item);
+        require(tail[2]===preview.previewSha256,'JUDGE_PREVIEW_CHANGED');
+        if(preview.state==='no-original'){console.log(JSON.stringify(preview,null,2));return;}
+        const prior=await inspectJudge(dir,item);
+        if(prior.attempted===true||prior.schema==='fundlix-eval-live-judge-receipt@1'){
+          console.log(JSON.stringify(publicSummary(prior),null,2));
+          if(prior.state==='unknown')process.exitCode=1;
+          return;
+        }
+        require(preview.state==='ready','JUDGE_LIVE_REQUIRES_CAPTURE');
+        run=options=>runJudgeOne(dir,item,options);
       }
-      require(preview.state==='ready','JUDGE_LIVE_REQUIRES_CAPTURE');
       // A module is trusted local operator code, never an uploaded browser
       // config or a model-returned path. No built-in permissive admission.
       const {pathToFileURL}=await import('node:url');
@@ -245,8 +261,12 @@ export async function judgeCli(args){
       const {authorizeJudge}=await import(pathToFileURL(module));
       require(typeof authorizeJudge==='function','JUDGE_ORDINARY_ADMISSION_REQUIRED');
       process.once('SIGINT',stop);process.once('SIGTERM',stop);
-      value=publicSummary(await runJudgeOne(dir,item,{expectedPreviewSha256:tail[2],authorize:authorizeJudge,
-        useProviderEnv:tail[5]==='--provider-env',signal:controller.signal}));
+      const executed=await run({expectedPreviewSha256:tail[2],authorize:authorizeJudge,
+        useProviderEnv:tail[5]==='--provider-env',signal:controller.signal});
+      if(mode==='run-review'){
+        value={receipt:publicSummary(executed.receipt),workflow:executed.workflow};
+        if(executed.receipt.state==='unknown')process.exitCode=1;
+      }else value=publicSummary(executed);
     }else throw Error('USAGE');
     console.log(JSON.stringify(value,null,2));
     if(value.state==='unknown')process.exitCode=1;

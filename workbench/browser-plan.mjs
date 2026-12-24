@@ -1,8 +1,8 @@
 // This is a browser port, not a scoring engine. Paths resolve to exact copies of CLI source.
 import { prepareSelection, selectedCases, selectionJson, planFromSelection, assertSelectionMatch } from './selection-plan.mjs';
 import { frozenPlan, scorePlan, buildMatrixPlan, prepareMatrixScore, captureRecord, matrixMarkdown } from './scored-plan.mjs';
-import { questions } from './evaluate.mjs';
-export { scorePlan, questions, selectionJson, matrixMarkdown };
+import { questions, reviewRequirements } from './evaluate.mjs';
+export { scorePlan, questions, selectionJson, matrixMarkdown, reviewRequirements };
 const sha = async text => {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');

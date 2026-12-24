@@ -1,0 +1,165 @@
+// Prepare and inspect distinct primary/failed-case review phases over the same
+// frozen originals, using the existing advisory executor for each. No calls here.
+import {createHash} from 'node:crypto';
+import {existsSync,mkdirSync,realpathSync,readdirSync,statSync,writeFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {readJson} from '../src/native-report-adapter.mjs';
+import {evaluate,reviewRequirements} from '../src/evaluate.mjs';
+import {liveRoute} from '../src/agents-providers.mjs';
+import {judgePromptSha256,inspectJudge,previewJudge,runJudgeOne} from './judge-execute.mjs';
+import {acquireWriter} from '../src/native-operator.mjs';
+import {bindInputs} from './judge-reconcile.mjs';
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const bytes=x=>JSON.stringify(x,null,2)+'\n';
+const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const shape=(x,keys)=>object(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const require=(ok,code)=>{if(!ok)throw Error(code);};
+const id=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(x);
+const phaseNames=['initial','failureReview'];
+const failureKinds=['RULE_RED_LINE','OFFLINE_FAILED','LLM_CONTRADICTED','LLM_UNSUPPORTED'];
+const obligationPath=(ctx,caseId)=>join(ctx.dir,'review-obligation-'+caseId+'.json');
+
+async function load(directory){
+  const dir=realpathSync(resolve(directory));
+  require(process.platform==='win32'||(statSync(dir).mode&0o077)===0,'JUDGE_PRIVATE_DIRECTORY_REQUIRED');
+  const [b,a,c,p]=await Promise.all(['cases','answers','captures','review'].map(x=>readJson(join(dir,x+'.json'))));
+  const book=b.doc,answers=a.doc,captures=c.doc,policy=p.doc,report=evaluate(book,answers);
+  require(shape(policy,['schema','sourceType','initial','failureReview'])&&policy.schema==='fundlix-eval-review-workflow@1'&&
+    ['synthetic-fixture','operator-capture'].includes(policy.sourceType),'REVIEW_CONFIG');
+  for(const phase of phaseNames){
+    const v=policy[phase];
+    if(v===null)continue;
+    require(shape(v,['modelRevision','maxOutputTokens'])&&Number.isSafeInteger(v.maxOutputTokens)&&v.maxOutputTokens>=256&&v.maxOutputTokens<=32768&&
+      liveRoute([{model:v.modelRevision}]).provider==='openai','REVIEW_CONFIG');
+  }
+  require(shape(captures,['schema','sourceType','items'])&&captures.schema==='fundlix-eval-review-captures@1'&&captures.sourceType===policy.sourceType&&
+    Array.isArray(captures.items)&&captures.items.length===book.cases.length,'REVIEW_CAPTURE_SCOPE');
+  const raw=new Map(answers.answers.map(x=>[x.caseId,x])),cases=new Map(book.cases.map(x=>[x.id,x]));
+  const bindings=new Map(),runs=new Set();
+  for(const x of captures.items){
+    require(shape(x,['caseId','caseVersion','rubricVersion','runId','answerSha256','sources'])&&id(x.runId)&&!runs.has(x.runId)&&!bindings.has(x.caseId),'REVIEW_CAPTURE_BINDING');
+    const c=cases.get(x.caseId),a=raw.get(x.caseId);
+    const answer=a?.status==='completed'?a.answer:null;
+    require(c&&c.version===x.caseVersion&&c.rubric.version===x.rubricVersion&&x.answerSha256===(answer===null?null:hash(answer))&&
+      Array.isArray(x.sources)&&x.sources.length<=20&&x.sources.every(s=>shape(s,['sourceId','text'])&&id(s.sourceId)&&typeof s.text==='string'&&s.text.trim().length>0&&s.text.length<=50000&&s.text.isWellFormed()&&!s.text.includes('\0'))&&
+      new Set(x.sources.map(s=>s.sourceId)).size===x.sources.length,'REVIEW_CAPTURE_BINDING');
+    runs.add(x.runId);bindings.set(c.id,{capture:x,answer});
+  }
+  // Freeze immutable originals separately from route availability. Each phase
+  // pins its selected model and output bound when first prepared; a previously
+  // unavailable model can be configured, but never replace an occupied phase.
+  const workflowSha256=hash(JSON.stringify([b.sha256,a.sha256,c.sha256,policy.sourceType]));
+  const seal={schema:'fundlix-eval-review-workflow-seal@1',workflowSha256,casesSha256:b.sha256,answersSha256:a.sha256,capturesSha256:c.sha256,sourceType:policy.sourceType};
+  const sealPath=join(dir,'review.seal.json'),sealed=existsSync(sealPath);
+  if(sealed)require((await readJson(sealPath)).sha256===hash(bytes(seal)),'REVIEW_WORKFLOW_CHANGED');
+  else require(!readdirSync(dir).some(name=>/^review-(?:.*-(initial|failureReview)|obligation-.*\.json)$/.test(name)),'REVIEW_WORKFLOW_SEAL_MISSING');
+  return {dir,book,report,policy,cases,bindings,workflowSha256,configSha256:p.sha256,seal,sealPath,sealed};
+}
+function phaseInput(ctx,caseId,phase){
+  const c=ctx.cases.get(caseId),{capture,answer}=ctx.bindings.get(caseId),cfg=ctx.policy[phase];
+  require(answer!==null,'REVIEW_ORIGINAL_MISSING');
+  require(cfg!==null,'REVIEW_MODEL_UNAVAILABLE');
+  const itemId='case-review',criterionId='case-review';
+  // Explicit semantic authorship for new questions; legacy failures reuse the
+  // existing rubric and reference lines, treating equivalent meaning as valid.
+  const criterion=c.rubric.review?.criterion??'Judge the original response against the intended meaning of this rubric, not the exact wording: '+JSON.stringify({
+    criteria:c.rubric.criteria,redLines:c.rubric.redLines,passPoints:c.rubric.passPoints});
+  require(criterion.length<=4000,'REVIEW_CRITERION_TOO_LARGE');
+  const rubric={schema:'fundlix-eval-live-judge-rubric@1',revision:c.rubric.version+'-'+phase,maxOutputTokens:cfg.maxOutputTokens,
+    criteria:[{itemId,caseId,caseVersion:c.version,criterionId,question:c.prompt,questionSha256:hash(c.prompt),criterion}]};
+  const plan={schema:'fundlix-eval-advisory-plan@1',sourceType:ctx.policy.sourceType,
+    judge:{modelRevision:cfg.modelRevision,promptSha256:judgePromptSha256,rubricSha256:hash(bytes(rubric))},
+    items:[{itemId,caseId,caseVersion:c.version,criterionId,runId:capture.runId,risk:c.rubric.redLines.length?'high':'standard',
+      answerSha256:capture.answerSha256,sources:capture.sources.map(s=>({sourceId:s.sourceId,sha256:hash(s.text)}))}]};
+  const originals={schema:'fundlix-eval-advisory-originals@1',sourceType:ctx.policy.sourceType,items:[{itemId,answer,sources:capture.sources}]};
+  bindInputs(plan,hash(bytes(plan)),originals);
+  // Identity is stable per original case/phase; editing inputs does not permit a
+  // new send in the same workflow. The two phases never share an attempt.
+  return {directory:join(ctx.dir,'review-'+caseId+'-'+phase),itemId,files:{plan,rubric,originals}};
+}
+async function phaseRead(ctx,caseId,phase){
+  try{
+    const recipe=phaseInput(ctx,caseId,phase);
+    if(!existsSync(recipe.directory))return {state:'not-prepared',verdict:null};
+    require(realpathSync(recipe.directory)===recipe.directory,'REVIEW_PHASE_CHANGED');
+    for(const [name,doc] of Object.entries(recipe.files))
+      require((await readJson(join(recipe.directory,name+'.json'))).sha256===hash(bytes(doc)),'REVIEW_PHASE_CHANGED');
+    const receipt=await inspectJudge(recipe.directory,recipe.itemId);
+    const preview=await previewJudge(recipe.directory,recipe.itemId);
+    return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256};
+  }catch{
+    return {state:'unavailable',verdict:null};
+  }
+}
+async function state(ctx){
+  const initial=reviewRequirements(ctx.book,ctx.report),observed=Object.create(null),attempts=Object.create(null),previews=Object.create(null);
+  for(const row of initial.rows){
+    observed[row.caseId]={};attempts[row.caseId]={};previews[row.caseId]={};
+    if(existsSync(obligationPath(ctx,row.caseId))){
+      const {doc}=await readJson(obligationPath(ctx,row.caseId));
+      require(shape(doc,['schema','workflowSha256','caseId','reasons'])&&doc.schema==='fundlix-eval-failure-review-obligation@1'&&
+        doc.workflowSha256===ctx.workflowSha256&&doc.caseId===row.caseId&&Array.isArray(doc.reasons)&&doc.reasons.length>0&&
+        doc.reasons.every(x=>failureKinds.includes(x)),'REVIEW_OBLIGATION_CHANGED');
+      observed[row.caseId].priorFailureReasons=doc.reasons;
+    }
+    if(row.initial.required){
+      const receipt=await phaseRead(ctx,row.caseId,'initial');
+      attempts[row.caseId].initial=receipt.state;observed[row.caseId].initial=receipt.verdict;previews[row.caseId].initial=receipt.previewSha256??null;
+    }
+  }
+  const first=reviewRequirements(ctx.book,ctx.report,observed);
+  for(const row of first.rows)if(row.failureReview.required){
+    const receipt=await phaseRead(ctx,row.caseId,'failureReview');
+    attempts[row.caseId].failureReview=receipt.state;observed[row.caseId].failureReview=receipt.verdict;previews[row.caseId].failureReview=receipt.previewSha256??null;
+  }
+  const result=reviewRequirements(ctx.book,ctx.report,observed);
+  return {...result,sealed:ctx.sealed,workflowSha256:ctx.workflowSha256,configSha256:ctx.configSha256,sourceType:ctx.policy.sourceType,rows:result.rows.map(x=>({...x,attempts:attempts[x.caseId],previews:previews[x.caseId]}))};
+}
+export async function inspectReviewWorkflow(directory){return state(await load(directory));}
+
+export async function prepareReviewWorkflow(directory){
+  const root=realpathSync(resolve(directory)),release=acquireWriter(join(root,'.review-workflow.writer'),'REVIEW_WRITER_BUSY');
+  try{
+  let ctx=await load(root);
+  if(!ctx.sealed){writeFileSync(ctx.sealPath,bytes(ctx.seal),{flag:'wx',mode:0o600,flush:true});ctx=await load(root);}
+  const before=await state(ctx);
+  const prepared=[],unavailable=[];
+  for(const row of before.rows){
+    // A demonstrated failure creates a durable mandatory obligation even if
+    // budget or provider configuration is unavailable. Never overwrite it.
+    if(row.failureReview.required&&!existsSync(obligationPath(ctx,row.caseId)))
+      writeFileSync(obligationPath(ctx,row.caseId),bytes({schema:'fundlix-eval-failure-review-obligation@1',workflowSha256:ctx.workflowSha256,caseId:row.caseId,reasons:row.failureReview.reasons}),{flag:'wx',mode:0o600,flush:true});
+    for(const phase of phaseNames){
+      if(!row[phase].required||row[phase].verdict!==null)continue;
+      if(row.attempts[phase]!=='not-prepared'){
+        if(row.attempts[phase]==='unavailable')unavailable.push({caseId:row.caseId,phase});
+        continue; // never repair, overwrite or replay a consumed phase
+      }
+      try{
+        const recipe=phaseInput(ctx,row.caseId,phase);
+        mkdirSync(recipe.directory,{mode:0o700});
+        for(const [name,doc] of Object.entries(recipe.files))
+          writeFileSync(join(recipe.directory,name+'.json'),bytes(doc),{flag:'wx',mode:0o600,flush:true});
+        const preview=await previewJudge(recipe.directory,recipe.itemId);
+        prepared.push({caseId:row.caseId,phase,directory:'review-'+row.caseId+'-'+phase,itemId:recipe.itemId,previewSha256:preview.previewSha256});
+      }catch{unavailable.push({caseId:row.caseId,phase});}
+    }
+  }
+  return {...await state(ctx),prepared,unavailable};
+  }finally{release();}
+}
+
+// The private GUI/CLI host can advance exactly one prepared required phase.
+// Recheck the frozen workflow and same phase bytes before the existing sender.
+export async function runReviewPhase(directory,caseId,phase,options){
+  const ctx=await load(directory),view=await state(ctx);
+  require(ctx.sealed&&phaseNames.includes(phase),'REVIEW_PHASE_NOT_PREPARED');
+  const row=view.rows.find(x=>x.caseId===caseId);
+  require(row?.[phase]?.required&&row.attempts[phase]!=='not-prepared'&&row.attempts[phase]!=='unavailable','REVIEW_PHASE_NOT_REQUIRED');
+  const recipe=phaseInput(ctx,caseId,phase);
+  const receipt=await runJudgeOne(recipe.directory,recipe.itemId,options);
+  // Complete the explicit phase first; an actual initial failure immediately
+  // persists and prepares its independent mandatory review, without paying
+  // for another provider invocation or asking the original respondent again.
+  return {receipt,workflow:await prepareReviewWorkflow(directory)};
+}

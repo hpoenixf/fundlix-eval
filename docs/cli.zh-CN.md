@@ -293,3 +293,18 @@ fundlix-eval judge inspect PRIVATE_DIR ITEM_ID --private
 ```
 
 预览、读取和原离线命令无需 Key。真实调用要求显式模型修订版本、现有专用 `FUNDLIX_EVAL_OPENAI_KEY`（显式 `--provider-env` 才使用 `OPENAI_API_KEY`）和本地可信额度保留模块；模块必须真正使用宿主共享普通测评预算，不允许冒用发版额度。缺少授权绑定时保留待评状态，不假装通过、不改原得分。具体输入、回执和边界见[原始协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution)。这是开发分支能力，不代表之前已发布的 0.8.0 或服务器已部署。
+
+### 出题时声明评审能力
+
+题目可新增 `rubric.review`：`{"mode":"offline","criterion":"明确的语义验收判据"}`，mode 选择 offline（规则）、llm（语义）、both（两者）。调整时升级 rubric.version，不把标准答案泄漏给被测者。旧题默认原规则初评；LLM-only 可用 `criteria:[],passPoints:0`，规则结果为未评分而非假通过，红线始终独立运行。
+
+准备同一私有目录中的原 `cases.json`、`answers.json`、`captures.json`、`review.json`。字段详见[流程协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#question-authorship-and-required-failure-review)。
+
+```sh
+fundlix-eval judge workflow PRIVATE_DIR
+fundlix-eval judge prepare-reviews PRIVATE_DIR
+fundlix-eval judge run-review PRIVATE_DIR CASE_ID initial --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
+fundlix-eval judge run-review PRIVATE_DIR CASE_ID failureReview --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
+```
+
+所有实际初评失败都必须追加独立 LLM 复核，包括红线拦截，但语义结果绝不推翻红线或原分。缺原答不算失败。复核给模型看的仍是同一原答、同一限定证据、同一判据，不透出初评结果，不重发原题。初评运行结束自动持久化新复核义务与可执行预览；复核实际模型支出仍须经过共享普通预算，缺额度或未知结果保留待执行或待核状态。离线工作台用同一个规则投影展示待复核，不调用模型。

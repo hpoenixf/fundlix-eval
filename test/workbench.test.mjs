@@ -44,6 +44,8 @@ test('GUI and installed-command entry produce the same frozen selection, scoped 
         const chosen=new Set(plan.book.cases.map(c=>c.id)),answers={...data,answers:data.answers.filter(a=>chosen.has(a.caseId))};
         const reportDir=join(dir,packet.id+'-'+count+'-'+i);await writeFile(answersFile,JSON.stringify(answers));
         const score=gui.scorePlan(plan,answers);await call('evaluate',cases,answersFile,reportDir,selectionFile);
+        const {reviewRequirements}=await import('../src/evaluate.mjs');
+        assert.deepEqual(gui.reviewRequirements(plan.book,score.report),reviewRequirements(plan.book,score.report));
         assert.equal(await readFile(join(reportDir,'result.json'),'utf8'),JSON.stringify(score.receipt,null,2)+'\n');
         assert.equal(await readFile(join(reportDir,'result.md'),'utf8'),score.markdown);
         assert.equal(score.receipt.scope.releaseEligible,false);
@@ -156,4 +158,10 @@ test('built comparison UI uses frozen scope, retains missing evidence, and never
   field('seed').value='new-scope';field('seed').handlers.input();
   assert.equal(field('matrix-plan').disabled,true);assert.equal(field('matrix-ready').hidden,true);
   assert.equal(savedStorage.size,0,'comparison never persists original answers or config');
+  // The actual offline page labels real rule-failure obligations pending and
+  // cannot submit a model request (fetch above continues to throw).
+  field('pack').value='starter';field('pack').onchange();await field('freeze').onclick();
+  await field('score').onclick();assert.equal(field('results').hidden,false);
+  const descriptions=field('rows').children.flatMap(x=>x.children.map(y=>y.textContent));
+  assert.ok(descriptions.some(x=>x.includes('必须另做独立语义复核')));
 });

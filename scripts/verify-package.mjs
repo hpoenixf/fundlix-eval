@@ -23,7 +23,7 @@ try {
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
-    'advisory/judge-execute.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
+    'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
     'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
@@ -57,6 +57,15 @@ try {
   const preview=JSON.parse(cli('judge','preview',judgeDir,itemId));assert.equal(preview.state,'synthetic-fixture');
   assert.equal(JSON.parse(cli('judge','inspect',judgeDir,itemId)).previewSha256,preview.previewSha256);
   assert.throws(()=>cli('judge','run-one',judgeDir,itemId,'--live','--confirm-preview',preview.previewSha256,'--admission-module','missing.mjs'),e=>e.status===1&&!e.stdout);
+  const reviewDir=join(cwd,'review-fixture');mkdirSync(reviewDir,{mode:0o700});
+  const reviewBook={schema:'fundlix-eval-cases@1',cases:[{id:'fixture',version:'1',prompt:question,rubric:{version:'1',passPoints:1,criteria:[{id:'exact',label:'Value',points:1,acceptedLines:['8']}],redLines:[],review:{mode:'both',criterion}}}]};
+  const reviewAnswers={schema:'fundlix-eval-answers@1',answers:[{caseId:'fixture',caseVersion:'1',rubricVersion:'1',status:'completed',answer:'9'}]};
+  const reviewCaptures={schema:'fundlix-eval-review-captures@1',sourceType:'synthetic-fixture',items:[{caseId:'fixture',caseVersion:'1',rubricVersion:'1',runId:'fixture-run',answerSha256:judgeHash('9'),sources:[{sourceId:'source',text:sourceText}]}]};
+  const reviewConfig={schema:'fundlix-eval-review-workflow@1',sourceType:'synthetic-fixture',initial:{modelRevision:'openai/fixture-initial',maxOutputTokens:256},failureReview:{modelRevision:'openai/fixture-review',maxOutputTokens:256}};
+  for(const [name,value] of Object.entries({cases:reviewBook,answers:reviewAnswers,captures:reviewCaptures,review:reviewConfig}))writeFileSync(join(reviewDir,name+'.json'),JSON.stringify(value));
+  const due=JSON.parse(cli('judge','prepare-reviews',reviewDir));assert.equal(due.prepared.length,2);
+  assert.deepEqual(due.summary,{planned:1,initialRequired:1,failureReviewRequired:1,pending:1});
+  assert.equal(JSON.parse(cli('judge','workflow',reviewDir)).rows[0].failureReview.state,'pending');
 
   const memory = JSON.parse(cli('memory', 'demo'));
   assert.equal(memory.population, 'synthetic-fixture');

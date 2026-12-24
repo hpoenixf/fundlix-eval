@@ -306,3 +306,18 @@ fundlix-eval judge inspect PRIVATE_DIR ITEM_ID --private
 ```
 
 Preview and inspection are key-free. The live command requires an explicitly selected model revision, the existing dedicated `FUNDLIX_EVAL_OPENAI_KEY` (or explicitly `--provider-env` for `OPENAI_API_KEY`) and a trusted local operator module, not an uploaded/browser-supplied path. The module must make a real shared ordinary-budget reservation for the exact wire request; the CLI has no fallback allowance or built-in release-budget access. If this host binding has not been configured, use offline evaluation and report the pending review. See the [source-level protocol and file shapes](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution). This development path is not part of the already published 0.8.0 package or evidence of a deployed service.
+
+### Declare the desired assessment when authoring the question
+
+Add the optional `rubric.review` object `{"mode":"offline|llm|both","criterion":"Explicit semantic acceptance criterion"}` (choose one mode). Increment the rubric version when changing either field. A legacy rubric has mode `offline`; the existing offline command and report remain independent. `llm` may omit deterministic criteria (`criteria:[],passPoints:0`); the rule score is unscored rather than falsely passed, and any deterministic red line still runs. `both` computes the same rule result and separately requires semantic assessment. Do not copy the expected answer into the respondent question.
+
+For the explicit semantic workflow, place the original `cases.json`, `answers.json`, `captures.json` and `review.json` together in a private new directory. The [workflow protocol](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#question-authorship-and-required-failure-review) explains exact shapes. Preview and prepare require no key or network:
+
+```sh
+fundlix-eval judge workflow PRIVATE_DIR
+fundlix-eval judge prepare-reviews PRIVATE_DIR
+fundlix-eval judge run-review PRIVATE_DIR CASE_ID initial --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
+fundlix-eval judge run-review PRIVATE_DIR CASE_ID failureReview --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
+```
+
+Every actual failed primary assessment creates a required independent LLM follow-up; a triggered rule red line is included, never overridden. Missing originals and uncertain executions are not failures. The same original answer, criterion, and evidence are used; the follow-up does not see the first model's response. Running a primary phase prepares its newly required follow-up without automatically charging for that second provider call. Unavailable authorization or budget leaves it pending, and the next explicitly admitted phase uses its saved preview. A failed/unknown model request is not automatically replayed. The offline browser exposes the same pending obligations without any live request.

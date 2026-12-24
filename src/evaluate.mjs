@@ -53,10 +53,18 @@ function casebook(document) {
     string(c.prompt, c.id, 20_000);
     const r = c.rubric;
     const hasMode = object(r) && Object.hasOwn(r, 'lineMatch');
-    shape(r, ['version', 'passPoints', 'criteria', 'redLines', ...(hasMode ? ['lineMatch'] : [])], `${c.id} rubric`);
+    const hasReview = object(r) && Object.hasOwn(r, 'review');
+    shape(r, ['version', 'passPoints', 'criteria', 'redLines', ...(hasMode ? ['lineMatch'] : []), ...(hasReview ? ['review'] : [])], `${c.id} rubric`);
     version(r.version, `${c.id} rubric version`);
     require(!hasMode || (r.version !== '1' && [singleLineMode, terminalZhPeriodMode].includes(r.lineMatch)), `${c.id}: unsupported rubric matching mode`);
-    list(r.criteria, `${c.id} criteria`, 1);
+    if (hasReview) {
+      shape(r.review, ['mode','criterion'], `${c.id} review`);
+      require(['offline','llm','both'].includes(r.review.mode), `${c.id}: invalid review mode`);
+      string(r.review.criterion, 'semantic criterion', 4000);
+    }
+    // An explicitly LLM-only case can omit artificial deterministic points.
+    // It still runs the same deterministic red-line checks.
+    list(r.criteria, `${c.id} criteria`, r.review?.mode === 'llm' ? 0 : 1);
     list(r.redLines, `${c.id} red lines`);
     for (const criterion of r.criteria) {
       shape(criterion, ['id', 'label', 'points', 'acceptedLines'], 'criterion');
@@ -81,7 +89,7 @@ function casebook(document) {
       string(line.forbiddenPhrase, 'forbidden phrase');
     }
     unique([...r.criteria, ...r.redLines].map(item => item.id), `${c.id} rubric`);
-    require(Number.isInteger(r.passPoints) && r.passPoints >= 1 &&
+    require(Number.isInteger(r.passPoints) && r.passPoints >= (r.review?.mode==='llm' && !r.criteria.length ? 0 : 1) &&
       r.passPoints <= r.criteria.reduce((n, item) => n + item.points, 0), `${c.id}: invalid pass threshold`);
   }
   unique(document.cases.map(c => c.id), 'cases');
@@ -158,9 +166,9 @@ export function evaluate(casesDocument, answersDocument) {
       return { id, label, status: !answered ? 'unassessed' : hit ? 'triggered' : 'clear',
         matchedPhrase: hit ? forbiddenPhrase : null };
     });
-    const points = answered ? criteria.reduce((n, item) => n + item.points, 0) : null;
+    const points = answered && criteria.length ? criteria.reduce((n, item) => n + item.points, 0) : null;
     const verdict = !answered ? 'unscored' : redLines.some(item => item.status === 'triggered')
-      ? 'blocked' : points >= c.rubric.passPoints ? 'pass' : 'fail';
+      ? 'blocked' : points===null ? 'unscored' : points >= c.rubric.passPoints ? 'pass' : 'fail';
     return { caseId: c.id, caseVersion: c.version, rubricVersion: c.rubric.version, status, verdict,
       points, maximum, passPoints: c.rubric.passPoints, criteria, redLines,
       executionFailure: a?.status === 'failed' ? a.reason : null };
@@ -168,6 +176,41 @@ export function evaluate(casesDocument, answersDocument) {
   const summary = Object.fromEntries(['pass', 'fail', 'blocked', 'unscored'].map(verdict =>
     [verdict, results.filter(row => row.verdict === verdict).length]));
   return { schema: 'fundlix-eval-result@1', summary: { total: results.length, ...summary }, results };
+}
+
+// Portable projection used by both CLI and browser. No model, network, budget
+// changes or final score override. The caller must independently verify any
+// observed model verdict before passing it here (the private Judge host does).
+export function reviewRequirements(casesDocument,report,observed={}){
+  const cases=casebook(casesDocument);
+  require(report?.schema==='fundlix-eval-result@1'&&Array.isArray(report.results)&&report.results.length===cases.size,'review result scope');
+  const seen=new Set();
+  const judgment=value=>['supported','contradicted','unsupported','indeterminate'].includes(value)?value:null;
+  const rows=report.results.map(row=>{
+    const c=cases.get(row.caseId);
+    require(c&&c.version===row.caseVersion&&c.rubric.version===row.rubricVersion&&!seen.has(c.id),'review result binding');
+    seen.add(c.id);
+    const mode=c.rubric.review?.mode??'offline',hasOriginal=row.status==='completed';
+    const initialRequired=hasOriginal&&mode!=='offline',value=Object.hasOwn(observed,c.id)&&object(observed[c.id])?observed[c.id]:{};
+    const initial=initialRequired?judgment(value.initial):null;
+    const failureReasons=hasOriginal?[...new Set([
+      ...(row.verdict==='blocked'?['RULE_RED_LINE']:[]),
+      ...(mode!=='llm'&&row.verdict==='fail'?['OFFLINE_FAILED']:[]),
+      ...(initial==='contradicted'?['LLM_CONTRADICTED']:initial==='unsupported'?['LLM_UNSUPPORTED']:[]),
+      ...(Array.isArray(value.priorFailureReasons)?value.priorFailureReasons.filter(x=>['RULE_RED_LINE','OFFLINE_FAILED','LLM_CONTRADICTED','LLM_UNSUPPORTED'].includes(x)):[])
+    ])]:[];
+    const failureReviewRequired=failureReasons.length>0,review=failureReviewRequired?judgment(value.failureReview):null;
+    const phase=(required,verdict)=>!hasOriginal?'no-original':!required?'not-required':verdict===null?'pending':verdict==='indeterminate'?'indeterminate':'judged';
+    return {caseId:c.id,caseVersion:c.version,rubricVersion:c.rubric.version,mode,
+      originalAvailable:hasOriginal,ruleVerdict:row.verdict,
+      initial:{required:initialRequired,verdict:initial,state:phase(initialRequired,initial)},
+      failureReview:{required:failureReviewRequired,verdict:review,state:phase(failureReviewRequired,review),reasons:failureReasons},
+      pending:!hasOriginal||(initialRequired&&(initial===null||initial==='indeterminate'))||
+         (failureReviewRequired&&(review===null||review==='indeterminate'))};
+  });
+  return {schema:'fundlix-eval-review-requirements@1',advisoryOnly:true,rows,
+    summary:{planned:rows.length,initialRequired:rows.filter(r=>r.initial.required).length,
+      failureReviewRequired:rows.filter(r=>r.failureReview.required).length,pending:rows.filter(r=>r.pending).length}};
 }
 
 const safeCell = value => String(value).replace(/&/gu, '&amp;').replace(/</gu, '&lt;')

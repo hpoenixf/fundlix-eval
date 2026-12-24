@@ -1,5 +1,5 @@
 import packets from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture } from './browser-plan.mjs';
+import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -49,16 +49,20 @@ function addHistory(summary){
   try{localStorage.setItem(historyKey,JSON.stringify(mem));}catch{/* keep this tab usable when storage is disabled */}
   renderHistory();
 }
-function renderScore(isImported){
+function renderScore(isImported,book){
   const {report}=score;el('origin').textContent=isImported?'来自本机文件。评分不证明回答由哪种模型产生。':'仓库预制的公开对照答案，不是真实模型调用。';
   const met=el('metrics');met.replaceChildren();
   for(const [k,v] of Object.entries(verdicts)){const box=node('div',v);box.className='metric';box.append(node('strong',report.summary[k]));met.append(box);}
+  const queue=new Map(reviewRequirements(book,report).rows.map(row=>[row.caseId,row]));
   const rows=el('rows');rows.replaceChildren();
   for(const r of report.results){
     const details=document.createElement('details');details.append(node('summary',verdicts[r.verdict]+' · '+r.caseId+' · '+(r.points??'—')+'/'+r.maximum));
     details.append(node('p',(states[r.status]??r.status)+'；题目 v'+r.caseVersion+'，规则 v'+r.rubricVersion));
     for(const c of r.criteria)details.append(node('div',c.label+' · '+c.status));
     for(const l of r.redLines)details.append(node('div',l.label+' · '+l.status));
+    const review=queue.get(r.caseId);
+    if(review.initial.required)details.append(node('p','语义初评待执行；本页仅展示确定性结果。'));
+    if(review.failureReview.required)details.append(node('p','初评未通过，必须另做独立语义复核（当前待执行；原分与红线不变）。'));
     rows.append(details);
   }
   el('results').hidden=false;el('result-title').focus();addHistory(report.summary);
@@ -97,7 +101,7 @@ el('score').onclick=async()=>{
       answers={...original,answers:original.answers.filter(a=>chosen.has(a.caseId))};
     }
     if(generation!==answerGeneration||snapshot!==frozen)return;
-    score=scorePlan(snapshot.plan,answers);renderScore(isImported);
+    score=scorePlan(snapshot.plan,answers);renderScore(isImported,snapshot.plan.book);
     notice('评分完成。可下载回执；刷新页面不会重新评分或重发请求。');
   }catch(e){if(generation===answerGeneration)notice('本轮未生成结果：'+e.message,true);}
 };
