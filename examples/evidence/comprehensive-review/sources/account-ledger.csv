@@ -1,0 +1,4 @@
+date,kind,currency,cents
+2025-01-01,opening,CNY,10000
+2025-07-01,external_deposit,CNY,10000
+2026-01-01,closing,CNY,18900

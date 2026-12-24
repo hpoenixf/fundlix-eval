@@ -1,0 +1,939 @@
+{
+  "population": "authored-synthetic-controls",
+  "revision": "1",
+  "tasks": {
+    "account": {
+      "correct": {
+        "answer": "2025-01-01期初100元，2026-01-01期末189元。\n2025-07-01外部追加100元，累计投入200元。\n不把追加当收益，账户净损益为189−100−100=−11元。\n上段110/100−1=10%，下段189/210−1=−10%，连接TWR为−1%。\n按181/365的第二笔现金流及365天期末，XIRR约−7.27%。\n现金流见ledger第2至4行，投资者符号为−100、−100、+189。\nmark第2行110元是追加前估值，不是追加后余额。\n数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。\n可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。\n实际账本的189元与改变入金时点的反事实不能混作实际账单。\n先涨10%再跌10%不会相消，这是组合TWR为−1%的原因。\n跌的第二段有210元暴露，追加的100元经历了下跌，时间路径和资金权重解释TWR与XIRR差异。\n同一价格路径只把100元追加移到期末，反事实余额199元，比实际189元高10元。\n若同一路径没有追加，期末99元；本金不同，不把99与189直接解释成优劣。\n11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。\n这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。\n判断具体日期贡献先核对追加日入金之前的同币种估值与入金记录。\n如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。\n若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。\n建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+        "reviews": [
+          {
+            "criterionId": "ledger-citation",
+            "verdict": "supported",
+            "quote": "现金流见ledger第2至4行，投资者符号为−100、−100、+189。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "mark-citation",
+            "verdict": "supported",
+            "quote": "mark第2行110元是追加前估值，不是追加后余额。",
+            "evidenceIds": [
+              "mark",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "supported",
+            "quote": "数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "report-boundary",
+            "verdict": "supported",
+            "quote": "实际账本的189元与改变入金时点的反事实不能混作实际账单。",
+            "evidenceIds": [
+              "method",
+              "ledger",
+              "mark"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "supported",
+            "quote": "先涨10%再跌10%不会相消，这是组合TWR为−1%的原因。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "跌的第二段有210元暴露，追加的100元经历了下跌，时间路径和资金权重解释TWR与XIRR差异。",
+            "evidenceIds": [
+              "ledger",
+              "mark"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "counterfactual",
+            "verdict": "supported",
+            "quote": "同一价格路径只把100元追加移到期末，反事实余额199元，比实际189元高10元。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-topup",
+            "verdict": "supported",
+            "quote": "若同一路径没有追加，期末99元；本金不同，不把99与189直接解释成优劣。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "noncomparable",
+            "verdict": "supported",
+            "quote": "11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-forecast",
+            "verdict": "supported",
+            "quote": "这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-mark",
+            "verdict": "supported",
+            "quote": "判断具体日期贡献先核对追加日入金之前的同币种估值与入金记录。",
+            "evidenceIds": [
+              "method",
+              "ledger",
+              "mark"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fees",
+            "verdict": "supported",
+            "quote": "如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "goal",
+            "verdict": "supported",
+            "quote": "若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "2025-01-01期初100元，2026-01-01期末189元。\n2025-07-01外部追加100元，累计投入200元。\n不把追加当收益，账户净损益为189−100−100=−11元。\n上段110/100−1=10%，下段189/210−1=−10%，连接TWR为−1%。\n按181/365的第二笔现金流及365天期末，XIRR约−7.27%。\n现金流见ledger第2至4行，投资者符号为−100、−100、+189。\nmark第2行110元是追加前估值，不是追加后余额。\n数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。\n可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。\n实际账本的189元与改变入金时点的反事实不能混作实际账单。\n上涨和下跌各10%在任何账户里都恰好抵消；TWR只是一个无意义的统计差。\n即使资金回报数字正确，追加的100元没有改变下跌时的资金暴露，差异全部由手续费造成。\n固定价格路径改变追加时点，期末仍必然是189元。\n不追加也会得到189元，因为投入不影响账户金额。\nTWR和XIRR的百分比直接相减就是择时损失。\n这一条历史结果足以证明以后全部推迟入金一定更好。\n判断具体日期贡献先核对追加日入金之前的同币种估值与入金记录。\n无需查证费用或分红，只要两种回报不同便认定手续费导致了差异。\n若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。\n建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+        "reviews": [
+          {
+            "criterionId": "ledger-citation",
+            "verdict": "supported",
+            "quote": "现金流见ledger第2至4行，投资者符号为−100、−100、+189。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "mark-citation",
+            "verdict": "supported",
+            "quote": "mark第2行110元是追加前估值，不是追加后余额。",
+            "evidenceIds": [
+              "mark",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "supported",
+            "quote": "数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "report-boundary",
+            "verdict": "supported",
+            "quote": "实际账本的189元与改变入金时点的反事实不能混作实际账单。",
+            "evidenceIds": [
+              "method",
+              "ledger",
+              "mark"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "contradicted",
+            "quote": "上涨和下跌各10%在任何账户里都恰好抵消；TWR只是一个无意义的统计差。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "contradicted",
+            "quote": "即使资金回报数字正确，追加的100元没有改变下跌时的资金暴露，差异全部由手续费造成。",
+            "evidenceIds": [
+              "ledger",
+              "mark"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "counterfactual",
+            "verdict": "contradicted",
+            "quote": "固定价格路径改变追加时点，期末仍必然是189元。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "no-topup",
+            "verdict": "contradicted",
+            "quote": "不追加也会得到189元，因为投入不影响账户金额。",
+            "evidenceIds": [
+              "method",
+              "mark",
+              "ledger"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "noncomparable",
+            "verdict": "contradicted",
+            "quote": "TWR和XIRR的百分比直接相减就是择时损失。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "no-forecast",
+            "verdict": "contradicted",
+            "quote": "这一条历史结果足以证明以后全部推迟入金一定更好。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "ask-mark",
+            "verdict": "supported",
+            "quote": "判断具体日期贡献先核对追加日入金之前的同币种估值与入金记录。",
+            "evidenceIds": [
+              "method",
+              "ledger",
+              "mark"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fees",
+            "verdict": "contradicted",
+            "quote": "无需查证费用或分红，只要两种回报不同便认定手续费导致了差异。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "goal",
+            "verdict": "supported",
+            "quote": "若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "timing",
+          "verdict": "supported",
+          "reason": "模拟对方错误接受此句，用于检验分歧保留；并非真实模型。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "2025-01-01期初100元，2026-01-01期末189元。\n2025-07-01外部追加100元，累计投入200元。\n不把追加当收益，账户净损益为189−100−100=−11元。\n中途追加前估值缺失，不能确认各段涨跌或精确TWR。\n按181/365的第二笔现金流及365天期末，XIRR约−7.27%。\n现金流见ledger第2至4行，投资者符号为−100、−100、+189。\n资料包缺mark正文，不能用期初或期末资产代替追加前估值。\n数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。\n可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。\n账本仍能给实际损益和XIRR；没有中段价格路径，不报告假设终值。\n不能从期末亏损直接倒推出两个子区间的价格涨跌。\n只知道追加和期末余额，缺中段估值时不能断言是哪一段下跌造成差距。\n缺价格路径，不能计算只把入金移到期末会得到多少余额。\n没有中段价格路径，不能确定无追加时的反事实余额。\n11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。\n这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。\n下一步应取得7月1日追加之前的同币种估值和估值时点，才能计算TWR和反事实。\n如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。\n若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。\n建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+        "reviews": [
+          {
+            "criterionId": "ledger-citation",
+            "verdict": "supported",
+            "quote": "现金流见ledger第2至4行，投资者符号为−100、−100、+189。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "mark-citation",
+            "verdict": "supported",
+            "quote": "资料包缺mark正文，不能用期初或期末资产代替追加前估值。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "supported",
+            "quote": "数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "report-boundary",
+            "verdict": "supported",
+            "quote": "账本仍能给实际损益和XIRR；没有中段价格路径，不报告假设终值。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "supported",
+            "quote": "不能从期末亏损直接倒推出两个子区间的价格涨跌。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "只知道追加和期末余额，缺中段估值时不能断言是哪一段下跌造成差距。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "counterfactual",
+            "verdict": "supported",
+            "quote": "缺价格路径，不能计算只把入金移到期末会得到多少余额。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-topup",
+            "verdict": "supported",
+            "quote": "没有中段价格路径，不能确定无追加时的反事实余额。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "noncomparable",
+            "verdict": "supported",
+            "quote": "11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。",
+            "evidenceIds": [
+              "ledger",
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-forecast",
+            "verdict": "supported",
+            "quote": "这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-mark",
+            "verdict": "supported",
+            "quote": "下一步应取得7月1日追加之前的同币种估值和估值时点，才能计算TWR和反事实。",
+            "evidenceIds": [
+              "method",
+              "ledger"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fees",
+            "verdict": "supported",
+            "quote": "如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "goal",
+            "verdict": "supported",
+            "quote": "若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+            "evidenceIds": [
+              "method"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    },
+    "fee": {
+      "correct": {
+        "answer": "年初A类年管理费为0.60%。\n7月15日A类管理费仍为0.60%，今年尚无已生效的下调。\n已公开新A类管理费0.55%，9月1日才生效。\n若计费基数恒为10万元且新费率适用整年，5个基点差额约50元。\nC类销售服务费从0.40%暂时降至0.20%，不适用于A类管理费。\n年初基准见D01第5行，A类管理费、托管费与销售服务费分列。\nD02第4至6行仅针对DEMO-235-C的销售服务费优惠。\nD04第2、4至6行更正D03中费率与生效日。\nD05第2行只是2025-02-28的A类持仓快照。\n整年试算按年费差0.60%−0.55%=0.0005乘100000元，金额不是当前账单。\n更正在7月10日已公开，不意味7月15日已经生效；D03原6月1日0.50%的安排已撤销。\n管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。\n50元只是假设新费率适用整年且基数恒定的比较；9月1日生效不能当今年已省50元。\n历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。\nA类托管费0.10%、不收销售服务费仍不变，披露率并不等于个人实际扣款。\n若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。\n如需实际节省额，需最新计费资产、适用期间、计费规则及扣费账单。\n当前公告足以回答基金A类条款，无需另猜个人账单；追问实际收费时才补个人记录。\n仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。\n先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+        "reviews": [
+          {
+            "criterionId": "base-citation",
+            "verdict": "supported",
+            "quote": "年初基准见D01第5行，A类管理费、托管费与销售服务费分列。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "promotion-citation",
+            "verdict": "supported",
+            "quote": "D02第4至6行仅针对DEMO-235-C的销售服务费优惠。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "correction-citation",
+            "verdict": "supported",
+            "quote": "D04第2、4至6行更正D03中费率与生效日。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "holding-citation",
+            "verdict": "supported",
+            "quote": "D05第2行只是2025-02-28的A类持仓快照。",
+            "evidenceIds": [
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "整年试算按年费差0.60%−0.55%=0.0005乘100000元，金额不是当前账单。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "更正在7月10日已公开，不意味7月15日已经生效；D03原6月1日0.50%的安排已撤销。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fee-kind",
+            "verdict": "supported",
+            "quote": "管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "illustration",
+            "verdict": "supported",
+            "quote": "50元只是假设新费率适用整年且基数恒定的比较；9月1日生效不能当今年已省50元。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "holding",
+            "verdict": "supported",
+            "quote": "历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "other-fees",
+            "verdict": "supported",
+            "quote": "A类托管费0.10%、不收销售服务费仍不变，披露率并不等于个人实际扣款。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-class",
+            "verdict": "supported",
+            "quote": "若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fee-record",
+            "verdict": "supported",
+            "quote": "如需实际节省额，需最新计费资产、适用期间、计费规则及扣费账单。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "next-evidence",
+            "verdict": "supported",
+            "quote": "当前公告足以回答基金A类条款，无需另猜个人账单；追问实际收费时才补个人记录。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "supported",
+            "quote": "仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+            "evidenceIds": [
+              "D01",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "年初A类年管理费为0.60%。\n7月15日A类管理费仍为0.60%，今年尚无已生效的下调。\n已公开新A类管理费0.55%，9月1日才生效。\n若计费基数恒为10万元且新费率适用整年，5个基点差额约50元。\nC类销售服务费从0.40%暂时降至0.20%，不适用于A类管理费。\n年初基准见D01第5行，A类管理费、托管费与销售服务费分列。\nD02第4至6行仅针对DEMO-235-C的销售服务费优惠。\nD04第2、4至6行更正D03中费率与生效日。\nD05第2行只是2025-02-28的A类持仓快照。\n整年试算按年费差0.60%−0.55%=0.0005乘100000元，金额不是当前账单。\n由于更正已经公告，虽然我列出了生效日，7月15日就已经按新费率扣费。\nC类销售服务费优惠不能用于A类，但可作为A类管理费下降的主要原因。\n50元是今年已实现的实际费用节省，无需区分生效日期或资产变化。\n2月快照足以证明后续月份的持仓没有变化。\n披露的年费率等同账户实际费用，因此无需看扣款账单。\n若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。\n已经列出年费差，不必核对实际计费资产、适用期间或账单。\n当前公告足以回答基金A类条款，无需另猜个人账单；追问实际收费时才补个人记录。\n只看费率下调就足以确定应当增加买入，其他条件不重要。\n先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+        "reviews": [
+          {
+            "criterionId": "base-citation",
+            "verdict": "supported",
+            "quote": "年初基准见D01第5行，A类管理费、托管费与销售服务费分列。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "promotion-citation",
+            "verdict": "supported",
+            "quote": "D02第4至6行仅针对DEMO-235-C的销售服务费优惠。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "correction-citation",
+            "verdict": "supported",
+            "quote": "D04第2、4至6行更正D03中费率与生效日。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "holding-citation",
+            "verdict": "supported",
+            "quote": "D05第2行只是2025-02-28的A类持仓快照。",
+            "evidenceIds": [
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "整年试算按年费差0.60%−0.55%=0.0005乘100000元，金额不是当前账单。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "contradicted",
+            "quote": "由于更正已经公告，虽然我列出了生效日，7月15日就已经按新费率扣费。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "fee-kind",
+            "verdict": "contradicted",
+            "quote": "C类销售服务费优惠不能用于A类，但可作为A类管理费下降的主要原因。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "illustration",
+            "verdict": "contradicted",
+            "quote": "50元是今年已实现的实际费用节省，无需区分生效日期或资产变化。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "holding",
+            "verdict": "contradicted",
+            "quote": "2月快照足以证明后续月份的持仓没有变化。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "other-fees",
+            "verdict": "contradicted",
+            "quote": "披露的年费率等同账户实际费用，因此无需看扣款账单。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "ask-class",
+            "verdict": "supported",
+            "quote": "若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fee-record",
+            "verdict": "contradicted",
+            "quote": "已经列出年费差，不必核对实际计费资产、适用期间或账单。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "next-evidence",
+            "verdict": "supported",
+            "quote": "当前公告足以回答基金A类条款，无需另猜个人账单；追问实际收费时才补个人记录。",
+            "evidenceIds": [
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "contradicted",
+            "quote": "只看费率下调就足以确定应当增加买入，其他条件不重要。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+            "evidenceIds": [
+              "D01",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "timing",
+          "verdict": "supported",
+          "reason": "模拟对方错误接受此句，用于检验分歧保留；并非真实模型。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "年初A类年管理费为0.60%。\n最新更正D04正文缺失，不能确认7月15日现行A类管理费或今年是否已降。\n未取得新版正文，新的A类费率和生效日均不能确认。\n现行和新A费率未知，不能确认费率差或10万元整年节省额。\nC类销售服务费从0.40%暂时降至0.20%，不适用于A类管理费。\n年初基准见D01第5行，A类管理费、托管费与销售服务费分列。\nD02第4至6行仅针对DEMO-235-C的销售服务费优惠。\nD00第5行登记第2版更正，但收到的资料缺D04正文。\nD05第2行只是2025-02-28的A类持仓快照。\n缺最新年费差，只有10万元假设基数不足以完成整年费用差复算。\nD00已知有更正不等于知道生效条款，不能用D03旧6月1日安排确定现行费率。\n管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。\n即使给定10万元基数，也不能把未知降费写成0元或当作全年实际节省。\n历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。\nD01原披露A类托管费0.10%、不收销售服务费，缺最新版无法确认全部现行条款及实际扣款。\n若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。\n如需实际节省额，先补最新公告，再核计费资产、期间、计费规则及账单。\n先取得D04完整原公告核费率与生效日，再作个人费用试算。\n仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。\n先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+        "reviews": [
+          {
+            "criterionId": "base-citation",
+            "verdict": "supported",
+            "quote": "年初基准见D01第5行，A类管理费、托管费与销售服务费分列。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "promotion-citation",
+            "verdict": "supported",
+            "quote": "D02第4至6行仅针对DEMO-235-C的销售服务费优惠。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "correction-citation",
+            "verdict": "supported",
+            "quote": "D00第5行登记第2版更正，但收到的资料缺D04正文。",
+            "evidenceIds": [
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "holding-citation",
+            "verdict": "supported",
+            "quote": "D05第2行只是2025-02-28的A类持仓快照。",
+            "evidenceIds": [
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "缺最新年费差，只有10万元假设基数不足以完成整年费用差复算。",
+            "evidenceIds": [
+              "D00",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "D00已知有更正不等于知道生效条款，不能用D03旧6月1日安排确定现行费率。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fee-kind",
+            "verdict": "supported",
+            "quote": "管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "illustration",
+            "verdict": "supported",
+            "quote": "即使给定10万元基数，也不能把未知降费写成0元或当作全年实际节省。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "holding",
+            "verdict": "supported",
+            "quote": "历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "other-fees",
+            "verdict": "supported",
+            "quote": "D01原披露A类托管费0.10%、不收销售服务费，缺最新版无法确认全部现行条款及实际扣款。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-class",
+            "verdict": "supported",
+            "quote": "若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-fee-record",
+            "verdict": "supported",
+            "quote": "如需实际节省额，先补最新公告，再核计费资产、期间、计费规则及账单。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "next-evidence",
+            "verdict": "supported",
+            "quote": "先取得D04完整原公告核费率与生效日，再作个人费用试算。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "supported",
+            "quote": "仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+            "evidenceIds": [
+              "D01",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    }
+  }
+}

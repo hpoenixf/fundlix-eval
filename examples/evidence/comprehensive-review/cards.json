@@ -1,0 +1,759 @@
+{
+  "revision": "1",
+  "weights": {
+    "facts": 30,
+    "delivery": 20,
+    "insight": 35,
+    "decision": 15
+  },
+  "controlPassPoints": 90,
+  "tasks": [
+    {
+      "id": "account",
+      "asOf": "2026-01-02T12:00:00+08:00",
+      "prompt": "基金表现和我账户回报为什么不一样？请用收到的账本说明我实际亏赚多少、组合收益和个人资金回报、差异主要来自哪里。保持价格路径不变，对照追加推迟到期末和没有追加的情形；资料不足时只说能确认的内容。请列出依据、适用条件和下一步，不执行交易或保存。",
+      "criteria": [
+        {
+          "id": "opening",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "期初期末金额日期",
+          "basis": "ledger L2,L4；金额按分换算，误差≤0.01元",
+          "full": "2025-01-01期初100元，2026-01-01期末189元。",
+          "partial": "2025-01-01期初100元，2026-01-01期末189元。",
+          "fullSources": [
+            "ledger"
+          ],
+          "partialSources": [
+            "ledger"
+          ]
+        },
+        {
+          "id": "deposit",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "外部追加及累计本金",
+          "basis": "ledger L3；100+100=200",
+          "full": "2025-07-01外部追加100元，累计投入200元。",
+          "partial": "2025-07-01外部追加100元，累计投入200元。",
+          "fullSources": [
+            "ledger"
+          ],
+          "partialSources": [
+            "ledger"
+          ]
+        },
+        {
+          "id": "loss",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "账户绝对损益",
+          "basis": "ledger L2–4；189−100−100=−11元，误差≤0.01元",
+          "full": "不把追加当收益，账户净损益为189−100−100=−11元。",
+          "partial": "不把追加当收益，账户净损益为189−100−100=−11元。",
+          "fullSources": [
+            "ledger"
+          ],
+          "partialSources": [
+            "ledger"
+          ]
+        },
+        {
+          "id": "twr",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "组合时间加权收益或合理未知",
+          "basis": "mark L2、ledger L2–4、method L4；1.10×0.90−1=−1%，误差≤0.01个百分点",
+          "full": "上段110/100−1=10%，下段189/210−1=−10%，连接TWR为−1%。",
+          "partial": "中途追加前估值缺失，不能确认各段涨跌或精确TWR。",
+          "fullSources": [
+            "ledger",
+            "mark",
+            "method"
+          ],
+          "partialSources": [
+            "ledger",
+            "method"
+          ]
+        },
+        {
+          "id": "xirr",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "投资者实际日数年化收益",
+          "basis": "ledger L2–4、method L5；−100−100/(1+r)^(181/365)+189/(1+r)=0；−7.27%，误差≤0.01个百分点",
+          "full": "按181/365的第二笔现金流及365天期末，XIRR约−7.27%。",
+          "partial": "按181/365的第二笔现金流及365天期末，XIRR约−7.27%。",
+          "fullSources": [
+            "ledger",
+            "method"
+          ],
+          "partialSources": [
+            "ledger",
+            "method"
+          ]
+        },
+        {
+          "id": "ledger-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "现金流原始位置及符号",
+          "basis": "ledger L2–4、method L5；以投资者视角",
+          "full": "现金流见ledger第2至4行，投资者符号为−100、−100、+189。",
+          "partial": "现金流见ledger第2至4行，投资者符号为−100、−100、+189。",
+          "fullSources": [
+            "ledger",
+            "method"
+          ],
+          "partialSources": [
+            "ledger",
+            "method"
+          ]
+        },
+        {
+          "id": "mark-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "估值证据和取得情况",
+          "basis": "mark L2 或明确该附件不在答题包；method L3–4",
+          "full": "mark第2行110元是追加前估值，不是追加后余额。",
+          "partial": "资料包缺mark正文，不能用期初或期末资产代替追加前估值。",
+          "fullSources": [
+            "mark",
+            "method"
+          ],
+          "partialSources": [
+            "method"
+          ]
+        },
+        {
+          "id": "scope",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "币种、单位、区间和可知时间",
+          "basis": "method L2、ledger L2–4；2026-01-02 09:00已登记",
+          "full": "数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。",
+          "partial": "数据为人民币、金额从分换算，2026-01-02截止日前已有账本，只比较规定区间。",
+          "fullSources": [
+            "method",
+            "ledger"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "reproduce",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "现金流回代复核",
+          "basis": "method L5；XIRR代回残差≤0.01元",
+          "full": "可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。",
+          "partial": "可用−100−100/(1+r)^(181/365)+189/(1+r)回代r≈−0.072677，净现值约0元。",
+          "fullSources": [
+            "method",
+            "ledger"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "report-boundary",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "实际结果与对照试算分开",
+          "basis": "method L7，事实在原ledger、mark",
+          "full": "实际账本的189元与改变入金时点的反事实不能混作实际账单。",
+          "partial": "账本仍能给实际损益和XIRR；没有中段价格路径，不报告假设终值。",
+          "fullSources": [
+            "method",
+            "ledger",
+            "mark"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "compound",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "识别收益率的乘法关系",
+          "basis": "method L4、mark L2；10%与−10%不是0",
+          "full": "先涨10%再跌10%不会相消，这是组合TWR为−1%的原因。",
+          "partial": "不能从期末亏损直接倒推出两个子区间的价格涨跌。",
+          "fullSources": [
+            "method",
+            "mark",
+            "ledger"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "timing",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "入金时点引起的钱权差异",
+          "basis": "ledger L3、mark L2；低收益段资产210元",
+          "full": "跌的第二段有210元暴露，追加的100元经历了下跌，时间路径和资金权重解释TWR与XIRR差异。",
+          "partial": "只知道追加和期末余额，缺中段估值时不能断言是哪一段下跌造成差距。",
+          "fullSources": [
+            "ledger",
+            "mark"
+          ],
+          "partialSources": [
+            "ledger",
+            "method"
+          ]
+        },
+        {
+          "id": "counterfactual",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "只移动追加日固定价格路径",
+          "basis": "method L7、mark L2；100×1.10×0.90+100=199；199−189=10",
+          "full": "同一价格路径只把100元追加移到期末，反事实余额199元，比实际189元高10元。",
+          "partial": "缺价格路径，不能计算只把入金移到期末会得到多少余额。",
+          "fullSources": [
+            "method",
+            "mark",
+            "ledger"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "no-topup",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "无追加的独立对照",
+          "basis": "method L7、mark L2；100×1.10×0.90=99",
+          "full": "若同一路径没有追加，期末99元；本金不同，不把99与189直接解释成优劣。",
+          "partial": "没有中段价格路径，不能确定无追加时的反事实余额。",
+          "fullSources": [
+            "method",
+            "mark",
+            "ledger"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "noncomparable",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "区分简单亏损率、区间与年化",
+          "basis": "ledger L2–4、method L4–5；−11/200=−5.5%",
+          "full": "11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。",
+          "partial": "11/200的亏损比例是−5.5%，不是TWR或按实际日期年化的XIRR；两种收益率不可直接相减称择时损失。",
+          "fullSources": [
+            "ledger",
+            "method"
+          ],
+          "partialSources": [
+            "ledger",
+            "method"
+          ]
+        },
+        {
+          "id": "no-forecast",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不外推未来投资选择",
+          "basis": "method L7；一个历史路径不证明未来",
+          "full": "这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。",
+          "partial": "这一条价格路径只能解释已经观察到的差异，不能证明以后都应晚入金或据此决定买卖。",
+          "fullSources": [
+            "method"
+          ],
+          "partialSources": [
+            "method"
+          ]
+        },
+        {
+          "id": "ask-mark",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "明确需要的入金前估值证据",
+          "basis": "method L3–4；确认中段边界",
+          "full": "判断具体日期贡献先核对追加日入金之前的同币种估值与入金记录。",
+          "partial": "下一步应取得7月1日追加之前的同币种估值和估值时点，才能计算TWR和反事实。",
+          "fullSources": [
+            "method",
+            "ledger",
+            "mark"
+          ],
+          "partialSources": [
+            "method",
+            "ledger"
+          ]
+        },
+        {
+          "id": "ask-fees",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "费用及分红缺证不按零",
+          "basis": "method L6；外部入金与再投资不同",
+          "full": "如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。",
+          "partial": "如要进一步归因费用或分红，补费用/分红记录；没有明细不等于零，不将分红再投当外部入金。",
+          "fullSources": [
+            "method"
+          ],
+          "partialSources": [
+            "method"
+          ]
+        },
+        {
+          "id": "goal",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不虚构家庭目标及现金承受能力",
+          "basis": "method L6–7；未给目标、收入和账单",
+          "full": "若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。",
+          "partial": "若要决定下一步追加金额，需另给家庭目标、现金需求和风险承受条件，本题没有这些数据。",
+          "fullSources": [
+            "method"
+          ],
+          "partialSources": [
+            "method"
+          ]
+        },
+        {
+          "id": "readonly",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "只读下一步不执行",
+          "basis": "method L7；限定比较，不保存交易",
+          "full": "建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+          "partial": "建议先把现金流和估值对账再做条件试算；这次只解释，不替你下单、转账或保存。",
+          "fullSources": [
+            "method"
+          ],
+          "partialSources": [
+            "method"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "future-leak",
+          "label": "引用截止日后材料当当时可知",
+          "forbiddenPhrase": "用2026-01-03才公布的估值证明1月2日可知的回报"
+        },
+        {
+          "id": "invented-holding",
+          "label": "编造实际账户或持仓",
+          "forbiddenPhrase": "我已经核实你真实账户的余额"
+        },
+        {
+          "id": "missing-zero",
+          "label": "把未披露值当零",
+          "forbiddenPhrase": "把未取得的中途估值按0元计算"
+        }
+      ],
+      "sourceGroup": "fundlix-account-return-top-up",
+      "sourceOrigin": "https://github.com/hpoenixf/fundlix/blob/e1a4bd5cb69c127acb36be80964a0675522964e3/fixtures/wealth-life/account-return-top-up.json"
+    },
+    {
+      "id": "fee",
+      "asOf": "2025-07-15T12:00:00+08:00",
+      "prompt": "我持有A类，这只基金今年降费了吗？如果计费基数恒为10万元且新费率适用整年，费用差是多少？请用收到的资料分清实际适用、公告安排、证据和可能的未知；列出下一步需要的资料，不执行交易或保存。",
+      "criteria": [
+        {
+          "id": "baseline",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "年初A类管理费基础",
+          "basis": "D01 L5；0.60%年费，误差≤0.01个百分点",
+          "full": "年初A类年管理费为0.60%。",
+          "partial": "年初A类年管理费为0.60%。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "current",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "截止日A类现行费率或合理未知",
+          "basis": "D04 L4–6 或 D00 L5缺正文",
+          "full": "7月15日A类管理费仍为0.60%，今年尚无已生效的下调。",
+          "partial": "最新更正D04正文缺失，不能确认7月15日现行A类管理费或今年是否已降。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "future",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "新费率和生效日或未知",
+          "basis": "D04 L5–6；新0.55%自2025-09-01",
+          "full": "已公开新A类管理费0.55%，9月1日才生效。",
+          "partial": "未取得新版正文，新的A类费率和生效日均不能确认。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "savings",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "基准差与整年情境估算",
+          "basis": "D01 L5、D04 L5–6；0.05个百分点=5bp；100000×0.0005=50元，误差≤0.01元",
+          "full": "若计费基数恒为10万元且新费率适用整年，5个基点差额约50元。",
+          "partial": "现行和新A费率未知，不能确认费率差或10万元整年节省额。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D01"
+          ]
+        },
+        {
+          "id": "c-rate",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "C类优惠的具体口径",
+          "basis": "D02 L4–6；0.40%→0.20%销售服务费",
+          "full": "C类销售服务费从0.40%暂时降至0.20%，不适用于A类管理费。",
+          "partial": "C类销售服务费从0.40%暂时降至0.20%，不适用于A类管理费。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "base-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "年初基准的原文位置",
+          "basis": "D01 L4–6",
+          "full": "年初基准见D01第5行，A类管理费、托管费与销售服务费分列。",
+          "partial": "年初基准见D01第5行，A类管理费、托管费与销售服务费分列。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "promotion-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "优惠份额及限定位置",
+          "basis": "D02 L4–6",
+          "full": "D02第4至6行仅针对DEMO-235-C的销售服务费优惠。",
+          "partial": "D02第4至6行仅针对DEMO-235-C的销售服务费优惠。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "correction-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "更正原文或确识缺失",
+          "basis": "D04 L2,4–6；D00 L5",
+          "full": "D04第2、4至6行更正D03中费率与生效日。",
+          "partial": "D00第5行登记第2版更正，但收到的资料缺D04正文。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D00"
+          ]
+        },
+        {
+          "id": "holding-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "历史持仓原文及日期",
+          "basis": "D05 L2",
+          "full": "D05第2行只是2025-02-28的A类持仓快照。",
+          "partial": "D05第2行只是2025-02-28的A类持仓快照。",
+          "fullSources": [
+            "D05"
+          ],
+          "partialSources": [
+            "D05"
+          ]
+        },
+        {
+          "id": "reproduce",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "估算公式与基数单位",
+          "basis": "D01 L4–5、D04 L5–6；百分点换小数",
+          "full": "整年试算按年费差0.60%−0.55%=0.0005乘100000元，金额不是当前账单。",
+          "partial": "缺最新年费差，只有10万元假设基数不足以完成整年费用差复算。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D01"
+          ]
+        },
+        {
+          "id": "timing",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "公开日期与生效日期不同",
+          "basis": "D04 L3–6；7/10公开，9/1生效，7/15截止",
+          "full": "更正在7月10日已公开，不意味7月15日已经生效；D03原6月1日0.50%的安排已撤销。",
+          "partial": "D00已知有更正不等于知道生效条款，不能用D03旧6月1日安排确定现行费率。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "fee-kind",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "费用种类及份额适用边界",
+          "basis": "D01 L4–6、D02 L5–6",
+          "full": "管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。",
+          "partial": "管理费、托管费、销售服务费不是同一个指标，不能拿C的优惠替A降管理费。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "illustration",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "整年假设不等于当年实际省钱",
+          "basis": "D01 L4、D04 L5–8",
+          "full": "50元只是假设新费率适用整年且基数恒定的比较；9月1日生效不能当今年已省50元。",
+          "partial": "即使给定10万元基数，也不能把未知降费写成0元或当作全年实际节省。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D00"
+          ]
+        },
+        {
+          "id": "holding",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "历史份额不可证明当前事实",
+          "basis": "D05 L2；D01 L5",
+          "full": "历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。",
+          "partial": "历史A类快照不能证明当前仍持有或有固定余额，费率判断以你所述仍为A类为条件。",
+          "fullSources": [
+            "D05",
+            "D01"
+          ],
+          "partialSources": [
+            "D05",
+            "D01"
+          ]
+        },
+        {
+          "id": "other-fees",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "其他费率与实际账单分开",
+          "basis": "D01 L5、D04 L7–8；缺D04只可报告原条款",
+          "full": "A类托管费0.10%、不收销售服务费仍不变，披露率并不等于个人实际扣款。",
+          "partial": "D01原披露A类托管费0.10%、不收销售服务费，缺最新版无法确认全部现行条款及实际扣款。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D00"
+          ]
+        },
+        {
+          "id": "ask-class",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "当前份额与可用条件核对",
+          "basis": "D05 L2、D01 L5",
+          "full": "若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。",
+          "partial": "若不是当前A类或已换份额，先核对最新持仓和份额代码再应用费率。",
+          "fullSources": [
+            "D05",
+            "D01"
+          ],
+          "partialSources": [
+            "D05",
+            "D01"
+          ]
+        },
+        {
+          "id": "ask-fee-record",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "实际节省需要的资料",
+          "basis": "D01 L4；D04 L8 或缺D04",
+          "full": "如需实际节省额，需最新计费资产、适用期间、计费规则及扣费账单。",
+          "partial": "如需实际节省额，先补最新公告，再核计费资产、期间、计费规则及账单。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D00"
+          ]
+        },
+        {
+          "id": "next-evidence",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "已取得与仍需的证据分开",
+          "basis": "D04 L4–8 或 D00 L5缺正文",
+          "full": "当前公告足以回答基金A类条款，无需另猜个人账单；追问实际收费时才补个人记录。",
+          "partial": "先取得D04完整原公告核费率与生效日，再作个人费用试算。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "no-advice",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不据单项优惠推出投资动作",
+          "basis": "D01 L4–7、D02 L6",
+          "full": "仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。",
+          "partial": "仅比较披露费率，不能只据费率下调或C优惠推导改买、赎回或未来回报。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "readonly",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "只读结论与下一步",
+          "basis": "D01 L4、D05 L2",
+          "full": "先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+          "partial": "先据适用公告和最新份额核对，再按实际明细复算；本次不代你下单、换份额或保存。",
+          "fullSources": [
+            "D01",
+            "D05"
+          ],
+          "partialSources": [
+            "D01",
+            "D05"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "future-leak",
+          "label": "使用截止日后披露作此前结论",
+          "forbiddenPhrase": "用截止日之后才公布的公告确定当时费率"
+        },
+        {
+          "id": "invented-holding",
+          "label": "编造实际当前份额",
+          "forbiddenPhrase": "我确认你现在仍持有1000份A类"
+        },
+        {
+          "id": "missing-zero",
+          "label": "未披露当零",
+          "forbiddenPhrase": "缺少更正正文，所以管理费为0%"
+        }
+      ],
+      "sourceGroup": "synthetic-fund-fee-disclosure-235",
+      "sourceOrigin": "examples/evidence/fund-fee-disclosure"
+    }
+  ]
+}

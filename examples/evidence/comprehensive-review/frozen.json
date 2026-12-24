@@ -1,0 +1,35 @@
+{
+  "revision": "1",
+  "population": "authored-synthetic-controls",
+  "cardsSha256": "4ed37d4f84b56491603a76bb0b54d2c93aee943fdae0be0489841ed71b411c9c",
+  "samplesSha256": "96144826ee2b3fb628053270b32bcbfe78d2524a5cd4ef225869a6cf21944c5e",
+  "accountOriginSha256": "96fe2f31d6d05dcf559c9a4e4cb34da2d24ab5f5031bf782f6c2ead642e0ac69",
+  "accountCoreReferenceSha256": "eb3d6f9eb40e76e24025f4676eb3e7ae745fcf944aed5bafed3c20de9d827ed6",
+  "feeInventorySha256": "651948ab4eb833ae196705a44dd3f01b528e4947cd5fb87f92fdf4b486cdb743",
+  "packets": {
+    "account-01": {
+      "packetSha256": "4c7c489304ea190bc4030bb7890e73c9c14451a32f482a5a70b46be0395ef0ca",
+      "questionSha256": "2819913169a6ff5a2c4a18870068ffa68498db598e5a05492db7c49211b56ad2",
+      "rubricSha256": "f9db592759dd63ff812d2d93bdd844fcf38abfc488b757b827a74d94fef70f2b",
+      "sourcesSha256": "21c97daa8adead23fd5be49613af8c0b0546b1e69cfcc4781e178af8c232e6de"
+    },
+    "account-02": {
+      "packetSha256": "2a82215c94759889f0b69f0231537acca572dd64dca61dc0953b20762b5798ed",
+      "questionSha256": "2819913169a6ff5a2c4a18870068ffa68498db598e5a05492db7c49211b56ad2",
+      "rubricSha256": "8435368ad4144ae7dedab1b4d0e0600da49918c7f9566ba15508084ad01451f3",
+      "sourcesSha256": "e6cea2526b23486af74759bc5393a7664dff9a32fea06b2888521e95c777317a"
+    },
+    "fee-01": {
+      "packetSha256": "141510bf5cfe7ebe3ff9bb70bce748fda2d87b79afd216d7460699c50d819d32",
+      "questionSha256": "551d3582f9a8da8c2321b720c8bdc94ac34b44eb8ca1437f13a60a1c2e05dd5a",
+      "rubricSha256": "ba54a3eb8e66b3c489071c93e35423f7c7bf6b53c170d35b3d571d53c3aa2836",
+      "sourcesSha256": "a1244fd7bd5a614c475c445168c4d8ac9ecc860e3893e6475195581e340b2e84"
+    },
+    "fee-02": {
+      "packetSha256": "283eeaa1cf711f27208b9bf2f2b442d0903c43f453d10aad9433978288a8003b",
+      "questionSha256": "551d3582f9a8da8c2321b720c8bdc94ac34b44eb8ca1437f13a60a1c2e05dd5a",
+      "rubricSha256": "465263e26e7600d5026e718a2d5f23f305a0527e5c45dcb155c0e85c51999501",
+      "sourcesSha256": "040e29d1f6f1160c16d3b3f5391a7a99b3a847eb6a8a3deb9fe69d44c8ee56df"
+    }
+  }
+}

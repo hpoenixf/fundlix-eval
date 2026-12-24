@@ -1,0 +1,71 @@
+{
+  "population": "synthetic-fixture",
+  "publicCommit": "e1a4bd5cb69c127acb36be80964a0675522964e3",
+  "cliSourceBlobs": {
+    "src/finance/planning/account-returns-cli.mts": "a7d849b5f4fcb6d9ac266a76adb1bda3001fe00b",
+    "src/finance/planning/account-returns.mts": "f04ee68fcc29cc2d5c8a72ab18961b560543e581",
+    "src/finance/planning/dated-xirr.mts": "90b9351bac77372b319f6bb9c210e09e20c18387"
+  },
+  "fixtureGitBlob": "d80a3b7c598c72eecdb215da88bbea6b97813390",
+  "actualOfflineRuns": {
+    "full": {
+      "inputSha256": "96fe2f31d6d05dcf559c9a4e4cb34da2d24ab5f5031bf782f6c2ead642e0ac69",
+      "xirr": {
+        "status": "unique",
+        "annualRate": -0.07267736796613736,
+        "npvResidualCents": 7.275957614183426e-12,
+        "dayCount": "ACT/365",
+        "log1pRateRange": [
+          -32,
+          32
+        ],
+        "maxResidualCents": 0.01
+      },
+      "twr": {
+        "status": "computed",
+        "rate": -0.009999999999999898,
+        "at": null,
+        "segments": [
+          {
+            "from": "2025-01-01",
+            "to": "2025-07-01",
+            "startingCents": 10000,
+            "beforeFlowCents": 11000,
+            "externalNetCents": 10000,
+            "afterFlowCents": 21000,
+            "rate": 0.10000000000000009
+          },
+          {
+            "from": "2025-07-01",
+            "to": "2026-01-01",
+            "startingCents": 21000,
+            "beforeFlowCents": 18900,
+            "externalNetCents": 0,
+            "afterFlowCents": 18900,
+            "rate": -0.09999999999999998
+          }
+        ]
+      }
+    },
+    "partial": {
+      "inputSha256": "91864b256e2603b7024a276fff1ff978f16456447f5caa81c33b4f4c11e7af96",
+      "xirr": {
+        "status": "unique",
+        "annualRate": -0.07267736796613736,
+        "npvResidualCents": 7.275957614183426e-12,
+        "dayCount": "ACT/365",
+        "log1pRateRange": [
+          -32,
+          32
+        ],
+        "maxResidualCents": 0.01
+      },
+      "twr": {
+        "status": "missing-boundary-valuation",
+        "rate": null,
+        "at": "2025-07-01",
+        "segments": []
+      }
+    }
+  }
+}
