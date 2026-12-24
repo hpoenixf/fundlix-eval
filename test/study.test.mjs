@@ -658,13 +658,52 @@ test('shared ordinary reservations use original slots across CLI/GUI, hold unkno
   await assert.rejects(study(['freeze',freshLegacy.state,freshLegacy.repo,freshLegacy.sha,'terra'],()=>{},{reserveOrdinarySlot:reserve}),/MANAGED_LEGACY_STUDY_READONLY/);
   const oldTarget={id:'history',kind:'study',label:'History',directory:legacy.state,studySha256:legacy.pin,checkout:legacy.repo};
   assert.throws(()=>operatorHandler({targets:[oldTarget],authorize:()=>true,reserveOrdinarySlot:()=>true}),/HOST_BUDGET_REQUIRED/);
-  let oldSubmit=0;
-  const oldHandler=operatorHandler({targets:[oldTarget],authorize:()=>true,reserveOrdinarySlot:reserve,submit:()=>{oldSubmit++;return true;}});
-  const oldUrl='http://localhost/operator/api/targets/history';
-  assert.equal((await (await oldHandler(new Request(oldUrl))).json()).dispatchAvailable,false);
-  assert.equal((await oldHandler(new Request(oldUrl,{method:'POST',headers:{origin:'http://localhost','content-type':'application/json'},
-    body:JSON.stringify({action:'first',pin:legacy.pin})}))).status,403);
-  assert.equal(oldSubmit,0);assert.equal(legacy.count(),0);assert.equal(existsSync(freshLegacy.state),false);
+  let recoveryGranted=false,oldWorks=[],oldAdmissions=[];
+  const oldHandler=operatorHandler({targets:[oldTarget],
+    authorize:(_request,operation)=>operation.operation!=='dispatch'&&(operation.operation!=='recover'||recoveryGranted),
+    reserveOrdinarySlot:reserve,submit:(meta,work)=>{oldAdmissions.push({action:meta.action,maxAttempts:meta.maxAttempts});oldWorks.push(work());return true;}});
+  let oldMount;const oldServer=createServer((req,res)=>oldMount(req,res));oldServer.listen(0,'127.0.0.1');await once(oldServer,'listening');
+  t.after(()=>{oldServer.closeAllConnections();oldServer.close();});
+  const oldOrigin='http://127.0.0.1:'+oldServer.address().port,oldUrl=oldOrigin+'/operator/api/targets/history';
+  oldMount=nodeOperator(oldHandler,{origin:oldOrigin});
+  const oldGet=async()=>await (await fetch(oldUrl)).json();
+  const oldPost=action=>fetch(oldUrl,{method:'POST',headers:{origin:oldOrigin,'content-type':'application/json'},body:JSON.stringify({action,pin:legacy.pin})});
+  assert.equal((await oldGet()).dispatchAvailable,false);
+  assert.equal((await oldPost('first')).status,403);
+  assert.equal(oldAdmissions.length,0);assert.equal(legacy.count(),0);assert.equal(existsSync(freshLegacy.state),false);
+  // Historical original Run already started before the new managed host
+  // was enabled. Deny new sends, but keep the independently authorized
+  // zero-new-attempt recovery reachable from the real browser controls.
+  legacy.set('missing');legacy.live('first');
+  const pendingOld=await oldGet(),oldRunId=pendingOld.view.slots[0].runId;
+  assert.equal(pendingOld.view.slots[0].state,'send-unknown');
+  assert.equal(pendingOld.recoverAvailable,false);
+  assert.equal((await oldPost('recover')).status,403);
+  assert.equal(oldAdmissions.length,0);assert.equal(legacy.count(),1);
+  recoveryGranted=true;legacy.set('pass');
+  const page=new Map();
+  class Element {children=[];dataset={};value='';textContent='';hidden=false;disabled=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){if(!this.value)this.value=option.value;}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  let pagehide;
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init={})=>typeof input==='string'&&input.startsWith('./')?
+    globals.fetch.value(new URL(input,oldOrigin+'/operator/'),{...init,headers:{...init.headers,...(init.method==='POST'?{origin:oldOrigin}:{})}}):globals.fetch.value(input,init));
+  try{
+    await import('../workbench/operator/app.mjs?managed-legacy-recovery');
+    assert.equal(field('execute-controls').hidden,true);
+    assert.equal(field('recover').hidden,false);assert.equal(field('recover').disabled,false);
+    await field('recover').onclick();await Promise.all(oldWorks);await field('refresh').onclick();
+    const oldFinal=await oldGet();assert.equal(oldFinal.view.slots[0].runId,oldRunId);assert.equal(oldFinal.view.slots[0].state,'scored');
+    assert.equal(oldFinal.dispatchAvailable,false);assert.equal(oldFinal.recoverAvailable,true);
+    assert.deepEqual(oldAdmissions,[{action:'recover',maxAttempts:0}]);
+    assert.equal(legacy.count(),1);
+  }finally{pagehide?.();for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);}
   // Neither an arbitrary caller callback nor absent independent release
   // exposure admits a single slot.
   await assert.rejects(study(runArgs(a),()=>{},{reserveOrdinarySlot:()=>true}),/ORDINARY_ADMISSION_REQUIRED/);

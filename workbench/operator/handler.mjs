@@ -100,6 +100,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
     if(request.method==='GET'){
       try{const view=await invoke(t,'inspect');return send({view,working:inFlight.has(id),lastError:lastError.get(id)??null,
         evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),
+        recoverAvailable:t.kind==='study'&&typeof t.studySha256==='string'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'recover',id}),
         dispatchAvailable:!view.managedLegacyReadonly&&view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
@@ -132,7 +133,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
         await invoke(t,'freeze',pin,request);return send({view:await invoke(t,'inspect')});
       }
       if(unfrozen||(isStudy?view.studySha256:view.frozenSha256)!==pin)return problem('FROZEN_INPUT_CHANGED',409);
-      if((isStudy&&action!=='recover'&&(view.managedLegacyReadonly||view.requestProfile?.amountAdmission==='unavailable'))||(!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
+      if((isStudy&&action!=='recover'&&(view.managedLegacyReadonly||view.requestProfile?.amountAdmission==='unavailable'))||(!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||(action!=='recover'&&!await authorize(request,{operation:'dispatch',id})))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
       // Study reservation consumes a slot before submit. Candidate uses an
       // attempt after submit, so a confirmed submission can still be dispatched.
       const canSend=row=>isStudy?row.state==='not-started':['not-started','submitted'].includes(row.state);

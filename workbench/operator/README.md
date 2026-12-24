@@ -78,3 +78,5 @@ const mount=ownerProbeOperator({
 宿主必须从经验证的同机 AccountSite 配置取得精确 literal loopback HTTP probe URL（包含本机已登记端口和固定路径），不能从浏览器或 Host/Forwarded 导出。适配器直接将同源会话 cookie 交原认证接口，不请求其他 URL、不跟随重定向、三秒内失败关闭；仅204无正文和 no-store通过，随后去掉 cookie/Authorization/身份字段，只把经验证 Request 和独立宿主 scope 交同一原 handler。每次读取/操作重新核原会话，权限撤销无需第二套登录或 token。未设置原 budgeted supervisor 仍只能合法预检、冻结和查看证据；普通/发版预算不可互借。这个适配器不启动服务、不安装代理、不改变 AccountSite 或创建凭据，必须由已有授权维护方式登记同源挂载。公开 /eval/ 静态页面不得加上私有操作接口。
 
 接入真实金额准入时，CLI 与本页均使用同一个宿主配置的 `sharedStudyReservation`（见 [managed ordinary reservation](../../docs/model-study.md#shared-managed-ordinary-reservation-host-composition-not-account-activation)），必须配原有独立登记、同一专用物理根、全局锁、实际输入/输出/单请求证据、保守费率及独立发版硬金额上界。它不是另一个执行器：每槽预留在原 `.reserved`，原score绑定实际回执；未知跨日保留，边界违规停止新增派发。未接合规真实宿主证据仍拒绝，不用一般 submit 回调或价表冒充。用户可在逐题原证据中查看原槽预留金额/日期与是否仍待核；不把估算称为真实账单。
+
+历史未限额 Study 在 managed 宿主禁止新增付费请求，但对原 pending Run 的「只取回原答」由独立 `recover` scope 和既有 supervisor 接纳（`maxAttempts:0`）；不依赖允许新派发的 `dispatch` scope，不触发模型或预留新槽。浏览器分别显示执行、恢复能力，后者可在前者关闭时使用。
