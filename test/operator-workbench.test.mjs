@@ -69,9 +69,9 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   git('init','-q');git('add','src','scripts');git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','fixture');
   const candidateSha=git('rev-parse','HEAD'),version='9.0.3',request=JSON.stringify({candidateSha,version});
   writeFileSync(join(planDir,'request.json'),request);writeFileSync(join(planDir,'changes.json'),'[]');
-  const expected={id:'sample',label:'Fixture only',checkout:repo,planDir,requestSha256:hash(request)};
-  const ctrl=new AbortController(),admissions=[],operations=[];let admit=false;
-  const authorize=(request,op)=>request.headers.get('x-fixture-auth')==='allowed'&&(!op.id||op.id==='sample');
+  const expected={id:'sample',label:'Fixture only',checkout:repo,planDir,requestSha256:hash(request),allowOriginalEvidence:true};
+  const ctrl=new AbortController(),admissions=[],operations=[];let admit=false,evidencePermitted=true;
+  const authorize=(request,op)=>request.headers.get('x-fixture-auth')==='allowed'&&(!op.id||op.id==='sample')&&(op.operation!=='evidence'||evidencePermitted);
   const submit=(admission,work)=>{if(!admit)return false;admissions.push({action:admission.action,maxAttempts:admission.maxAttempts});
     const p=work();operations.push(p.catch(()=>{}));assert.throws(work,/DUPLICATE_ADMISSION/);return true;};
   const handler=operatorHandler({targets:[expected],authorize,submit,signal:ctrl.signal});
@@ -110,16 +110,16 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   // Hold an already produced GET response until a later action/read has
   // completed. No sleep and no fake state: the origin actually served it.
   let delayedRead;
-  const holdRead=()=>{
+  const holdRead=(path='./api/targets/sample')=>{
     let arrived,release;
     const captured=new Promise(resolve=>{arrived=resolve;});
     const wait=new Promise(resolve=>{release=resolve;});
-    delayedRead={arrived,wait};return {captured,release};
+    delayedRead={arrived,wait,path};return {captured,release};
   };
   globalThis.fetch=(input,init={})=>{
     if(typeof input==='string'&&input.startsWith('./')){
       const response=saved.fetch(new URL(input,url),{...init,headers:{...headers,...init.headers,...(init.method==='POST'?{origin}:{})}});
-      if(delayedRead&&input==='./api/targets/sample'&&!init.method){
+      if(delayedRead&&input===delayedRead.path&&!init.method){
         const delayed=delayedRead;delayedRead=null;
         return response.then(async value=>{delayed.arrived();await delayed.wait;return value;});
       }
@@ -153,7 +153,7 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
 
   // CLI consumes the exact directory just created by the browser.
   const env={PATH:process.env.PATH,HOME:home},cli=from('../bin/fundlix-eval.mjs');
-  const viaCLI=(mode)=>spawnSync(process.execPath,[cli,'candidate',mode,repo,planDir],{env,encoding:'utf8'});
+  const viaCLI=(mode,...flags)=>spawnSync(process.execPath,[cli,'candidate',mode,repo,planDir,...flags],{env,encoding:'utf8'});
   const inspect=viaCLI('inspect');assert.equal(inspect.status,0,inspect.stderr);assert.deepEqual(JSON.parse(inspect.stdout),view);
   const run=join(home,'.fundlix-eval',version),project=join(run,'project'),count=()=>readFileSync(join(project,'work-count'),'utf8').trim().split('\n');
   // Absent / rejected budget admission never invokes the native worker.
@@ -174,6 +174,44 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   assert.deepEqual(admissions,[{action:'first',maxAttempts:1}]);assert.deepEqual(JSON.parse(viaCLI('inspect').stdout),score.view);
   await field('refresh').onclick();
   assert.equal(field('rows').children.length,10);assert.match(field('rows').children[0].children[1].textContent,/原 Run ID/);
+  const scoredCase=score.view.slots[0].caseId,evidencePath='./api/targets/sample/evidence/'+scoredCase,evidenceUrl=new URL(evidencePath,url);
+  const withoutEnrollment=operatorHandler({targets:[{...expected,allowOriginalEvidence:false}],authorize});
+  assert.equal((await withoutEnrollment(new Request(evidenceUrl,{headers}))).status,404);
+  assert.equal((await fetch(evidenceUrl)).status,403);
+  evidencePermitted=false;
+  assert.equal((await fetch(evidenceUrl,{headers})).status,404);
+  evidencePermitted=true;
+  const original=await fetch(evidenceUrl,{headers});assert.equal(original.status,200,await original.clone().text());
+  assert.equal(original.headers.get('cache-control'),'no-store');
+  const evidence=await original.json(),originalCli=viaCLI('evidence',scoredCase);
+  assert.equal(originalCli.status,0,originalCli.stderr);assert.deepEqual(JSON.parse(originalCli.stdout),evidence);
+  assert.equal(evidence.answer,'Remaining: 285 tokens。');assert.equal(evidence.runId,score.view.slots[0].runId);
+  assert.equal(hash(evidence.question),evidence.promptSha256);assert.equal(hash(evidence.answer),evidence.answerSha256);
+  assert.doesNotMatch(JSON.stringify(evidence),/synthetic-fixture-only|projectId|checkout/);
+  const evidenceButton=field('rows').children[0].children.at(-1);assert.equal(evidenceButton.textContent,'查看已核实问答');
+  await evidenceButton.onclick();assert.equal(field('original-evidence').hidden,false);
+  assert.equal(field('original-evidence').children.find(el=>el.textContent===evidence.answer).textContent,evidence.answer);
+  // A stale original reply from a previously authorized view cannot reopen
+  // the panel when access to that exact target has been revoked.
+  const held=holdRead(evidencePath),opening=evidenceButton.onclick();await held.captured;
+  evidencePermitted=false;await field('refresh').onclick();assert.equal(field('original-evidence').hidden,true);
+  held.release();await opening;assert.equal(field('original-evidence').hidden,true);assert.equal(field('original-evidence').children.length,0);
+  evidencePermitted=true;await field('refresh').onclick();
+  const untouchedCase=score.view.slots[1].caseId;
+  assert.equal((await fetch(target+'/evidence/'+untouchedCase,{headers})).status,409);
+  assert.equal(viaCLI('evidence',untouchedCase).status,2);
+  assert.equal(count().length,1);
+  // Reconcile against the original bound bytes, not a remembered GUI answer.
+  await field('rows').children[0].children.at(-1).onclick();
+  assert.equal(field('original-evidence').hidden,false);
+  const reportPath=join(run,'batch','reports',scoredCase+'.report.json'),reportBytes=readFileSync(reportPath);
+  writeFileSync(reportPath,'tampered fictional report');
+  await field('refresh').onclick();
+  assert.equal(field('original-evidence').hidden,true);
+  assert.equal((await fetch(evidenceUrl,{headers})).status,409);
+  assert.equal(viaCLI('evidence',scoredCase).status,2);assert.equal(count().length,1);
+  writeFileSync(reportPath,reportBytes);await field('refresh').onclick();
+  assert.equal((await fetch(evidenceUrl,{headers})).status,200);
   field('confirm').checked=true;field('confirm').onchange();assert.equal(field('next').disabled,false);
   await field('next').onclick();await until(()=>count().length===2);
   const during=await get();assert.equal(during.working,true);assert.equal(during.view.slots[1].state,'send-unknown');
@@ -181,6 +219,7 @@ test('operator browser and CLI share the native freeze, run ledger, scoring and 
   const competing=viaCLI('status');assert.equal(competing.status,2);assert.match(competing.stderr,/CANDIDATE_WRITER_BUSY/);
   ctrl.abort();await Promise.all(operations);
   const after=await get();assert.equal(after.view.slots[1].state,'send-unknown');
+  assert.equal((await fetch(target+'/evidence/'+after.view.slots[1].caseId,{headers})).status,409);
   assert.equal(after.view.summary.retrieved,1);assert.equal(count().length,2);assert.equal(existsSync(run+'.writer'),false);
   for(let i=0;i<3;i++){await field('refresh').onclick();assert.equal((await get()).view.slots[1].runId,after.view.slots[1].runId);}
   assert.match(field('rows').children[1].children[0].textContent,/发送未知 · 不重发/);

@@ -62,6 +62,21 @@ export function project(spec, report, reportSha256) {
     source: { ...source, state: 'verified-original-text', answerSha256: a.sha256 } };
 }
 
+// A minimal explicit private evidence projection, not a raw native report.
+// Call only after the existing original capture and score/marker reconciliation.
+export function originalAnswerView({frozenSha256,source,question,answer,verdict,points=null,maximum=null,fields=null}) {
+  require(valid(frozenSha256,sha)&&source?.state==='verified-original-text'&&
+    valid(source.runId,runId)&&valid(source.caseId,caseId)&&
+    valid(source.reportSha256,sha)&&valid(source.promptSha256,sha)&&valid(source.answerSha256,sha)&&
+    typeof question==='string'&&digest(question)===source.promptSha256&&
+    typeof answer==='string'&&digest(answer)===source.answerSha256,
+    'EVIDENCE_NOT_VERIFIED');
+  return {schema:'fundlix-eval-original-answer@1',frozenSha256,
+    caseId:source.caseId,runId:source.runId,caseVersion:source.caseVersion,rubricVersion:source.rubricVersion,
+    promptSha256:source.promptSha256,answerSha256:source.answerSha256,reportSha256:source.reportSha256,
+    question,answer,verdict,points,maximum,fields};
+}
+
 export async function readJson(file) {
   const fd = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {

@@ -51,3 +51,7 @@ const handle = operatorHandler({
 运行状态、证据 hash 和配对摘要可导出；不含原答文本、不写第二份账本。真实 Loopback HTTP + 原 CLI mock fixture 同时核对 freeze、模型首题、中断、同 Run readback、写锁、另一模型首题、CLI inspect/GUI 逐字段一致；本地测试未真实扣费，不声称已上线服务器或真实发送。在未接入已有认证、登记与真实预算监督的地方，只保留合法的离线与原回执查看。
 
 可为已有 Study 登记宿主控制的 `budgetPolicyFile`，同原 `inspect --budget-policy PRICE_POLICY_FILE` 在**同一组核实快照**中显示每个角色的原答费用估算与未知数；CLI 的 `budget-preview` 从同一逻辑单独读取该投影。它不从浏览器接收价格、密钥或路径，不计作今日累计费用、不决定是否允许真实执行，价格文件不可读时保留原评分/历史并明确显示费用不可知。参见 [Study 用量估算说明](../../docs/model-study.md)。
+
+### 经授权阅读一题原始问答
+
+宿主对允许阅读原答的特定 target 显式设置 `allowOriginalEvidence:true`，并为每次 `authorize(request,{operation:'evidence',id})` 单独确认主人权限，默认不开放。点击已核实题的「查看已核实问答」才读取该冻结原问题和原回答，用同一个 CLI `evidence` 原评分/原hash核对路径；未知、未评分、篡改、错配均不返回原文且不执行模型。只向本次经授权同源请求返回所选一题，使用纯文本和 no-store，身份撤销、切任务、证据失效、离开页面即清空原文，默认导出的运行摘要仍不包括原问答。不要将此目录挂到公开静态服务器，也不要记录该响应正文。CLI：Candidate `fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID`；Study `node integrations/study.mjs evidence STATE STUDY_SHA256 ROLE CASE_ID`。

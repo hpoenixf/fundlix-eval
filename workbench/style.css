@@ -3,3 +3,8 @@
 input[type=checkbox]{width:auto;margin-right:.5rem}
 
 .compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin:.8rem 0}.compare-grid>div{padding:.9rem;background:#f2f6ef;border-radius:8px;overflow-wrap:anywhere}.compare-grid input{margin-bottom:.45rem}.compare-grid h3{margin:.1rem 0 .55rem}.compare-grid p{margin:.3rem 0}.pair-row{padding:.75rem 0;border-bottom:1px solid var(--line)}@media(max-width:620px){.compare-grid{grid-template-columns:1fr}}
+
+#original-evidence{margin:.8rem 0;padding:1rem 1.2rem;background:#f2f6ef;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+#original-evidence h3,#original-evidence h4{margin:.4rem 0}
+#original-evidence pre{background:#fffefa;border:1px solid var(--line);border-radius:6px;padding:.8rem;margin:.5rem 0 1rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:28rem;overflow:auto;font:inherit}
+#original-evidence summary{color:var(--accent)}

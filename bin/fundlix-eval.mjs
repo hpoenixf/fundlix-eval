@@ -64,6 +64,7 @@ fundlix-eval seal DIR [manifest.NAME.json]
 fundlix-eval observe once|watch DIR [--casebook BASENAME.json]
 fundlix-eval candidate freeze|status CHECKOUT PLAN_DIR [--gate (status only)]
 fundlix-eval candidate inspect CHECKOUT PLAN_DIR (read-only original Run IDs and progress)
+fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID (read-only, private verified original text)
 fundlix-eval candidate first|next|all CHECKOUT PLAN_DIR (live, may incur charges)
 Use --example instead of PLAN_DIR for the bundled b79f836 plan.`;
 

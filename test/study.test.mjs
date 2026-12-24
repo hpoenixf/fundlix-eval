@@ -317,7 +317,7 @@ test('operator view reads the existing two-model study and original pending Run 
   assert.equal(pending.slots[0].runId,initial.runId);
   assert.equal(pending.summary.terra.pending,1);
   const before=tree();assert.ok(before.length>prior.length);
-  const options={targets:[{id:'study-sample',kind:'study',label:'Fixture Study',directory:x.state,studySha256:x.pin}],
+  const options={targets:[{id:'study-sample',kind:'study',label:'Fixture Study',directory:x.state,studySha256:x.pin,allowOriginalEvidence:true}],
     authorize:(req,op)=>req.headers.get('x-fixture-auth')==='allowed'&&(!op.id||op.id==='study-sample')};
   const handle=operatorHandler(options),url='http://localhost/operator/api/targets/study-sample';
   assert.equal((await handle(new Request(url))).status,403);
@@ -340,6 +340,16 @@ test('operator view reads the existing two-model study and original pending Run 
   const paired=(await get()).view;
   const originalPair=x.call('pair','terra','luna');
   assert.equal(paired.pairs[0].state,'comparable');
+  const originalRow=paired.slots[0],originalUrl=url+'/evidence/terra/'+originalRow.caseId;
+  const original=await handle(new Request(originalUrl,{headers:{'x-fixture-auth':'allowed'}}));
+  assert.equal(original.status,200,await original.clone().text());
+  const answer=await original.json();assert.deepEqual(answer,x.call('evidence','terra',originalRow.caseId));
+  assert.equal(answer.runId,originalRow.runId);assert.equal(answer.answerSha256,originalRow.evidence.answerSha256);
+  assert.match(answer.answer,/107 USDm/);
+  assert.deepEqual(answer.fields,{value:true,basis:true,references:true});
+  assert.equal(answer.points,null);assert.equal(answer.maximum,null);
+  assert.equal((await handle(new Request(originalUrl))).status,403);
+  assert.equal((await handle(new Request(url+'/evidence/terra/unknown',{headers:{'x-fixture-auth':'allowed'}}))).status,409);
   assert.deepEqual(paired.pairs[0].byGroup,originalPair.byGroup);
   assert.equal(paired.pairs[0].unverifiedControls,originalPair.unverifiedControls);
   assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
@@ -365,6 +375,18 @@ test('operator view reads the existing two-model study and original pending Run 
   assert.equal(field('rows').children.length,60);
   assert.match(field('study-pairs').children[1].textContent,/terra vs luna/);
   assert.equal(field('study-pairs').hidden,false);
+  const originalButton=field('rows').children[0].children.at(-1);
+  assert.equal(originalButton.textContent,'查看已核实问答');
+  await originalButton.onclick();
+  assert.equal(field('original-evidence').hidden,false);
+  assert.ok(field('original-evidence').children.some(el=>el.textContent===answer.answer));
+  field('original-evidence').children.at(-1).onclick();
+  assert.equal(field('original-evidence').hidden,true);
+  const originalScorePath=join(x.state,'terra-'+originalRow.caseId+'.score'),savedScore=readFileSync(originalScorePath);
+  const corrupt=JSON.parse(savedScore);corrupt.usageSha256='0'.repeat(64);writeFileSync(originalScorePath,JSON.stringify(corrupt));
+  assert.equal((await handle(new Request(originalUrl,{headers:{'x-fixture-auth':'allowed'}}))).status,409);
+  reject(()=>x.call('evidence','terra',originalRow.caseId),'SNAPSHOT_CHANGED');
+  writeFileSync(originalScorePath,savedScore);
   const bad=operatorHandler({...options,targets:[{...options.targets[0],studySha256:'0'.repeat(64)}]});
   assert.equal((await bad(new Request(url,{headers:{'x-fixture-auth':'allowed'}}))).status,409);
   reject(()=>x.call('inspect','extra'),'USAGE');

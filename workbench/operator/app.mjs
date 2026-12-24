@@ -3,7 +3,7 @@ const node=(tag,text)=>{const item=document.createElement(tag);item.textContent=
 const allowed=['first','next','all'];
 const labels={'not-started':'未执行',submitted:'已提交','submission-unconfirmed':'提交待核对','send-unknown':'发送未知 · 不重发','sent-awaiting-readback':'等待原答','no-scored-readback':'原答不可评分','unverified-capture':'证据未通过核对',scored:'已评分'};
 const verdict={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
-let current=null,busy=false,generation=0,readEpoch=0,readSequence=0,appliedSequence=0,disposed=false,timer;
+let current=null,busy=false,generation=0,readEpoch=0,readSequence=0,appliedSequence=0,disposed=false,timer,evidenceNonce=0,displayedEvidence;
 const message=(value,error=false)=>{el('message').textContent=value;el('message').dataset.error=String(error);};
 const route=()=> './api/targets/'+encodeURIComponent(el('target').value);
 async function request(path,options){
@@ -12,9 +12,48 @@ async function request(path,options){
   if(!result.ok)throw Error((value.error||'读取失败')+(value.receipt?.studySha256?'；需登记原冻结指纹 '+value.receipt.studySha256:''));
   return value;
 }
+function clearEvidence(){
+  evidenceNonce++;
+  if(displayedEvidence===undefined)return;
+  displayedEvidence=undefined;
+  el('original-evidence').hidden=true;el('original-evidence').replaceChildren();
+}
+const currentPin=()=>current?.view?.studySha256??current?.view?.frozenSha256;
+async function showEvidence(row,isStudy){
+  if(disposed||!current?.evidenceAvailable||row.state!=='scored')return;
+  clearEvidence();
+  const nonce=evidenceNonce,g=generation,pin=currentPin(),panel=el('original-evidence');
+  displayedEvidence={pin,runId:row.runId,answerSha256:row.evidence.answerSha256,reportSha256:row.evidence.reportSha256};panel.hidden=false;panel.append(node('p','正在读取这一题的原始问答…'));
+  panel.focus?.({preventScroll:true});panel.scrollIntoView?.({block:'nearest'});
+  const active=()=>!disposed&&nonce===evidenceNonce&&g===generation&&evidenceStillCurrent();
+  try{
+    const path=route()+'/evidence/'+(isStudy?encodeURIComponent(row.role)+'/':'')+encodeURIComponent(row.caseId);
+    const value=await request(path);
+    if(!active())return;
+    if(value.schema!=='fundlix-eval-original-answer@1'||value.frozenSha256!==pin||value.runId!==row.runId||
+      value.answerSha256!==row.evidence?.answerSha256||value.reportSha256!==row.evidence?.reportSha256)throw Error('原答指纹不同');
+    const result=node('p','判定：'+(verdict[value.verdict]??value.verdict)+(value.points!==null?' · '+value.points+'/'+value.maximum:''));
+    panel.replaceChildren(node('h3','核实原始问答 · '+value.caseId),node('p','原 Run ID '+value.runId),result);
+    if(value.fields)panel.append(node('p',Object.entries({value:'答案',basis:'口径',references:'引用'}).map(([key,label])=>label+'：'+(value.fields[key]===true?'符合':value.fields[key]===false?'不符':'未判')).join(' · ')));
+    panel.append(node('h4','原问题'),node('pre',value.question),node('h4','原回答'),node('pre',value.answer));
+    const hashes=node('details','');hashes.append(node('summary','原始证据指纹'),node('p','问题 '+value.promptSha256),node('p','答案 '+value.answerSha256),node('p','报告 '+value.reportSha256));
+    const close=node('button','关闭原答');close.type='button';close.onclick=clearEvidence;
+    panel.append(hashes,close);
+  }catch(e){if(active())panel.replaceChildren(node('p','原答不可核实或权限失效。不会重新发送问题。'));}
+}
+function originalButton(details,row,isStudy){
+  if(!current?.evidenceAvailable||row.state!=='scored'||!row.evidence?.answerSha256)return;
+  const button=node('button','查看已核实问答');button.type='button';button.onclick=()=>showEvidence(row,isStudy);details.append(button);
+}
+function evidenceStillCurrent(){
+  const identity=displayedEvidence;
+  return !!identity&&identity.pin===currentPin()&&current?.evidenceAvailable&&current.view?.slots?.some(row=>row.state==='scored'&&
+    row.runId===identity.runId&&row.evidence?.answerSha256===identity.answerSha256&&row.evidence?.reportSha256===identity.reportSha256);
+}
 function paint(){
   const view=current?.view,study=['fundlix-study-view@1','fundlix-study-unfrozen@1'].includes(view?.schema),
     unfrozen=['fundlix-eval-candidate-unfrozen@1','fundlix-study-unfrozen@1'].includes(view?.schema),frozen=!!view&&!unfrozen;
+  if(displayedEvidence!==undefined&&!evidenceStillCurrent())clearEvidence();
   el('freeze').hidden=!unfrozen;el('freeze').disabled=busy;
   el('run').hidden=!frozen;el('report').hidden=!frozen;
   el('scope').textContent=view?'候选 '+view.candidateSha+(unfrozen?(study?' · '+view.planned+' 个计划回答 · '+view.models.map(m=>m.model).join(' / '):' · '+view.version):study?' · Study SHA-256 '+view.studySha256:' · 冻结 SHA-256 '+view.frozenSha256):'';
@@ -50,7 +89,7 @@ function paint(){
     for(const row of view.slots){
       const details=node('details','');details.append(node('summary',row.role+' · '+row.caseId+' · '+labels[row.state]+(row.verdict?' · '+verdict[row.verdict]:'')),node('p','原 Run ID：'+row.runId));
       if(row.evidence)details.append(node('p','原报告 SHA-256：'+row.evidence.reportSha256),node('p','原答 SHA-256：'+(row.evidence.answerSha256??'无核实原答')));
-      rows.append(details);
+      originalButton(details,row,true);rows.append(details);
     }
     const pairs=el('study-pairs');pairs.replaceChildren(node('h3','Study 配对'));
     for(const pair of view.pairs){
@@ -71,7 +110,7 @@ function paint(){
     if(row.evidence)details.append(node('p','得分 '+(row.evidence.points??'—')+'/'+row.evidence.maximum),
       node('p','原答摘要 SHA-256：'+row.evidence.answerSha256),
       node('p','报告摘要 SHA-256：'+row.evidence.reportSha256));
-    list.append(details);}
+    originalButton(details,row,false);list.append(details);}
   el('first').textContent='开始首题';
   const blocked=busy||current.working||!current.dispatchAvailable||!el('confirm').checked;
   for(const action of allowed)el(action).disabled=blocked;
@@ -87,7 +126,7 @@ async function refresh({quiet=false}={}){
     if(!valid())return;
     appliedSequence=sequence;current=value;paint();
     if(!busy&&!quiet)message(value.lastError?'本次推进未确认：'+value.lastError+'。已重新核对原运行。':value.working?'执行中，原账本持续更新。':'已核对原运行。',!!value.lastError);
-  }catch(e){if(valid()&&!busy&&!quiet)message('暂时未取到运行回执：'+e.message,true);}
+  }catch(e){if(valid()){if(displayedEvidence!==undefined)clearEvidence();if(!busy&&!quiet)message('暂时未取到运行回执：'+e.message,true);}}
 }
 async function act(action){
   if(disposed||!current||busy)return;
@@ -119,7 +158,7 @@ function schedulePoll(){
     if(!disposed&&g===generation)schedulePoll();
   },3000);
 }
-el('target').onchange=()=>{generation++;readEpoch++;current=null;busy=false;el('confirm').checked=false;paint();refresh();schedulePoll();};
+el('target').onchange=()=>{generation++;readEpoch++;clearEvidence();current=null;busy=false;el('confirm').checked=false;paint();refresh();schedulePoll();};
 el('confirm').onchange=paint;el('refresh').onclick=refresh;el('freeze').onclick=()=>act('freeze');
 for(const action of allowed)el(action).onclick=()=>el('confirm').checked?act(action):undefined;
 el('recover').onclick=()=>act('recover');
@@ -137,7 +176,7 @@ async function loadTargets(){
   }catch(e){if(!disposed&&g===generation)message('未取得授权候选：'+e.message,true);}
 }
 // Attach lifetime handlers before the first network read, not after it.
-window.addEventListener('pagehide',()=>{disposed=true;generation++;readEpoch++;stopPoll();});
+window.addEventListener('pagehide',()=>{disposed=true;generation++;readEpoch++;stopPoll();clearEvidence();});
 window.addEventListener('pageshow',()=>{
   if(!disposed)return;
   disposed=false;busy=false;el('target').disabled=false;el('confirm').checked=false;

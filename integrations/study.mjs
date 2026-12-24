@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { isMain } from '../src/is-main.mjs';
 import { isDeepStrictEqual as same } from 'node:util';
-import { adaptManifest, readJson } from '../src/native-report-adapter.mjs';
+import { adaptManifest, originalAnswerView, readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { check, digest, hash, hex, plan, suite, suiteSha256 } from '../pilot/freeze.mjs';
 import { grade, compare } from '../pilot/report.mjs';
@@ -593,7 +593,7 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   ensureActive(signal);
   check(
     path &&
-      ['preview', 'freeze', 'status', 'inspect', 'budget-preview', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
+      ['preview', 'freeze', 'status', 'inspect', 'budget-preview', 'evidence', 'first', 'next', 'rest', 'recover', 'report', 'pair'].includes(mode),
     'USAGE'
   );
   if (mode === 'freeze'||mode==='preview') {
@@ -614,6 +614,18 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   try {
   const study = openStudy(dir, pin);
   const { controls, plans, jobs } = study;
+  if (mode==='evidence'){
+    check(tail.length===2,'USAGE');
+    const [role,caseId]=tail;
+    const job=jobs.find(j=>j.role===role&&j.ticket.caseId===caseId);
+    check(job,'EVIDENCE_NOT_VERIFIED');
+    const snap=await snapshot(study,job);
+    check(snap?.result&&snap.source?.answerSha256&&snap.row?.answerSha256===snap.source.answerSha256,'EVIDENCE_NOT_VERIFIED');
+    const question=new TextDecoder('utf-8',{fatal:true}).decode(bytes(job.question));
+    study.verify();
+    const {verdict,value,basis,references}=snap.result;
+    return originalAnswerView({frozenSha256:pin,source:snap.source,question,answer:snap.row.answer,verdict,fields:{value,basis,references}});
+  }
   const { snapshots, counts, arms } = await summarize(study);
   if (mode === 'inspect') {
     check(!tail.length||(tail.length===2&&tail[0]==='--budget-policy'),'USAGE');

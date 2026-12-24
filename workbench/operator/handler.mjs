@@ -20,6 +20,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
   for(const t of targets){
     const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
+      (t.allowOriginalEvidence!==undefined&&typeof t.allowOriginalEvidence!=='boolean')||
       (kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
         typeof recordStudyPin!=='function'||typeof t.checkout!=='string'||!/^[a-f0-9]{40}$/.test(t.commit)||!Array.isArray(t.roles))):
         (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
@@ -70,10 +71,32 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
         visible.push({id,label:t.label});
       return send({targets:visible});
     }
+    // Explicit private original read: no aggregate response or raw native
+    // report. A host must enroll this access separately from summary viewing.
+    const originalMatch=/^api\/targets\/([a-z][a-z0-9-]{0,63})\/evidence\/([a-z][a-z0-9-]{0,63})(?:\/([a-z][a-z0-9-]{0,63}))?$/.exec(route);
+    if(originalMatch){
+      const [,id,first,second]=originalMatch,t=enrolled.get(id);
+      if(!t||!await authorize(request,{operation:'view',id})||t.allowOriginalEvidence!==true||
+        !await authorize(request,{operation:'evidence',id}))return problem('NOT_FOUND',404);
+      if(request.method!=='GET')return problem('METHOD_NOT_ALLOWED',405);
+      try{
+        if(t.kind==='study'){
+          if(!second||!t.studySha256)return problem('EVIDENCE_NOT_VERIFIED',409);
+          return send(await study(['evidence',t.directory,t.studySha256,first,second]));
+        }
+        if(second)return problem('NOT_FOUND',404);
+        let data;
+        const code=await candidate(['evidence',t.checkout,t.planDir,first],{
+          expectedRequestSha:t.requestSha256,emit:v=>{data=v;}
+        });
+        if(code!==0)return problem('EVIDENCE_NOT_VERIFIED',409);
+        return send(data);
+      }catch(error){return problem(errorCode(error),409);}
+    }
     const match=/^api\/targets\/([a-z][a-z0-9-]{0,63})$/.exec(route),id=match?.[1],t=enrolled.get(id);
     if(!t||!await authorize(request,{operation:'view',id}))return problem('NOT_FOUND',404);
     if(request.method==='GET'){
-      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,dispatchAvailable:typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),dispatchAvailable:typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
