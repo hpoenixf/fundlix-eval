@@ -55,3 +55,5 @@ const handle = operatorHandler({
 ### 经授权阅读一题原始问答
 
 宿主对允许阅读原答的特定 target 显式设置 `allowOriginalEvidence:true`，并为每次 `authorize(request,{operation:'evidence',id})` 单独确认主人权限，默认不开放。点击已核实题的「查看已核实问答」才读取该冻结原问题和原回答，用同一个 CLI `evidence` 原评分/原hash核对路径；未知、未评分、篡改、错配均不返回原文且不执行模型。只向本次经授权同源请求返回所选一题，使用纯文本和 no-store，身份撤销、切任务、证据失效、离开页面即清空原文，默认导出的运行摘要仍不包括原问答。不要将此目录挂到公开静态服务器，也不要记录该响应正文。CLI：Candidate `fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID`；Study `node integrations/study.mjs evidence STATE STUDY_SHA256 ROLE CASE_ID`。
+
+新预登记的普通 Study 可提供 `requestProfileFile`（宿主配置，不能由浏览器传文件路径）。`preview` 与 `freeze` 均绑定现有 native 项目的每题一次请求/轮次和明确输出上限，保留历史 @1；新 @2 立即展示配置和金额准入未接入，拒绝所有新增真实执行（包括 CLI），不能由一般 fixture submit 解锁，也不消耗题槽。见 [有界预检命令](../../docs/model-study.md#explicitly-bounded-preparation-for-a-new-study)。真正的输入计量、适用费率、共享日额度和原槽持久预留仍由实际宿主接入而非新增执行器。

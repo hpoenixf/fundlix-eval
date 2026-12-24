@@ -72,7 +72,22 @@ export function schedule(roles) {
   return suite.book.cases.map((_, i) => orders[i % orders.length].slice());
 }
 
-const config = (role) => ({
+// New, explicit ordinary text-only preparation profile. The provider's
+// input-token/tariff bounds and shared amount admission are a separate host
+// fact; these project limits alone never authorize a live call.
+function requestProfile(value){
+  check(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===2&&
+    Object.hasOwn(value,'schema')&&Object.hasOwn(value,'maxOutputTokens')&&value.schema==='fundlix-study-single-response@1'&&
+    Number.isSafeInteger(value.maxOutputTokens)&&value.maxOutputTokens>=256&&value.maxOutputTokens<=32768,
+    'INVALID_STUDY_REQUEST_PROFILE');
+  return {schema:value.schema,maxOutputTokens:value.maxOutputTokens};
+}
+function profileSummary(profile){return {schema:profile.schema,maxModelRequests:1,maxOutputTokens:profile.maxOutputTokens,amountAdmission:'unavailable'};}
+function nativeLimitMatches(project,profile){
+  return !profile||(project.gateway.maxOutputTokens===profile.maxOutputTokens&&
+    project.limits?.model===1&&project.limits?.maxRounds===1&&project.limits?.tool===1&&project.limits?.maxTools===1);
+}
+const config = (role,profile) => ({
   schemaVersion: 'research-project@1',
   gateway: {
     mode: 'live',
@@ -80,10 +95,12 @@ const config = (role) => ({
     protocol: 'responses',
     endpoint: 'https://api.openai.com/v1/responses',
     model: routes[role],
-    apiKeyEnv: 'ETF_OPENAI_API_KEY'
+    apiKeyEnv: 'ETF_OPENAI_API_KEY',
+    ...(profile?{maxOutputTokens:profile.maxOutputTokens}:{})
   },
   openAIResponsesProfile: 'text-only-comparison@1',
-  capabilities: ['report']
+  capabilities: ['report'],
+  ...(profile?{limits:{model:1,maxRounds:1,tool:1,maxTools:1}}:{})
 });
 const makePlan = (controls, role) =>
   plan({
@@ -98,41 +115,43 @@ const paths = (dir, role) => ({
   input: join(dir, role + '.config.json'),
   plan: join(dir, role + '.plan.json')
 });
-function previewStudy(path,repo,commit,roles) {
+function previewStudy(path,repo,commit,roles,profile) {
   schedule(roles);
   checkout(repo,commit);
   check(!existsSync(path),'ALREADY_RESERVED');
-  const requestSha256=digest({commit,roles,suiteSha256});
+  const requestSha256=digest({commit,roles,suiteSha256,...(profile?{requestProfile:profile}:{})});
   return {schema:'fundlix-study-unfrozen@1',requestSha256,candidateSha:commit,
-    models:roles.map(role=>({role,model:routes[role]})),planned:roles.length*suite.book.cases.length};
+    models:roles.map(role=>({role,model:routes[role]})),planned:roles.length*suite.book.cases.length,
+    ...(profile?{requestProfile:profileSummary(profile)}:{})};
 }
 
-async function freeze(path, repo, commit, roles, signal) {
+async function freeze(path, repo, commit, roles, signal,profile) {
   ensureActive(signal);
   const order = schedule(roles);
   checkout(repo, commit);
   mkdirSync(path, { mode: 0o700 });
   const dir = realpathSync(path);
   const controls = {
-    schema: 'fundlix-study@1',
+    schema: profile?'fundlix-study@2':'fundlix-study@1',
     id: randomUUID(),
     commit,
     roles,
     order,
-    suiteSha256
+    suiteSha256,
+    ...(profile?{requestProfile:profile}:{})
   };
   const projects = {};
   let baseline;
   for (const role of roles) {
     const p = paths(dir, role);
-    save(p.input, config(role));
+    save(p.input, config(role,profile));
     const result = await cli(repo, ['project', 'init', '--project', p.project, '--config', p.input],undefined,signal);
     const project = load(join(p.project, 'project.json'));
     check(
       same(project.config, result.config) &&
-        same(project.config.gateway, config(role).gateway) &&
-        project.config.openAIResponsesProfile === config(role).openAIResponsesProfile &&
-        same(project.config.capabilities, ['report']),
+        same(project.config.gateway, config(role,profile).gateway) &&
+        project.config.openAIResponsesProfile === config(role,profile).openAIResponsesProfile &&
+        same(project.config.capabilities, ['report']) && nativeLimitMatches(project.config,profile),
       'PROFILE'
     );
     const common = structuredClone(project.config);
@@ -156,8 +175,9 @@ function openStudy(dir, pin) {
   const lock = load(lockPath);
   check(hex(pin) && digest(lock) === pin, 'WRONG_STUDY');
   const { controls, projects } = lock;
+  const profile=controls.schema==='fundlix-study@2'?requestProfile(controls.requestProfile):undefined;
   check(
-    controls.schema === 'fundlix-study@1' &&
+    (controls.schema==='fundlix-study@1'||(profile&&same(controls.requestProfile,profile))) &&
       controls.suiteSha256 === suiteSha256 &&
       same(controls.order, schedule(controls.roles)),
     'STALE_SUITE'
@@ -167,10 +187,11 @@ function openStudy(dir, pin) {
   function verify() {
     check(digest(load(lockPath)) === pin, 'STUDY_CHANGED');
     for (const role of controls.roles) {
-      const p = paths(dir, role);
+      const p = paths(dir, role),projectBytes=bytes(join(p.project,'project.json'));
       check(
-        hash(bytes(join(p.project, 'project.json'))) === projects[role] &&
-          same(load(p.input), config(role)) &&
+        hash(projectBytes) === projects[role] &&
+          same(load(p.input), config(role,profile)) &&
+          nativeLimitMatches(profile?JSON.parse(projectBytes).config:null,profile) &&
           same(load(p.plan), plans[role]),
         'PROJECT_CHANGED'
       );
@@ -189,7 +210,7 @@ function openStudy(dir, pin) {
       return { i, role, ticket, project, question, file };
     })
   );
-  return { dir, controls, plans, jobs, verify, pin };
+  return { dir, controls, plans, jobs, verify, pin,profile };
 }
 
 function manifest(job) {
@@ -561,7 +582,8 @@ function projectStudyView(study,{snapshots,counts,arms}) {
     }
   }
   return {schema:'fundlix-study-view@1',studySha256:pin,candidateSha:controls.commit,
-    models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs};
+    models:controls.roles.map(role=>({role,model:routes[role],summary:counts[role]})),summary:counts,slots,pairs,
+    ...(study.profile?{requestProfile:profileSummary(study.profile)}:{})};
 }
 
 async function projectStudyBudget(study,snapshots,policyPath){
@@ -598,14 +620,15 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
   );
   if (mode === 'freeze'||mode==='preview') {
     const [repo, commit, ...roles] = args;
+    const profile=roles.at(-2)==='--request-profile'?requestProfile((await readJson(roles.splice(-2,2)[1])).doc):undefined;
     check(repo && sha(commit), 'USAGE');
     const absolute=resolve(path),dir=join(realpathSync(dirname(absolute)),basename(absolute));
     const checkoutPath=realpathSync(repo);
-    if(mode==='preview')return previewStudy(dir,checkoutPath,commit,roles);
+    if(mode==='preview')return previewStudy(dir,checkoutPath,commit,roles,profile);
     if(expectedPreparationSha!==undefined)
-      check(previewStudy(dir,checkoutPath,commit,roles).requestSha256===expectedPreparationSha,'STUDY_PREPARATION_CHANGED');
+      check(previewStudy(dir,checkoutPath,commit,roles,profile).requestSha256===expectedPreparationSha,'STUDY_PREPARATION_CHANGED');
     const release=acquireWriter(dir+'.writer','STUDY_WRITER_BUSY');
-    try{return await freeze(dir,realpathSync(repo),commit,roles,signal);}
+    try{return await freeze(dir,realpathSync(repo),commit,roles,signal,profile);}
     finally{release();}
   }
   const [pin, ...tail] = args;
@@ -656,6 +679,11 @@ export async function main([mode, path, ...args], emit = () => {},{signal,expect
       : compare(plans[a], arms[a], plans[b], arms[b]);
   }
   const recover = mode === 'recover';
+  // The bounded project is ready for no-paid preparation, not a proof of
+  // shared dollar admission. Unlike legacy manually operated historical
+  // studies, a new bounded study may not cross this seam without the real
+  // host reservation integration. Do not consume a slot or call native.
+  check(recover||!study.profile,'ORDINARY_ADMISSION_REQUIRED');
   check(tail.length === (recover ? 1 : 2) && (recover || tail[1] === '--live'), 'USAGE');
   const repo = realpathSync(tail[0]);
   const first = jobs.filter((j) => j.i === 0);

@@ -13,7 +13,10 @@ const output=x=>console.log(JSON.stringify(x));
 if(op!=='work')assert.equal(process.env.ETF_OPENAI_API_KEY,undefined);
 if(op==='init'){
  const config=json(get('config'));
- assert(!('limits' in config || 'maxOutputTokens' in config.gateway));
+ if('maxOutputTokens' in config.gateway){
+  assert(Number.isSafeInteger(config.gateway.maxOutputTokens));
+  assert.deepEqual(config.limits,{maxRounds:1,maxTools:1,model:1,tool:1});
+ }else assert(!('limits' in config));
  mkdir(project);
  mkdir(local('tasks'));
  const p={projectId:'fixture',config};

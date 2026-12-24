@@ -21,7 +21,8 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
     const kind=t.kind??'candidate';
     if(!validId.test(t.id)||enrolled.has(t.id)||typeof t.label!=='string'||
       (t.allowOriginalEvidence!==undefined&&typeof t.allowOriginalEvidence!=='boolean')||
-      (kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
+      (kind==='study'?(typeof t.directory!=='string'||(t.budgetPolicyFile!==undefined&&typeof t.budgetPolicyFile!=='string')||
+        (t.requestProfileFile!==undefined&&typeof t.requestProfileFile!=='string')||(t.studySha256!==undefined?!/^[a-f0-9]{64}$/.test(t.studySha256):
         typeof recordStudyPin!=='function'||typeof t.checkout!=='string'||!/^[a-f0-9]{40}$/.test(t.commit)||!Array.isArray(t.roles))):
         (kind!=='candidate'||!/^[a-f0-9]{64}$/.test(t.requestSha256)||typeof t.checkout!=='string'||typeof t.planDir!=='string')))
       throw Error('INVALID_ENROLLMENT');
@@ -30,9 +31,9 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
   async function invoke(t,action,expectedFrozen,request){
     if(t.kind==='study'){
       if(action==='inspect')return t.studySha256?study(['inspect',t.directory,t.studySha256,...(t.budgetPolicyFile?['--budget-policy',t.budgetPolicyFile]:[])]):
-        study(['preview',t.directory,t.checkout,t.commit,...t.roles]);
+        study(['preview',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])]);
       if(action==='freeze'){
-        const receipt=await study(['freeze',t.directory,t.checkout,t.commit,...t.roles],()=>{},
+        const receipt=await study(['freeze',t.directory,t.checkout,t.commit,...t.roles,...(t.requestProfileFile?['--request-profile',t.requestProfileFile]:[])],()=>{},
           {signal,expectedPreparationSha:expectedFrozen});
         // Existing enrollment storage remains the authoritative independent pin.
         // If registration fails the frozen directory remains; never freeze again.
@@ -96,7 +97,9 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
     const match=/^api\/targets\/([a-z][a-z0-9-]{0,63})$/.exec(route),id=match?.[1],t=enrolled.get(id);
     if(!t||!await authorize(request,{operation:'view',id}))return problem('NOT_FOUND',404);
     if(request.method==='GET'){
-      try{return send({view:await invoke(t,'inspect'),working:inFlight.has(id),lastError:lastError.get(id)??null,evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),dispatchAvailable:typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
+      try{const view=await invoke(t,'inspect');return send({view,working:inFlight.has(id),lastError:lastError.get(id)??null,
+        evidenceAvailable:t.allowOriginalEvidence===true&&!!await authorize(request,{operation:'evidence',id}),
+        dispatchAvailable:view.requestProfile?.amountAdmission!=='unavailable'&&typeof t.checkout==='string'&&typeof submit==='function'&&!!await authorize(request,{operation:'dispatch',id})});}
       catch(e){return problem(errorCode(e),409);}
     }
     if(request.method!=='POST')return problem('METHOD_NOT_ALLOWED',405);
@@ -128,7 +131,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal}
         await invoke(t,'freeze',pin,request);return send({view:await invoke(t,'inspect')});
       }
       if(unfrozen||(isStudy?view.studySha256:view.frozenSha256)!==pin)return problem('FROZEN_INPUT_CHANGED',409);
-      if((!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
+      if((isStudy&&action!=='recover'&&view.requestProfile?.amountAdmission==='unavailable')||(!isStudy&&action==='recover')||typeof t.checkout!=='string'||typeof submit!=='function'||!await authorize(request,{operation:'dispatch',id}))return problem('EXECUTION_ADMISSION_UNAVAILABLE',403);
       // Study reservation consumes a slot before submit. Candidate uses an
       // attempt after submit, so a confirmed submission can still be dispatched.
       const canSend=row=>isStudy?row.state==='not-started':['not-started','submitted'].includes(row.state);

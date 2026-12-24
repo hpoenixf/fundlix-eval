@@ -15,7 +15,7 @@ import {
   existsSync,
   readdirSync
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { main as study, schedule } from '../integrations/study.mjs';
@@ -560,4 +560,70 @@ test('existing study budget preview prices only verified usage and keeps unknown
   assert.deepEqual(x.call('budget-preview',policyPath),view);
   assert.deepEqual(readdirSync(x.state,{recursive:true}).sort(),before);
   assert.equal(x.count(),1);assert.equal(x.count('luna'),1);
+});
+
+// New explicit profile: native project config is really frozen, but the
+// amount gate is not faked by a permissive supervisor or a CLI live flag.
+test('bounded Study prepare is identical across CLI and GUI and cannot dispatch before amount admission',async t=>{
+  const x=fixture(t,['terra','luna'],false),profileFile=join(dirname(x.state),'request-profile.json');
+  const profile={schema:'fundlix-study-single-response@1',maxOutputTokens:1024};
+  const put=value=>writeFileSync(profileFile,JSON.stringify(value));
+  put(profile);
+  const preview=()=>x.run(['preview',x.state,x.repo,x.sha,'terra','luna','--request-profile',profileFile]);
+  const initial=preview();assert.equal(initial.planned,60);
+  assert.deepEqual(initial.requestProfile,{...profile,maxModelRequests:1,amountAdmission:'unavailable'});
+  assert.equal(existsSync(x.state),false);
+  put({...profile,maxOutputTokens:0});
+  reject(preview,'INVALID_STUDY_REQUEST_PROFILE');
+  put(profile);
+  let pin,submitted=0;
+  const target={id:'bounded-study',kind:'study',label:'Bounded Study',directory:x.state,checkout:x.repo,commit:x.sha,roles:['terra','luna'],requestProfileFile:profileFile};
+  const handler=operatorHandler({targets:[target],authorize:()=>true,submit:()=>{submitted++;return true;},
+    recordStudyPin:receipt=>{pin=receipt.studySha256;return true;}});
+  let mount;const server=createServer((req,res)=>mount(req,res));server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const origin='http://127.0.0.1:'+server.address().port,url=origin+'/operator/api/targets/bounded-study';
+  mount=nodeOperator(handler,{origin});
+  const get=async()=>{const r=await fetch(url);assert.equal(r.status,200);return r.json();};
+  const post=(action,pin)=>fetch(url,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action,pin})});
+  const guiPreview=await get();assert.deepEqual(guiPreview.view,initial);assert.equal(guiPreview.dispatchAvailable,false);
+  put({...profile,maxOutputTokens:2048});
+  assert.equal((await post('freeze',initial.requestSha256)).status,409);
+  assert.equal(existsSync(x.state),false);
+  put(profile);
+  const frozen=await post('freeze',initial.requestSha256);assert.equal(frozen.status,200,await frozen.clone().text());
+  const gui=await get();assert.equal(gui.view.studySha256,pin);assert.equal(gui.dispatchAvailable,false);
+  assert.deepEqual(gui.view,x.run(['inspect',x.state,pin]));
+  const lock=JSON.parse(readFileSync(join(x.state,'study.json')));
+  assert.equal(lock.controls.schema,'fundlix-study@2');assert.deepEqual(lock.controls.requestProfile,profile);
+  for(const role of ['terra','luna']){
+    const {config}=JSON.parse(readFileSync(join(x.state,role,'project.json')));
+    assert.equal(config.gateway.maxOutputTokens,1024);
+    assert.deepEqual(config.limits,{model:1,maxRounds:1,tool:1,maxTools:1});
+  }
+  const before=readdirSync(x.state,{recursive:true}).sort();
+  assert.equal((await post('first',pin)).status,403);
+  reject(()=>x.run(['first',x.state,pin,x.repo,'--live'],true),'ORDINARY_ADMISSION_REQUIRED');
+  assert.equal(submitted,0);assert.equal(x.count(),0);assert.equal(x.count('luna'),0);
+  assert.deepEqual(readdirSync(x.state,{recursive:true}).sort(),before);
+  assert.ok(gui.view.slots.every(row=>row.state==='not-started'));
+  const page=new Map();
+  class Element {children=[];dataset={};value='';textContent='';hidden=false;disabled=false;
+    append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+    add(option){if(!this.value)this.value=option.value;}}
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  const globals=Object.fromEntries(['document','window','Option','fetch'].map(name=>[name,Object.getOwnPropertyDescriptor(globalThis,name)]));
+  const install=(name,value)=>Object.defineProperty(globalThis,name,{value,configurable:true,writable:true});
+  let pagehide;
+  install('document',{getElementById:field,createElement:()=>new Element()});
+  install('window',{addEventListener:(event,fn)=>{if(event==='pagehide')pagehide=fn;}});
+  install('Option',class{constructor(label,value){this.label=label;this.value=value;}});
+  install('fetch',(input,init={})=>typeof input==='string'&&input.startsWith('./')?
+    globals.fetch.value(new URL(input,origin+'/operator/'),init):globals.fetch.value(input,init));
+  t.after(()=>{pagehide?.();for(const [key,descriptor] of Object.entries(globals))if(descriptor===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,descriptor);});
+  await import('../workbench/operator/app.mjs?bounded-prepare');
+  assert.equal(field('execute-controls').hidden,true);
+  assert.match(field('execution').textContent,/每题最多 1 次模型请求、1024 个输出 Token/);
+  assert.match(field('execution').textContent,/金额准入尚未接入/);
+  assert.equal(x.count(),0);
 });

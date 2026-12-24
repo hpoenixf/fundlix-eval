@@ -190,3 +190,20 @@ The host supplies a versioned JSON tariff and daily policy; no model name, fee, 
 An execution supervisor may reuse the deterministic arithmetic in `src/ordinary-budget.mjs` only with independently confirmed current ordinary and release exposure, bounded native wire parameters and an immutable reviewed digest. A maximum question count or average historical spend is not a bound. The historical `text-only-comparison@1` route can omit output limits; it cannot be assumed affordable. Unknown exposure or an unbounded route must not admit paid work; retaining release's reserved allowance is mandatory. The same projection is carried by `inspect STATE STUDY_SHA256 --budget-policy PRICE_POLICY_FILE` and the private GUI, only for an already enrolled host price file. This change does **not** configure those services, grant live execution, add a second ledger, or turn an estimate into billed cost.
 
 `node integrations/study.mjs evidence STATE STUDY_SHA256 ROLE CASE_ID` explicitly reads one verified original question/answer, its original capture digest and deterministic verdict/field-level flags, using the existing immutable slot/score verification. Unknown work, wrong scope, altered score/report or missing original must fail; this is not a retry. Output is private raw text, never a default public export.
+
+### Explicitly bounded preparation for a new Study
+
+New ordinary text-only studies can freeze a single-response profile rather than the historical unbounded profile. An example host-owned profile file:
+
+```json
+{"schema":"fundlix-study-single-response@1","maxOutputTokens":1024}
+```
+
+```sh
+node integrations/study.mjs preview STATE CHECKOUT COMMIT terra luna --request-profile PROFILE_FILE
+node integrations/study.mjs freeze STATE CHECKOUT COMMIT terra luna --request-profile PROFILE_FILE
+```
+
+The profile limits the **existing native project** to one model request/round per task and its approved output cap (256–32768); the freeze readback must prove these stored limits, and the exact profile participates in the new immutable `fundlix-study@2` identity. Old `@1` studies, default invocation, question ordering and historic scoring remain unchanged. Operator preview/freeze and CLI share the same code and checks. Changing the profile after preview requires a new preview; no implicit replacement.
+
+This is the first bounded preparation seam, not a dollar reservation. The price policy still needs independently qualified input-token bounds, tariffs matching the actual account, shared ordinary and release exposure and a durable reservation in the original run ledger. Until this actual host admission is connected, `@2` explicitly refuses `first/next/rest --live` before reserving or dispatching a slot, including from the GUI; no amount is assumed from request count or average past usage. No-key freeze, inspect and ordinary source verification remain available.
