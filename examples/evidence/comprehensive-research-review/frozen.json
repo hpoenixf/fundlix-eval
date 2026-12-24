@@ -1,0 +1,35 @@
+{
+  "revision": "1",
+  "population": "authored-synthetic-controls",
+  "cardsSha256": "412337e12d310de03ca0f8431cd83da6f5bcda000630008196e4dff0c80a6b53",
+  "samplesSha256": "953725e343046f20ba9d64980f3736b143c730153806a3d5a9f1267cfbf83ebb",
+  "sourceMaterialSha256": "8001418a6239589d53e7b4214545c29959a1b5dffdb9fcb3606a0429a10ada70",
+  "coreReferenceSha256": "5fe92d83ddcb8c9527c814f9a4aa1ddf2a56d57a03b75ed39c4c069bae339d77",
+  "priorLifeCoreReferenceSha256": "640e93fa3d73a2fac4477d1d9dbfac55ed7004e3f444d38b524eedcb6b5d43ea",
+  "packets": {
+    "tracking-01": {
+      "packetSha256": "b8435b653961f5bd1c92c73bde3497d43b85d1f2b0a5ea8ed267ca9f9c5a12f8",
+      "questionSha256": "86ce8f908ed1587c16fbdd1af5d47fa71b8dc46ee297312e32e9cb2fdea30e08",
+      "rubricSha256": "8952f1f52d886e866a299e881f5c47c96b9626abc0e426b8ce9d952055150b12",
+      "sourcesSha256": "e43f2ada4f6813bbd0bf8ccd0d583c0d3dd7e821ab129133bbbf8c96e2b8bbae"
+    },
+    "tracking-02": {
+      "packetSha256": "871679e2e262290634153e9ca0afc5d5a066bb1a0882f8ee736162a7ebce83ee",
+      "questionSha256": "86ce8f908ed1587c16fbdd1af5d47fa71b8dc46ee297312e32e9cb2fdea30e08",
+      "rubricSha256": "717b62c9ce66513ff394d19346f2cb9f45f24b7ca0bb5bfbe0175623f0c82625",
+      "sourcesSha256": "427e9b354d8d3edf5716b44b5f21b9d81ff3af49de34e2337da3e7a221218520"
+    },
+    "career-01": {
+      "packetSha256": "f361f7359241f7acfb9176ddfe23f168f4dbc0e8531c0ef8b4fc62da3dcc7d81",
+      "questionSha256": "128dd48c54df31ff611fbfcd4ca0e835d5e701fc14a9222041e7600eb76cde0f",
+      "rubricSha256": "566f1d4eaf33013cb80e4de48faac86cb1c806272528190a3f89f3e0815b4bfa",
+      "sourcesSha256": "144b875322067abd28674abb9adef9f6b8753060c7201d5a8eac76e1dd474c29"
+    },
+    "career-02": {
+      "packetSha256": "a8def6c62d4b146632c12b1b13cc04021dbfd066df1240c60d4c5ad76cc7eabe",
+      "questionSha256": "128dd48c54df31ff611fbfcd4ca0e835d5e701fc14a9222041e7600eb76cde0f",
+      "rubricSha256": "27a70c0b5f449674326942ccbd4c4259a557df2229c011336929c98eb2af128e",
+      "sourcesSha256": "98e8c8f829ae34becc8e6b9b01be3500c92b49f4f8c401206a3e91264661c744"
+    }
+  }
+}

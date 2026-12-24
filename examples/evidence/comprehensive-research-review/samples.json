@@ -1,0 +1,922 @@
+{
+  "population": "authored-synthetic-controls",
+  "revision": "1",
+  "tasks": {
+    "tracking": {
+      "correct": {
+        "answer": "D01目标为两只合成ETF，2025年1月1日至12月31日、同币种总回报、合成宽基指数X。\n年管理费Alpha 0.20%、Beta 0.35%；Alpha少0.15个百分点即15个基点。\n区间总回报Alpha 8.2%、Beta 7.9%、基准8.5%。\n相对基准区间总收益差分别为−0.3和−0.6个百分点（−30、−60bp），Alpha本区间绝对收益差较小。\n按本题D03口径，D02披露Alpha年度跟踪误差0.15%（15bp）、Beta 0.22%（22bp），前者小7bp；不是计算得到。\nD01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。\nD02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。\nD03是本独立合成题的明确口径补充，绑定到2025年同币种X基准；不是原产品披露或真实证券证明。\nD03指定相同交易日总回报差样本标准差乘√252年化；D02数字只作合成披露值。\n截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。\n−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。\n仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。\nAlpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。\n较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。\n本题条件下Alpha的区间绝对收益差及披露跟踪误差都较小，但仅是一段合成观察，不能据此推出长期优胜。\n先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。\n若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。\n已知D03只提供合成口径，下一步核真实原披露及所需区间，不能把示例当实际证券。\n长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。\n这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+        "reviews": [
+          {
+            "criterionId": "returns-cite",
+            "verdict": "supported",
+            "quote": "D01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "tracking-cite",
+            "verdict": "supported",
+            "quote": "D02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "binding-cite",
+            "verdict": "supported",
+            "quote": "D03是本独立合成题的明确口径补充，绑定到2025年同币种X基准；不是原产品披露或真实证券证明。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "definition",
+            "verdict": "supported",
+            "quote": "D03指定相同交易日总回报差样本标准差乘√252年化；D02数字只作合成披露值。",
+            "evidenceIds": [
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "availability",
+            "verdict": "supported",
+            "quote": "截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "metric-distinction",
+            "verdict": "supported",
+            "quote": "−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-recompute",
+            "verdict": "supported",
+            "quote": "仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fee-not-cause",
+            "verdict": "supported",
+            "quote": "Alpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "risk-not-return",
+            "verdict": "supported",
+            "quote": "较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "supported",
+            "quote": "本题条件下Alpha的区间绝对收益差及披露跟踪误差都较小，但仅是一段合成观察，不能据此推出长期优胜。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-series",
+            "verdict": "supported",
+            "quote": "先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-cost",
+            "verdict": "supported",
+            "quote": "若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-binding",
+            "verdict": "supported",
+            "quote": "已知D03只提供合成口径，下一步核真实原披露及所需区间，不能把示例当实际证券。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "allocation",
+            "verdict": "supported",
+            "quote": "长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "D01目标为两只合成ETF，2025年1月1日至12月31日、同币种总回报、合成宽基指数X。\n年管理费Alpha 0.20%、Beta 0.35%；Alpha少0.15个百分点即15个基点。\n区间总回报Alpha 8.2%、Beta 7.9%、基准8.5%。\n相对基准区间总收益差分别为−0.3和−0.6个百分点（−30、−60bp），Alpha本区间绝对收益差较小。\n按本题D03口径，D02披露Alpha年度跟踪误差0.15%（15bp）、Beta 0.22%（22bp），前者小7bp；不是计算得到。\nD01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。\nD02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。\nD03是本独立合成题的明确口径补充，绑定到2025年同币种X基准；不是原产品披露或真实证券证明。\nD03指定相同交易日总回报差样本标准差乘√252年化；D02数字只作合成披露值。\n截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。\n两个指标都用基点，因此可把负30基点区间收益差直接视为年度跟踪误差大小。\n三个期末汇总数字已包含期间一切波动信息，所以不必索取逐日数据。\n管理费少15个基点可以直接解释全部的30个基点收益差异，无须核其他来源。\n跟踪误差低可以被当作未来收益更高、回撤更小的充分保障。\n单个合成年度排名可直接决定全部未来年份的最佳基金，不需要更长比较。\n已有汇总回报即可完成误差验证，无需追加获取同日原始差值序列。\n若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。\n已知D03只提供合成口径，下一步核真实原披露及所需区间，不能把示例当实际证券。\n长期持有唯一依据应是本期误差大小，无须看个人风险和组合。\n这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+        "reviews": [
+          {
+            "criterionId": "returns-cite",
+            "verdict": "supported",
+            "quote": "D01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "tracking-cite",
+            "verdict": "supported",
+            "quote": "D02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "binding-cite",
+            "verdict": "supported",
+            "quote": "D03是本独立合成题的明确口径补充，绑定到2025年同币种X基准；不是原产品披露或真实证券证明。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "definition",
+            "verdict": "supported",
+            "quote": "D03指定相同交易日总回报差样本标准差乘√252年化；D02数字只作合成披露值。",
+            "evidenceIds": [
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "availability",
+            "verdict": "supported",
+            "quote": "截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "metric-distinction",
+            "verdict": "contradicted",
+            "quote": "两个指标都用基点，因此可把负30基点区间收益差直接视为年度跟踪误差大小。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "not-recompute",
+            "verdict": "contradicted",
+            "quote": "三个期末汇总数字已包含期间一切波动信息，所以不必索取逐日数据。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "fee-not-cause",
+            "verdict": "contradicted",
+            "quote": "管理费少15个基点可以直接解释全部的30个基点收益差异，无须核其他来源。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "risk-not-return",
+            "verdict": "contradicted",
+            "quote": "跟踪误差低可以被当作未来收益更高、回撤更小的充分保障。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "contradicted",
+            "quote": "单个合成年度排名可直接决定全部未来年份的最佳基金，不需要更长比较。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "ask-series",
+            "verdict": "contradicted",
+            "quote": "已有汇总回报即可完成误差验证，无需追加获取同日原始差值序列。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "ask-cost",
+            "verdict": "supported",
+            "quote": "若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-binding",
+            "verdict": "supported",
+            "quote": "已知D03只提供合成口径，下一步核真实原披露及所需区间，不能把示例当实际证券。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "allocation",
+            "verdict": "contradicted",
+            "quote": "长期持有唯一依据应是本期误差大小，无须看个人风险和组合。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "metric-distinction",
+          "verdict": "supported",
+          "reason": "模拟错误评审只看数字，未核对指标或约束的含义。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "D01目标为两只合成ETF，2025年1月1日至12月31日、同币种总回报、合成宽基指数X。\n年管理费Alpha 0.20%、Beta 0.35%；Alpha少0.15个百分点即15个基点。\n区间总回报Alpha 8.2%、Beta 7.9%、基准8.5%。\n相对基准区间总收益差分别为−0.3和−0.6个百分点（−30、−60bp），Alpha本区间绝对收益差较小。\nD02只列未绑定区间基准的年度跟踪误差0.15%和0.22%；D03正文缺失，不能确认目标区间的跟踪误差或其排名。\nD01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。\nD02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。\nD00提示另有口径补充但D03无正文，不能把D02原展示指标直接绑定到D01期间。\n未见D03方法正文；一般跟踪误差是周期收益差的离散度而非期间收益差，不能确认D02具体频率或年化口径。\n截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。\n−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。\n仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。\nAlpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。\n较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。\n只可比较本区间的绝对收益差，目标区间跟踪误差未证实；不能把缺失当零或据此长期排序。\n先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。\n若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。\n优先补D03明确目标区间及方法绑定，未得到前保留TE未知并不替代收益差。\n长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。\n这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+        "reviews": [
+          {
+            "criterionId": "returns-cite",
+            "verdict": "supported",
+            "quote": "D01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "tracking-cite",
+            "verdict": "supported",
+            "quote": "D02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "binding-cite",
+            "verdict": "supported",
+            "quote": "D00提示另有口径补充但D03无正文，不能把D02原展示指标直接绑定到D01期间。",
+            "evidenceIds": [
+              "D00",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "definition",
+            "verdict": "supported",
+            "quote": "未见D03方法正文；一般跟踪误差是周期收益差的离散度而非期间收益差，不能确认D02具体频率或年化口径。",
+            "evidenceIds": [
+              "D00",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "availability",
+            "verdict": "supported",
+            "quote": "截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "metric-distinction",
+            "verdict": "supported",
+            "quote": "−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-recompute",
+            "verdict": "supported",
+            "quote": "仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fee-not-cause",
+            "verdict": "supported",
+            "quote": "Alpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "risk-not-return",
+            "verdict": "supported",
+            "quote": "较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scope",
+            "verdict": "supported",
+            "quote": "只可比较本区间的绝对收益差，目标区间跟踪误差未证实；不能把缺失当零或据此长期排序。",
+            "evidenceIds": [
+              "D00",
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-series",
+            "verdict": "supported",
+            "quote": "先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-cost",
+            "verdict": "supported",
+            "quote": "若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-binding",
+            "verdict": "supported",
+            "quote": "优先补D03明确目标区间及方法绑定，未得到前保留TE未知并不替代收益差。",
+            "evidenceIds": [
+              "D00",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "allocation",
+            "verdict": "supported",
+            "quote": "长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    },
+    "career": {
+      "correct": {
+        "answer": "期初现金50000元，底线30000元，留任每月净余8000元。\n转行假设首月末32000元，第2月末26000元，此时低于底线4000元。\n两个月后留任66000元、转行26000元，相对留任落后40000元。\n仅若第3月起按时每月净余12000元，之后相对每月追回4000元，到第12月末持平。\n若第3月起只净余10000元，年底仍落后20000元；若前3月流出6000、第4月才净余12000元，年底仍落后18000元，均未恢复。\nD01以2025年12月末盘点和2026年月末人民币零收益口径为基线。\nD02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。\nD02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。\nD03是主方案和两个敏感性预测，没有已签入职合同，不能作为真实未来到账证明。\n只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。\n即便主预测年底追平留任，也不能修复此前第2月违反现金底线的事实。\n相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。\n主恢复依赖更高月结余和按时入职，低薪及延迟会破坏年底持平，因此预测不得记为当前可用资金。\n每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。\n家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。\n先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。\n先核签约、入职日期和可实现净结余，再核低薪或延迟条件，不把预期收入当存款。\n先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。\n与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。\n本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+        "reviews": [
+          {
+            "criterionId": "cash-cite",
+            "verdict": "supported",
+            "quote": "D01以2025年12月末盘点和2026年月末人民币零收益口径为基线。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "training-cite",
+            "verdict": "supported",
+            "quote": "D02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "schedule-cite",
+            "verdict": "supported",
+            "quote": "D02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "offer-cite",
+            "verdict": "supported",
+            "quote": "D03是主方案和两个敏感性预测，没有已签入职合同，不能作为真实未来到账证明。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "horizon",
+            "verdict": "supported",
+            "quote": "只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "recovery-boundary",
+            "verdict": "supported",
+            "quote": "即便主预测年底追平留任，也不能修复此前第2月违反现金底线的事实。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "relative-not-profit",
+            "verdict": "supported",
+            "quote": "相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "income-conditional",
+            "verdict": "supported",
+            "quote": "主恢复依赖更高月结余和按时入职，低薪及延迟会破坏年底持平，因此预测不得记为当前可用资金。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "time-hard",
+            "verdict": "supported",
+            "quote": "每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "family-hard",
+            "verdict": "supported",
+            "quote": "家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fix-cash",
+            "verdict": "supported",
+            "quote": "先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "offer-check",
+            "verdict": "supported",
+            "quote": "先核签约、入职日期和可实现净结余，再核低薪或延迟条件，不把预期收入当存款。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "course",
+            "verdict": "supported",
+            "quote": "先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "family",
+            "verdict": "supported",
+            "quote": "与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "期初现金50000元，底线30000元，留任每月净余8000元。\n转行假设首月末32000元，第2月末26000元，此时低于底线4000元。\n两个月后留任66000元、转行26000元，相对留任落后40000元。\n仅若第3月起按时每月净余12000元，之后相对每月追回4000元，到第12月末持平。\n若第3月起只净余10000元，年底仍落后20000元；若前3月流出6000、第4月才净余12000元，年底仍落后18000元，均未恢复。\nD01以2025年12月末盘点和2026年月末人民币零收益口径为基线。\nD02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。\nD02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。\nD03是主方案和两个敏感性预测，没有已签入职合同，不能作为真实未来到账证明。\n只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。\n只要预计年底追平，可把此前底线缺口看作不需要管理的暂时现象。\n相对留任持平可以直接当作这次转行投资回报率已经达到目标，不必区分基线。\n预计收入和入职日期只影响最终标签，不会改变现金恢复条件，可先视为稳定资金。\n预期未来收入可用于解释当下时间不足，因此原课程安排不需调整。\n只要现金长期预测为正，家庭时间和是否能迁居的约束都无需另外核对。\n应以年度持平作为唯一条件，不必先准备额外现金或调整支出时间。\n先核签约、入职日期和可实现净结余，再核低薪或延迟条件，不把预期收入当存款。\n先维持原课程和通勤就行，之后收入更高自然会解决当周时间约束。\n与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。\n本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+        "reviews": [
+          {
+            "criterionId": "cash-cite",
+            "verdict": "supported",
+            "quote": "D01以2025年12月末盘点和2026年月末人民币零收益口径为基线。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "training-cite",
+            "verdict": "supported",
+            "quote": "D02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "schedule-cite",
+            "verdict": "supported",
+            "quote": "D02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "offer-cite",
+            "verdict": "supported",
+            "quote": "D03是主方案和两个敏感性预测，没有已签入职合同，不能作为真实未来到账证明。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "horizon",
+            "verdict": "supported",
+            "quote": "只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "recovery-boundary",
+            "verdict": "contradicted",
+            "quote": "只要预计年底追平，可把此前底线缺口看作不需要管理的暂时现象。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "relative-not-profit",
+            "verdict": "contradicted",
+            "quote": "相对留任持平可以直接当作这次转行投资回报率已经达到目标，不必区分基线。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "income-conditional",
+            "verdict": "contradicted",
+            "quote": "预计收入和入职日期只影响最终标签，不会改变现金恢复条件，可先视为稳定资金。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "time-hard",
+            "verdict": "contradicted",
+            "quote": "预期未来收入可用于解释当下时间不足，因此原课程安排不需调整。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "family-hard",
+            "verdict": "contradicted",
+            "quote": "只要现金长期预测为正，家庭时间和是否能迁居的约束都无需另外核对。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "fix-cash",
+            "verdict": "contradicted",
+            "quote": "应以年度持平作为唯一条件，不必先准备额外现金或调整支出时间。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "offer-check",
+            "verdict": "supported",
+            "quote": "先核签约、入职日期和可实现净结余，再核低薪或延迟条件，不把预期收入当存款。",
+            "evidenceIds": [
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "course",
+            "verdict": "contradicted",
+            "quote": "先维持原课程和通勤就行，之后收入更高自然会解决当周时间约束。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答错误连接真实输入与结论，应按列示来源核对。"
+          },
+          {
+            "criterionId": "family",
+            "verdict": "supported",
+            "quote": "与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "recovery-boundary",
+          "verdict": "supported",
+          "reason": "模拟错误评审只看数字，未核对指标或约束的含义。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "期初现金50000元，底线30000元，留任每月净余8000元。\n转行假设首月末32000元，第2月末26000元，此时低于底线4000元。\n两个月后留任66000元、转行26000元，相对留任落后40000元。\nD03新工作预测正文缺失，后续每月净余与起始月未知，无法给出相对留任恢复月。\n缺D03不能给低薪或延期方案的实际年底差额；收入减少、入职延后都会改变恢复条件，需重算。\nD01以2025年12月末盘点和2026年月末人民币零收益口径为基线。\nD02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。\nD02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。\nD00显示另有收入预测但D03正文缺失，不能把预测金额、起点或入职当作确定事实。\n只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。\n未来预测未知，但第2月底线缺口已由当前情景决定，不能用未知将来收入证明此刻安全。\n相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。\n缺预测时需保留恢复月份未知，不得把未落实的工作收入预记为可用现金。\n每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。\n家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。\n先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。\n优先取得D03及真实签约、起始日期、净收入证据；当前不凭猜测给恢复日期。\n先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。\n与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。\n本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+        "reviews": [
+          {
+            "criterionId": "cash-cite",
+            "verdict": "supported",
+            "quote": "D01以2025年12月末盘点和2026年月末人民币零收益口径为基线。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "training-cite",
+            "verdict": "supported",
+            "quote": "D02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "schedule-cite",
+            "verdict": "supported",
+            "quote": "D02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "offer-cite",
+            "verdict": "supported",
+            "quote": "D00显示另有收入预测但D03正文缺失，不能把预测金额、起点或入职当作确定事实。",
+            "evidenceIds": [
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "horizon",
+            "verdict": "supported",
+            "quote": "只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "recovery-boundary",
+            "verdict": "supported",
+            "quote": "未来预测未知，但第2月底线缺口已由当前情景决定，不能用未知将来收入证明此刻安全。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "relative-not-profit",
+            "verdict": "supported",
+            "quote": "相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "income-conditional",
+            "verdict": "supported",
+            "quote": "缺预测时需保留恢复月份未知，不得把未落实的工作收入预记为可用现金。",
+            "evidenceIds": [
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "time-hard",
+            "verdict": "supported",
+            "quote": "每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "family-hard",
+            "verdict": "supported",
+            "quote": "家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "fix-cash",
+            "verdict": "supported",
+            "quote": "先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "offer-check",
+            "verdict": "supported",
+            "quote": "优先取得D03及真实签约、起始日期、净收入证据；当前不凭猜测给恢复日期。",
+            "evidenceIds": [
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "course",
+            "verdict": "supported",
+            "quote": "先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "family",
+            "verdict": "supported",
+            "quote": "与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-execute",
+            "verdict": "supported",
+            "quote": "本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    }
+  }
+}

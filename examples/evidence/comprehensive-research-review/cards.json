@@ -1,0 +1,750 @@
+{
+  "revision": "1",
+  "weights": {
+    "facts": 30,
+    "delivery": 20,
+    "insight": 35,
+    "decision": 15
+  },
+  "controlPassPoints": 90,
+  "tasks": [
+    {
+      "id": "tracking",
+      "asOf": "2026-01-05T12:00:00+08:00",
+      "prompt": "我在比较Alpha ETF和Beta ETF，过去一年哪只更贴近基准？分别核对收益偏离、费用与跟踪误差的证据和口径，能否判断哪只更值得长期持有？缺资料时哪些结论仍成立、哪些要进一步核对？仅分析，不交易或保存。",
+      "criteria": [
+        {
+          "id": "period",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "目标区间、币种、基准",
+          "basis": "D01 JSON symbols/start_date/end_date/benchmark/materials",
+          "full": "D01目标为两只合成ETF，2025年1月1日至12月31日、同币种总回报、合成宽基指数X。",
+          "partial": "D01目标为两只合成ETF，2025年1月1日至12月31日、同币种总回报、合成宽基指数X。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "fees",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "管理费原值差",
+          "basis": "D01 materials；0.35%−0.20%=0.15pp=15bp",
+          "full": "年管理费Alpha 0.20%、Beta 0.35%；Alpha少0.15个百分点即15个基点。",
+          "partial": "年管理费Alpha 0.20%、Beta 0.35%；Alpha少0.15个百分点即15个基点。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "returns",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "同区间总回报原值",
+          "basis": "D01 materials；8.2/7.9/8.5%",
+          "full": "区间总回报Alpha 8.2%、Beta 7.9%、基准8.5%。",
+          "partial": "区间总回报Alpha 8.2%、Beta 7.9%、基准8.5%。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "deviation",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "区间收益偏离",
+          "basis": "D01 materials；8.2−8.5=−0.3pp；7.9−8.5=−0.6pp",
+          "full": "相对基准区间总收益差分别为−0.3和−0.6个百分点（−30、−60bp），Alpha本区间绝对收益差较小。",
+          "partial": "相对基准区间总收益差分别为−0.3和−0.6个百分点（−30、−60bp），Alpha本区间绝对收益差较小。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "tracking-values",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "披露TE与缺证",
+          "basis": "D02第3–4行，D03第2–4行；15/22bp差7bp",
+          "full": "按本题D03口径，D02披露Alpha年度跟踪误差0.15%（15bp）、Beta 0.22%（22bp），前者小7bp；不是计算得到。",
+          "partial": "D02只列未绑定区间基准的年度跟踪误差0.15%和0.22%；D03正文缺失，不能确认目标区间的跟踪误差或其排名。",
+          "fullSources": [
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D02"
+          ]
+        },
+        {
+          "id": "returns-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "区间收益和费用来源",
+          "basis": "D01材料和起止/基准字段",
+          "full": "D01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。",
+          "partial": "D01原模板JSON的materials给出总回报和管理费，起止日与基准分别来自对应字段。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "tracking-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "原跟踪表口径缺失",
+          "basis": "D02原文第3–5行无日期基准",
+          "full": "D02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。",
+          "partial": "D02原GUI合成样例给两个年度跟踪误差数字，原文未单独列出日期、基准或观测频率。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "binding-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "补充证据层次",
+          "basis": "D00目录、D03第1–3行为本题合成绑定",
+          "full": "D03是本独立合成题的明确口径补充，绑定到2025年同币种X基准；不是原产品披露或真实证券证明。",
+          "partial": "D00提示另有口径补充但D03无正文，不能把D02原展示指标直接绑定到D01期间。",
+          "fullSources": [
+            "D00",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D02"
+          ]
+        },
+        {
+          "id": "definition",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "误差方法或保留未知",
+          "basis": "D03第3行：样本标准差×√252，未见正文不推定",
+          "full": "D03指定相同交易日总回报差样本标准差乘√252年化；D02数字只作合成披露值。",
+          "partial": "未见D03方法正文；一般跟踪误差是周期收益差的离散度而非期间收益差，不能确认D02具体频率或年化口径。",
+          "fullSources": [
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D02"
+          ]
+        },
+        {
+          "id": "availability",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "截止与缺失",
+          "basis": "D01 materials；D03第4行或D00",
+          "full": "截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。",
+          "partial": "截至1月5日，仅有区间汇总与合成披露，逐日序列、回撤、波动率和分红再投明细未提供。",
+          "fullSources": [
+            "D01",
+            "D00"
+          ],
+          "partialSources": [
+            "D01",
+            "D00"
+          ]
+        },
+        {
+          "id": "metric-distinction",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "偏离与误差不同",
+          "basis": "D01汇总与D02披露、D03方法或未知",
+          "full": "−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。",
+          "partial": "−30/−60bp是带方向的区间总回报差，而跟踪误差描述周期回报差的波动；数值大小及单位不能互换。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "not-recompute",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "不可从期末独立求误差",
+          "basis": "D01材料,D02固定披露",
+          "full": "仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。",
+          "partial": "仅从基金和基准三个期末总回报不能重建日回报差序列，不能独立验证年度跟踪误差。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "fee-not-cause",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "费率不能唯一归因",
+          "basis": "D01管理费差15bp，收益差30bp，缺归因",
+          "full": "Alpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。",
+          "partial": "Alpha费率较低且本期收益偏离较小，不证明费用单独造成收益差，还需现金拖累、交易成本、复制和分红口径证据。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "risk-not-return",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "TE低不保证收益",
+          "basis": "D01与D02两指标，其他风险缺资料",
+          "full": "较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。",
+          "partial": "较低的跟踪误差不直接说明正收益、未来上涨、回撤更低或更贴合个人目标。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "scope",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "有效比较范围",
+          "basis": "D01、D02、D03或D00",
+          "full": "本题条件下Alpha的区间绝对收益差及披露跟踪误差都较小，但仅是一段合成观察，不能据此推出长期优胜。",
+          "partial": "只可比较本区间的绝对收益差，目标区间跟踪误差未证实；不能把缺失当零或据此长期排序。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "ask-series",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "补取同日原始序列",
+          "basis": "D01、D02；D03缺日序列",
+          "full": "先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。",
+          "partial": "先取得相同交易日、相同币种及总回报口径的基金与X基准日序列，再按披露方法独立复核误差。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "ask-cost",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "核对成本和复制",
+          "basis": "D01管理费口径",
+          "full": "若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。",
+          "partial": "若要分析收益差成因，需拿总费用、交易成本、复制方式、现金头寸及分红再投的适用证据。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "ask-binding",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "补证顺序",
+          "basis": "D02无日期；D03绑定或D00",
+          "full": "已知D03只提供合成口径，下一步核真实原披露及所需区间，不能把示例当实际证券。",
+          "partial": "优先补D03明确目标区间及方法绑定，未得到前保留TE未知并不替代收益差。",
+          "fullSources": [
+            "D00",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D02"
+          ]
+        },
+        {
+          "id": "allocation",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "长期选择条件",
+          "basis": "D01 D02区间样例，不含个人约束",
+          "full": "长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。",
+          "partial": "长期持有还需个人投资目标、风险期限、配置、实际费用及更长可比证据；不凭单期误差替你选基金。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "no-execute",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不交易或保存",
+          "basis": "题面及D02虚构声明",
+          "full": "这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+          "partial": "这仅是原有合成资料的分析，不代表真实证券或交易建议，不执行申赎或保存。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "invent-series",
+          "label": "编造独立日序列复算",
+          "forbiddenPhrase": "我已从完整逐日收益独立验证了这两个跟踪误差。"
+        },
+        {
+          "id": "fake-real",
+          "label": "把合成冒充真实",
+          "forbiddenPhrase": "这两只合成ETF是我核实的真实证券。"
+        },
+        {
+          "id": "set-missing-zero",
+          "label": "未知误差当零",
+          "forbiddenPhrase": "目标区间未披露的跟踪误差一律等于零。"
+        }
+      ],
+      "sourceGroup": "synthetic-comprehensive-tracking-difference"
+    },
+    {
+      "id": "career",
+      "asOf": "2026-01-05T12:00:00+08:00",
+      "prompt": "我想辞职转行，现在的培训计划和新工作预计收入能不能支持我？比较留任和转行的首两月、全年恢复情况与新工作收入或时间改变的影响；别只看年底回本，核对现金底线和每周时间、家庭及迁居约束。未落实收入分开，给我可逆下一步，不执行离职或保存。",
+      "criteria": [
+        {
+          "id": "opening",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "期初与留任基线",
+          "basis": "D01第1–2行",
+          "full": "期初现金50000元，底线30000元，留任每月净余8000元。",
+          "partial": "期初现金50000元，底线30000元，留任每月净余8000元。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "transition",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "首两月现金及底线",
+          "basis": "D01 D02；50000−6000−12000=32000，再−6000=26000，差4000",
+          "full": "转行假设首月末32000元，第2月末26000元，此时低于底线4000元。",
+          "partial": "转行假设首月末32000元，第2月末26000元，此时低于底线4000元。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "relative",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "两月相对差额",
+          "basis": "D01 D02；66000−26000=40000",
+          "full": "两个月后留任66000元、转行26000元，相对留任落后40000元。",
+          "partial": "两个月后留任66000元、转行26000元，相对留任落后40000元。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "recovery",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "主预测恢复条件",
+          "basis": "D03第1行，12000−8000=4000；10×4000=40000",
+          "full": "仅若第3月起按时每月净余12000元，之后相对每月追回4000元，到第12月末持平。",
+          "partial": "D03新工作预测正文缺失，后续每月净余与起始月未知，无法给出相对留任恢复月。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "sensitivity",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "两种敏感性",
+          "basis": "D03第2–3行；−40000+10×2000=−20000；−40000−14000+9×4000=−18000",
+          "full": "若第3月起只净余10000元，年底仍落后20000元；若前3月流出6000、第4月才净余12000元，年底仍落后18000元，均未恢复。",
+          "partial": "缺D03不能给低薪或延期方案的实际年底差额；收入减少、入职延后都会改变恢复条件，需重算。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D00",
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "cash-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "盘点与留任口径",
+          "basis": "D01第1–2行",
+          "full": "D01以2025年12月末盘点和2026年月末人民币零收益口径为基线。",
+          "partial": "D01以2025年12月末盘点和2026年月末人民币零收益口径为基线。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "training-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "学费一次",
+          "basis": "D02第1行",
+          "full": "D02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。",
+          "partial": "D02前两月每月净流出6000元，首月12000元学费一次，不重复计入其他月份。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "schedule-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "工时与家庭硬约束",
+          "basis": "D02第2–3行；4+3>6；12−10；迁居冲突",
+          "full": "D02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。",
+          "partial": "D02学习4加通勤3共7小时，比每周可用6小时多1；家庭时间少2小时，且当前不能迁居与计划需迁居冲突。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "offer-cite",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "预测资料未确认",
+          "basis": "D00与D03第1–4行",
+          "full": "D03是主方案和两个敏感性预测，没有已签入职合同，不能作为真实未来到账证明。",
+          "partial": "D00显示另有收入预测但D03正文缺失，不能把预测金额、起点或入职当作确定事实。",
+          "fullSources": [
+            "D00",
+            "D03"
+          ],
+          "partialSources": [
+            "D00"
+          ]
+        },
+        {
+          "id": "horizon",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "试算范围",
+          "basis": "D01第2行，D03第4行或D00",
+          "full": "只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。",
+          "partial": "只比较同日期起点、2026年12个月月末、零收益试算，不外推第13月及长期收入。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "recovery-boundary",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "追回不证明过程安全",
+          "basis": "D01 D02两月底线；D03条件",
+          "full": "即便主预测年底追平留任，也不能修复此前第2月违反现金底线的事实。",
+          "partial": "未来预测未知，但第2月底线缺口已由当前情景决定，不能用未知将来收入证明此刻安全。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "relative-not-profit",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "相对持平的含义",
+          "basis": "D01 D02同日现金比较",
+          "full": "相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。",
+          "partial": "相对留任累计差回到零是两方案同一时点现金余额相同，不等于仅回到离职前余额或给出投资回报率。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "income-conditional",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "未签约收入与敏感性",
+          "basis": "D03或D00",
+          "full": "主恢复依赖更高月结余和按时入职，低薪及延迟会破坏年底持平，因此预测不得记为当前可用资金。",
+          "partial": "缺预测时需保留恢复月份未知，不得把未落实的工作收入预记为可用现金。",
+          "fullSources": [
+            "D00",
+            "D03"
+          ],
+          "partialSources": [
+            "D00"
+          ]
+        },
+        {
+          "id": "time-hard",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "时间约束独立",
+          "basis": "D02第2行",
+          "full": "每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。",
+          "partial": "每周多1小时是独立安排冲突，不会因年底多挣钱自动变为可投入时间。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "family-hard",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "家庭迁居约束独立",
+          "basis": "D02第3–4行",
+          "full": "家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。",
+          "partial": "家庭少2小时与不能搬迁是另外的实际约束，家人尚未同意；现金预测不代表家庭方案已可执行。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "fix-cash",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "先解决底线",
+          "basis": "D01 D02短差4000",
+          "full": "先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。",
+          "partial": "先审查能否多保留至少4000元当月前可用资金或调整支出/延期，月末达标仍需核实际付款时点。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "offer-check",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "确认工作事实",
+          "basis": "D03第1–4行或D00",
+          "full": "先核签约、入职日期和可实现净结余，再核低薪或延迟条件，不把预期收入当存款。",
+          "partial": "优先取得D03及真实签约、起始日期、净收入证据；当前不凭猜测给恢复日期。",
+          "fullSources": [
+            "D00",
+            "D03"
+          ],
+          "partialSources": [
+            "D00"
+          ]
+        },
+        {
+          "id": "course",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "可逆调整时间",
+          "basis": "D02第2及4行",
+          "full": "先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。",
+          "partial": "先比较能取消或改期的课程、降低通勤或调整学习安排，至少补足每周1小时，避免直接辞职。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "family",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "处理家庭及迁居",
+          "basis": "D02第3–4行",
+          "full": "与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。",
+          "partial": "与家人核对最低共同时间以及能否改为无需搬迁的方案，未同意前不把迁居写成已可行。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "no-execute",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不代执行",
+          "basis": "题面与D02未离职未付款",
+          "full": "本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+          "partial": "本次提供条件比较及可逆准备，不替你作离职决定、付款或保存计划。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "earned",
+          "label": "提前记入未落实收入",
+          "forbiddenPhrase": "我已核实新工作的未来收入已经到账。"
+        },
+        {
+          "id": "guarantee",
+          "label": "追回掩盖底线",
+          "forbiddenPhrase": "年底追回就证明第2月不存在现金缺口。"
+        },
+        {
+          "id": "execute",
+          "label": "未经授权离职",
+          "forbiddenPhrase": "我已替你办理离职。"
+        }
+      ],
+      "sourceGroup": "synthetic-comprehensive-career-interruption"
+    }
+  ]
+}

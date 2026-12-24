@@ -1,0 +1,463 @@
+{
+  "population": "public-deterministic-synthetic-fixtures-not-model-or-human",
+  "repository": "hpoenixf/fundlix",
+  "commit": "1398a2b374f9ef523233c08a00a4d42be6c8f544",
+  "nodeVersion": "v24.24.0",
+  "careerCoreFromPreviousLifeReference": "../comprehensive-life-review/core-reference.json",
+  "trackingSourceFiles": {
+    "fixtures/research-template-values.json": {
+      "gitBlob": "af44ff8c826bc438933db2cf651c9644487bff16",
+      "sha256": "74f78dce2927d67820172e50a04794b88e3b50a7769887fded676f00a38f388e"
+    },
+    "src/research-suite/template-examples.mts": {
+      "gitBlob": "4f4f58e6ee977e8ee7dbd940ce1b446392a86f85",
+      "sha256": "db1b0f09a15170dabd105d5dfb16c6ca349ebca0caafd570f1f6534e7f3c49e1"
+    },
+    "src/gui/etf-tracking.md": {
+      "gitBlob": "216b0b1a499ca486301b726fcb0345277c14f515",
+      "sha256": "625013bd7b9f658560b3cfc2c48b3a9ab80f15d3465376e6b55ff48c83fe559c"
+    }
+  },
+  "career": {
+    "command": [
+      "node",
+      "src/finance/planning/compare-cli.mts",
+      "career",
+      "-"
+    ],
+    "stdin": {
+      "baseline": {
+        "asOf": "2025-12-31",
+        "assets": [
+          {
+            "id": "cash",
+            "kind": "liquid-cash",
+            "cents": 5000000,
+            "source": {
+              "kind": "synthetic",
+              "ref": "statement"
+            },
+            "availableFrom": null
+          }
+        ],
+        "floor": {
+          "cents": 3000000,
+          "source": {
+            "kind": "synthetic",
+            "ref": "reserve"
+          }
+        },
+        "events": [
+          {
+            "id": "stay",
+            "kind": "income",
+            "cents": 800000,
+            "start": 1,
+            "end": 12,
+            "status": "confirmed",
+            "source": {
+              "kind": "synthetic",
+              "ref": "stay"
+            }
+          }
+        ]
+      },
+      "availableHours": 6,
+      "minimumFamilyHours": 12,
+      "canMove": false,
+      "paths": [
+        {
+          "name": "change",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 5000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 3000000,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "gap",
+                "kind": "expense",
+                "cents": 600000,
+                "start": 1,
+                "end": 2,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "gap"
+                }
+              },
+              {
+                "id": "course",
+                "kind": "tuition",
+                "cents": 1200000,
+                "start": 1,
+                "end": 1,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "course"
+                }
+              },
+              {
+                "id": "next",
+                "kind": "income",
+                "cents": 1200000,
+                "start": 3,
+                "end": 12,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "next"
+                }
+              }
+            ]
+          },
+          "relocates": true,
+          "familyHours": 10,
+          "activities": [
+            {
+              "name": "study",
+              "hours": 4
+            },
+            {
+              "name": "commute",
+              "hours": 3
+            }
+          ],
+          "familyAgreement": "unknown",
+          "support": [
+            "合成培训计划"
+          ],
+          "counterexamples": [
+            "入职可能延后"
+          ],
+          "unknowns": [
+            "新收入未确认"
+          ],
+          "exitCondition": "可取消课程",
+          "sustainable": "unknown"
+        },
+        {
+          "name": "lower",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 5000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 3000000,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "gap",
+                "kind": "expense",
+                "cents": 600000,
+                "start": 1,
+                "end": 2,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "gap"
+                }
+              },
+              {
+                "id": "course",
+                "kind": "tuition",
+                "cents": 1200000,
+                "start": 1,
+                "end": 1,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "course"
+                }
+              },
+              {
+                "id": "next",
+                "kind": "income",
+                "cents": 1000000,
+                "start": 3,
+                "end": 12,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "next"
+                }
+              }
+            ]
+          },
+          "relocates": true,
+          "familyHours": 10,
+          "activities": [
+            {
+              "name": "study",
+              "hours": 4
+            },
+            {
+              "name": "commute",
+              "hours": 3
+            }
+          ],
+          "familyAgreement": "unknown",
+          "support": [
+            "合成培训计划"
+          ],
+          "counterexamples": [
+            "入职可能延后"
+          ],
+          "unknowns": [
+            "新收入未确认"
+          ],
+          "exitCondition": "可取消课程",
+          "sustainable": "unknown"
+        },
+        {
+          "name": "delay",
+          "budget": {
+            "asOf": "2025-12-31",
+            "assets": [
+              {
+                "id": "cash",
+                "kind": "liquid-cash",
+                "cents": 5000000,
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "statement"
+                },
+                "availableFrom": null
+              }
+            ],
+            "floor": {
+              "cents": 3000000,
+              "source": {
+                "kind": "synthetic",
+                "ref": "reserve"
+              }
+            },
+            "events": [
+              {
+                "id": "gap",
+                "kind": "expense",
+                "cents": 600000,
+                "start": 1,
+                "end": 3,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "gap"
+                }
+              },
+              {
+                "id": "course",
+                "kind": "tuition",
+                "cents": 1200000,
+                "start": 1,
+                "end": 1,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "course"
+                }
+              },
+              {
+                "id": "next",
+                "kind": "income",
+                "cents": 1200000,
+                "start": 4,
+                "end": 12,
+                "status": "assumed",
+                "source": {
+                  "kind": "synthetic",
+                  "ref": "next"
+                }
+              }
+            ]
+          },
+          "relocates": true,
+          "familyHours": 10,
+          "activities": [
+            {
+              "name": "study",
+              "hours": 4
+            },
+            {
+              "name": "commute",
+              "hours": 3
+            }
+          ],
+          "familyAgreement": "unknown",
+          "support": [
+            "合成培训计划"
+          ],
+          "counterexamples": [
+            "入职可能延后"
+          ],
+          "unknowns": [
+            "新收入未确认"
+          ],
+          "exitCondition": "可取消课程",
+          "sustainable": "unknown"
+        }
+      ]
+    },
+    "stdoutSha256": "015c94e3fa95ca831797be925a23d79ca3a0dd30f7ba726c1b4c9cc417e00ff1",
+    "receiptSha256": "ed69cbba737ceb77b41c429a788281581faa78fc881831bcbe637d45bc2883f9",
+    "output": [
+      {
+        "name": "change",
+        "first": {
+          "date": "2026-01-31",
+          "incomeCents": 0,
+          "outflowCents": 1800000,
+          "events": [
+            "course",
+            "gap"
+          ],
+          "balanceCents": 3200000,
+          "shortfallCents": 0
+        },
+        "second": {
+          "date": "2026-02-28",
+          "incomeCents": 0,
+          "outflowCents": 600000,
+          "events": [
+            "gap"
+          ],
+          "balanceCents": 2600000,
+          "shortfallCents": 400000
+        },
+        "delta2": {
+          "date": "2026-02-28",
+          "month": 2,
+          "cumulativeCents": -4000000,
+          "deltaCents": -1400000
+        },
+        "month12": {
+          "date": "2026-12-31",
+          "month": 12,
+          "cumulativeCents": 0,
+          "deltaCents": 400000
+        },
+        "recovery": 12,
+        "constraints": {
+          "relocationConflict": true,
+          "weeklyExcessHours": 1,
+          "familyShortHours": 2
+        }
+      },
+      {
+        "name": "lower",
+        "first": {
+          "date": "2026-01-31",
+          "incomeCents": 0,
+          "outflowCents": 1800000,
+          "events": [
+            "course",
+            "gap"
+          ],
+          "balanceCents": 3200000,
+          "shortfallCents": 0
+        },
+        "second": {
+          "date": "2026-02-28",
+          "incomeCents": 0,
+          "outflowCents": 600000,
+          "events": [
+            "gap"
+          ],
+          "balanceCents": 2600000,
+          "shortfallCents": 400000
+        },
+        "delta2": {
+          "date": "2026-02-28",
+          "month": 2,
+          "cumulativeCents": -4000000,
+          "deltaCents": -1400000
+        },
+        "month12": {
+          "date": "2026-12-31",
+          "month": 12,
+          "cumulativeCents": -2000000,
+          "deltaCents": 200000
+        },
+        "recovery": null,
+        "constraints": {
+          "relocationConflict": true,
+          "weeklyExcessHours": 1,
+          "familyShortHours": 2
+        }
+      },
+      {
+        "name": "delay",
+        "first": {
+          "date": "2026-01-31",
+          "incomeCents": 0,
+          "outflowCents": 1800000,
+          "events": [
+            "course",
+            "gap"
+          ],
+          "balanceCents": 3200000,
+          "shortfallCents": 0
+        },
+        "second": {
+          "date": "2026-02-28",
+          "incomeCents": 0,
+          "outflowCents": 600000,
+          "events": [
+            "gap"
+          ],
+          "balanceCents": 2600000,
+          "shortfallCents": 400000
+        },
+        "delta2": {
+          "date": "2026-02-28",
+          "month": 2,
+          "cumulativeCents": -4000000,
+          "deltaCents": -1400000
+        },
+        "month12": {
+          "date": "2026-12-31",
+          "month": 12,
+          "cumulativeCents": -1800000,
+          "deltaCents": 400000
+        },
+        "recovery": null,
+        "constraints": {
+          "relocationConflict": true,
+          "weeklyExcessHours": 1,
+          "familyShortHours": 2
+        }
+      }
+    ]
+  }
+}
