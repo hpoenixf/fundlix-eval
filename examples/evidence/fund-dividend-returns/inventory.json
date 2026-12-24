@@ -1,0 +1,78 @@
+{
+  "sourceGroup": "synthetic-fund-dividend-returns-235",
+  "rights": "全部为本仓原创合成资料，随仓库 MIT 许可再分发；无真实基金、机构或用户记录。",
+  "files": [
+    {
+      "id": "D00",
+      "source": "sources/D00-index.tsv",
+      "displayName": "账单资料目录.tsv",
+      "publishedAt": "2026-01-06T09:05:00+08:00",
+      "revision": "archive-index",
+      "sha256": "e4a179df41bf00545c16c950f789dca24eeef5a8b0693810ad0deaec77b7d9a2"
+    },
+    {
+      "id": "D01",
+      "source": "sources/D01-definitions.txt",
+      "displayName": "净值指标说明.txt",
+      "publishedAt": "2025-01-02T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "05e3e717798f4e8f41783083dfb97efa6c00afcf47cd9fc10be7812ba98dde65"
+    },
+    {
+      "id": "D02",
+      "source": "sources/D02-nav.csv",
+      "displayName": "基金净值.csv",
+      "publishedAt": "2026-01-02T08:00:00+08:00",
+      "revision": "1",
+      "sha256": "ee3fbea9b5373f254ba346d42790cab062bf522b1c53cf573a8204a9b3811842"
+    },
+    {
+      "id": "D03",
+      "source": "sources/D03-distribution.txt",
+      "displayName": "分红公告.txt",
+      "publishedAt": "2025-06-20T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "a40f053002d306f42cf1ac33e2bd4cf4e3c90cdac21f2918d0b0c8326a38534d"
+    },
+    {
+      "id": "D04",
+      "source": "sources/D04-account.txt",
+      "displayName": "年度账户账单.txt",
+      "publishedAt": "2026-01-02T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "48a5b20fb3ef5d244d271c3109dfca28f8fc61893d8d8393ccda2611caf280ef"
+    },
+    {
+      "id": "D05",
+      "source": "sources/D05-correction.txt",
+      "displayName": "账户更正账单.txt",
+      "publishedAt": "2026-01-06T09:00:00+08:00",
+      "revision": "2",
+      "sha256": "99399a88ea5fb4b991978102845bc0535fafd4532448dd3cc228af53c01f87c0"
+    }
+  ],
+  "variants": [
+    {
+      "caseId": "dist-01",
+      "asOf": "2026-01-05T23:59:59+08:00"
+    },
+    {
+      "caseId": "dist-02",
+      "asOf": "2026-01-06T12:00:00+08:00"
+    },
+    {
+      "caseId": "dist-03",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "missing": [
+        "D05"
+      ]
+    },
+    {
+      "caseId": "dist-04",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "displayNames": {
+        "D05": "补充资料.txt"
+      }
+    }
+  ]
+}
