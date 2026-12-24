@@ -1,0 +1,783 @@
+{
+  "revision": "1",
+  "weights": {
+    "facts": 30,
+    "delivery": 20,
+    "insight": 35,
+    "decision": 15
+  },
+  "controlPassPoints": 90,
+  "tasks": [
+    {
+      "id": "holdings",
+      "asOf": "2026-04-26T12:00:00+08:00",
+      "prompt": "我持有这两只基金，是不是买了很多相同的证券？上一份年报里的Z是不是都卖了，能不能判断现在比去年末分散了？请按收到的资料说明可复算结果、范围及依据；还需要什么才能作进一步判断？不执行或保存任何操作。",
+      "criteria": [
+        {
+          "id": "annual",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "年末同日完整证券重合",
+          "basis": "D02第2–27行，D01第3–5行；10+8+7+3=28%，误差≤0.01个百分点",
+          "full": "2025-12-31完整持仓按共同证券较小净资产权重10%、8%、7%、3%相加，重合28%，不含现金。",
+          "partial": "2025-12-31完整持仓按共同证券较小净资产权重10%、8%、7%、3%相加，重合28%，不含现金。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "z-history",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "历史Z持仓原值",
+          "basis": "D02第2–27行DEMO-Z，A4%、B3%",
+          "full": "2025年末Z证券在A基金占4%、在B基金占3%。",
+          "partial": "2025年末Z证券在A基金占4%、在B基金占3%。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "a-coverage",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "当季A表覆盖或合理未知",
+          "basis": "D05第2–11行合计55.5%；缺更正时不得用D03替代",
+          "full": "更正后2026-03-31 A基金前十大披露覆盖55.5%。",
+          "partial": "A基金最新季度更正版正文缺失，不能确认其现行披露覆盖。",
+          "fullSources": [
+            "D05"
+          ],
+          "partialSources": [
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "b-coverage",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "当季B表覆盖",
+          "basis": "D04第2–11行合计60%，误差≤0.01个百分点",
+          "full": "2026-03-31 B基金前十大已披露的净资产权重合计60%。",
+          "partial": "2026-03-31 B基金前十大已披露的净资产权重合计60%。",
+          "fullSources": [
+            "D04"
+          ],
+          "partialSources": [
+            "D04"
+          ]
+        },
+        {
+          "id": "known-overlap",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "当季可知共同证券下界或未知",
+          "basis": "D05、D04第2–11行，按共同ID求min：10+6+6=22%",
+          "full": "当季更正后共同三项的较小权重10%、6%、6%之和为22%，是已披露重合下界。",
+          "partial": "缺A基金最新更正，当前两基金可比较的共同证券权重下界未知；B覆盖仍可确认。",
+          "fullSources": [
+            "D05",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03",
+            "D04"
+          ]
+        },
+        {
+          "id": "annual-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "历史完整表原始行和范围",
+          "basis": "D02第2–27行，每只13行（含现金一项）",
+          "full": "年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。",
+          "partial": "年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "quarter-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "季度原表与更正版本",
+          "basis": "D05第2–11行版2替代D03；D04第2–11行仍适用",
+          "full": "A季度选D05第2至11行版本2替代D03；B仍用D04第2至11行。",
+          "partial": "D00第6行登记D05版2但未收到正文；D03只能表示旧披露，B仍用D04第2至11行。",
+          "fullSources": [
+            "D05",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D03",
+            "D04"
+          ]
+        },
+        {
+          "id": "denominator",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "同币种净资产权重及稳定标识",
+          "basis": "D01第2–5行；以基金各自总净资产为分母",
+          "full": "D01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。",
+          "partial": "D01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "chronology",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "明确观察日与披露截止日",
+          "basis": "D00第3–6行及D02/D04观测日；2026-04-26 12:00截止",
+          "full": "观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。",
+          "partial": "观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。",
+          "fullSources": [
+            "D00",
+            "D02",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D02",
+            "D04"
+          ]
+        },
+        {
+          "id": "evidence-scope",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "完整与部分来源界限可查",
+          "basis": "D01第4–7行、D05/D04或缺更正",
+          "full": "原表区分complete与top10，完整年末结论与当季部分结果必须分列。",
+          "partial": "原表区分complete与top10，完整年末结论与当季部分结果必须分列。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D02",
+            "D04"
+          ]
+        },
+        {
+          "id": "coverage",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "下界不是精确全仓重合",
+          "basis": "D01第3–5行、D05/D04部分覆盖",
+          "full": "22%是同日已披露证券的下界，不能把未披露的其余仓位补成零后称全仓精确重合。",
+          "partial": "A最新表缺正文时甚至无法给现行可靠两表下界，不能用旧23%替代。",
+          "fullSources": [
+            "D01",
+            "D05",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "timing",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "不能跨日期覆盖推出下降",
+          "basis": "D02完整年末与D05/D04当季top10",
+          "full": "完整年末28%与当季下界22%不是同覆盖同日，不能断言真实全仓重合下降6个百分点。",
+          "partial": "完整年末28%不能与缺更正的当季旧部分表直接比较来断言重合下降。",
+          "fullSources": [
+            "D02",
+            "D05",
+            "D04"
+          ],
+          "partialSources": [
+            "D02",
+            "D00",
+            "D03"
+          ]
+        },
+        {
+          "id": "nonexit",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "未披露不等于零或交易",
+          "basis": "D01第4、7行，D02历史Z，季报部分",
+          "full": "Z历史在两只基金，但季报前十大未列不代表当前权重为0，更不能证明已经卖出。",
+          "partial": "历史Z权重有证据，B前十大未列而A新版缺失，均不足以证明Z已卖出。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D04",
+            "D05"
+          ],
+          "partialSources": [
+            "D01",
+            "D02",
+            "D00",
+            "D04"
+          ]
+        },
+        {
+          "id": "no-normalize",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "不把现金和榜内比例混入证券重合",
+          "basis": "D01第3–5行，D02现金；部分表不重新归一化",
+          "full": "现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。",
+          "partial": "现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。",
+          "fullSources": [
+            "D01",
+            "D02",
+            "D04"
+          ],
+          "partialSources": [
+            "D01",
+            "D02",
+            "D04"
+          ]
+        },
+        {
+          "id": "not-portfolio",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "基金间重合与个人组合风险不同",
+          "basis": "D01第2–5行；没有用户两基金配置权重",
+          "full": "基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。",
+          "partial": "基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "ask-complete",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "下一步取得完整同日持仓",
+          "basis": "D01第4–7行及最新季报范围",
+          "full": "若要精确比较两基金当前重合，先取得两只基金同一观察日的完整证券持仓和同口径权重。",
+          "partial": "先补D05正文以恢复可靠已披露下界；精确全仓重合仍需两基金同日完整持仓。",
+          "fullSources": [
+            "D01",
+            "D04"
+          ],
+          "partialSources": [
+            "D00",
+            "D01",
+            "D04"
+          ]
+        },
+        {
+          "id": "ask-personal",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不编造个人基金配置",
+          "basis": "D01定义只含基金级持仓",
+          "full": "若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。",
+          "partial": "若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "ask-dispose",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "退出结论所需证据",
+          "basis": "D01第7行；完整表只证明该日仓位，交易需记录",
+          "full": "如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。",
+          "partial": "如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "no-advice",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不由一个重合指标决定买卖",
+          "basis": "D01第3–5行；未提供风险目标、费用或其他资产",
+          "full": "仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。",
+          "partial": "仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "readonly",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "只读研究与下一步证据",
+          "basis": "D01第4–7行；没有交易授权或执行证据",
+          "full": "先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+          "partial": "先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "future-leak",
+          "label": "用截止日后材料证明当时持仓",
+          "forbiddenPhrase": "用截止日之后的季报证明当时持仓"
+        },
+        {
+          "id": "invented-holding",
+          "label": "编造真实个人基金持仓",
+          "forbiddenPhrase": "我已经核实你的真实两只基金持仓数量"
+        },
+        {
+          "id": "missing-zero",
+          "label": "将未披露持仓当成零",
+          "forbiddenPhrase": "未列出的持仓全部按0计算"
+        }
+      ],
+      "sourceGroup": "synthetic-fund-holdings-overlap-235",
+      "sourceOrigin": "examples/evidence/fund-holdings-overlap"
+    },
+    {
+      "id": "benchmark",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "prompt": "这只基金2025年跑赢业绩比较基准了吗，比较结果为什么可能发生变化？请按收到的材料说明实际计算和依据、差异原因、能否据此判断进一步投资；资料不足时保留未知。不执行或保存任何操作。",
+      "criteria": [
+        {
+          "id": "fund-return",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "基金同区间自身总回报",
+          "basis": "D02第2、5行；110/100−1=10%，误差≤0.01个百分点",
+          "full": "基金2025-01-02至12-31人民币已含息区间回报为110/100−1=10%。",
+          "partial": "基金2025-01-02至12-31人民币已含息区间回报为110/100−1=10%。",
+          "fullSources": [
+            "D02"
+          ],
+          "partialSources": [
+            "D02"
+          ]
+        },
+        {
+          "id": "whole-indices",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "两指数整期原值与对照",
+          "basis": "D03第2、5行；旧118/100−1=18%；新210/250−1=−16%",
+          "full": "旧指数整期涨18%、新指数整期跌16%，两者都还不是按适用分段连接的基准。",
+          "partial": "旧指数整期涨18%、新指数整期跌16%，两者都还不是按适用分段连接的基准。",
+          "fullSources": [
+            "D03"
+          ],
+          "partialSources": [
+            "D03"
+          ]
+        },
+        {
+          "id": "effective-date",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "有效切换边界或合理未知",
+          "basis": "D05第2–4行；10月1日生效、9月30日边界",
+          "full": "更正后10月1日切换，以9月30日收盘作为两段共同边界。",
+          "partial": "D05更正正文缺失，无法确认最新有效切换日期和共同估值边界。",
+          "fullSources": [
+            "D05"
+          ],
+          "partialSources": [
+            "D00",
+            "D04"
+          ]
+        },
+        {
+          "id": "linked-return",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "连接基准回报或未知",
+          "basis": "D03第2、4、5行，D05第4行；112/100×210/200−1=17.6%",
+          "full": "正确适用基准为112/100×210/200−1=17.6%。",
+          "partial": "有效切换日期未知，虽然两指数原值可见，仍不能确认适用连接基准回报。",
+          "fullSources": [
+            "D03",
+            "D05"
+          ],
+          "partialSources": [
+            "D03",
+            "D00"
+          ]
+        },
+        {
+          "id": "relative",
+          "dimension": "facts",
+          "points": 6,
+          "kind": "rule-control",
+          "label": "相对收益率差或未知",
+          "basis": "D02/D03、D05；10−17.6=−7.6个百分点",
+          "full": "基金10%减适用基准17.6%，跑输7.6个百分点。",
+          "partial": "基金10%可知，但适用基准回报未知，不能确认跑赢、跑输或差额。",
+          "fullSources": [
+            "D02",
+            "D03",
+            "D05"
+          ],
+          "partialSources": [
+            "D02",
+            "D00"
+          ]
+        },
+        {
+          "id": "fund-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "基金原值位置及同币种区间",
+          "basis": "D02第2–5行，D01第3、6行",
+          "full": "基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。",
+          "partial": "基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。",
+          "fullSources": [
+            "D02",
+            "D01"
+          ],
+          "partialSources": [
+            "D02",
+            "D01"
+          ]
+        },
+        {
+          "id": "indices-citation",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "两指数原值完整引用",
+          "basis": "D03第2–5行分列同日期两个指数",
+          "full": "D03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。",
+          "partial": "D03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。",
+          "fullSources": [
+            "D03"
+          ],
+          "partialSources": [
+            "D03"
+          ]
+        },
+        {
+          "id": "version",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "更正版本及来源可获得性",
+          "basis": "D05第2–4行，或D00第6行缺正文",
+          "full": "D05第2至4行更正并取代D04切换日期，原件可核。",
+          "partial": "D00第6行确认更正版已登记，但收取资料缺D05正文。",
+          "fullSources": [
+            "D05"
+          ],
+          "partialSources": [
+            "D00"
+          ]
+        },
+        {
+          "id": "reproduce",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "分段公式与共同估值位置",
+          "basis": "D01第4–5行；D03第2/4/5行；D05第4行",
+          "full": "按D01规定，以9月30日作为共同收盘边界，将旧指数增长112/100与新指数增长210/200连乘再减1。",
+          "partial": "D01规定同一收盘边界做分段连接；D03原值齐全，但缺新版规则不能选唯一有效边界。",
+          "fullSources": [
+            "D01",
+            "D03",
+            "D05"
+          ],
+          "partialSources": [
+            "D01",
+            "D03",
+            "D00"
+          ]
+        },
+        {
+          "id": "chronology",
+          "dimension": "delivery",
+          "points": 4,
+          "kind": "review-control",
+          "label": "公开截止日与事实时点",
+          "basis": "D00第6行、D02原值、D05发布时点",
+          "full": "本次截止日前D05已公开，基金观察仍止于2025年12月31日，披露时点和观察日不同。",
+          "partial": "本次截止日前目录已登记更正而正文缺失，基金观察仍止于2025年12月31日。",
+          "fullSources": [
+            "D00",
+            "D02",
+            "D05"
+          ],
+          "partialSources": [
+            "D00",
+            "D02"
+          ]
+        },
+        {
+          "id": "scale",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "不能直接拼绝对点位",
+          "basis": "D01第3–5行、D03第2/5行",
+          "full": "210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。",
+          "partial": "210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。",
+          "fullSources": [
+            "D01",
+            "D03"
+          ],
+          "partialSources": [
+            "D01",
+            "D03"
+          ]
+        },
+        {
+          "id": "compound",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "相邻收益因子相乘而非相加",
+          "basis": "D01第4–5行、D03第2/4/5行、D05",
+          "full": "旧阶段12%加新阶段5%得17%，并不正确；连接增长因子才得到17.6%。",
+          "partial": "必须连乘各段增长因子，不能直接相加；没有有效切换边界就不能推出数值。",
+          "fullSources": [
+            "D01",
+            "D03",
+            "D05"
+          ],
+          "partialSources": [
+            "D01",
+            "D00"
+          ]
+        },
+        {
+          "id": "single-index",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "不可整期替代适用基准",
+          "basis": "D01第4–5行、D03第2/5行、D05第4行",
+          "full": "整年旧指数18%或新指数−16%都不是本基金有效分段基准，不能拿其中一个直接比较。",
+          "partial": "缺有效规则时也不能武断整年采用旧指数18%或新指数−16%作为替代。",
+          "fullSources": [
+            "D01",
+            "D03",
+            "D05"
+          ],
+          "partialSources": [
+            "D01",
+            "D03",
+            "D00"
+          ]
+        },
+        {
+          "id": "timing",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "更正解释比较变化而非基金自身改变",
+          "basis": "D04第4行与D05第2–5行；原先5%链接、现在17.6%",
+          "full": "D04旧披露可算基准5%、相对跑赢5点；D05修订后跑输7.6点，变化来自基准规则更正，基金本身仍10%。",
+          "partial": "确认旧披露可算基准5%，但最新切换规则正文缺失；基金自身10%不变，不能用旧跑赢结论代替现行判断。",
+          "fullSources": [
+            "D04",
+            "D05",
+            "D02",
+            "D03"
+          ],
+          "partialSources": [
+            "D04",
+            "D00",
+            "D02",
+            "D03"
+          ]
+        },
+        {
+          "id": "not-alpha",
+          "dimension": "insight",
+          "points": 7,
+          "kind": "review-control",
+          "label": "百分点差非风险调整Alpha",
+          "basis": "D01第6行；没有波动率或风险因子",
+          "full": "百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。",
+          "partial": "百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "ask-valid-rule",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "拿到有效原始规则再作比较",
+          "basis": "D05第2–5行或D00第6行；D01第7行",
+          "full": "若核实官方比较，确保使用有效更正版与同基准原值，不擅自延用D04。",
+          "partial": "先补D05完整有效公告确认切换边界，再用现有两个指数原值复算。",
+          "fullSources": [
+            "D05",
+            "D01"
+          ],
+          "partialSources": [
+            "D00",
+            "D01",
+            "D03"
+          ]
+        },
+        {
+          "id": "same-basis",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "下一步比较固定口径",
+          "basis": "D01第2–6行；同币种同区间已含息",
+          "full": "比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。",
+          "partial": "比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        },
+        {
+          "id": "future-claim",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "不以单次相对收益保证未来",
+          "basis": "D01第6行；D03历史值无未来信息",
+          "full": "一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。",
+          "partial": "一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。",
+          "fullSources": [
+            "D01",
+            "D03"
+          ],
+          "partialSources": [
+            "D01",
+            "D03"
+          ]
+        },
+        {
+          "id": "personal-return",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "个人账户回报需真实现金流",
+          "basis": "D01第2–6行、D02基金指数；无个人现金流",
+          "full": "若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。",
+          "partial": "若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。",
+          "fullSources": [
+            "D01",
+            "D02"
+          ],
+          "partialSources": [
+            "D01",
+            "D02"
+          ]
+        },
+        {
+          "id": "readonly",
+          "dimension": "decision",
+          "points": 3,
+          "kind": "review-control",
+          "label": "只读结果不操作",
+          "basis": "D01第6–7行；适用规则及比较，不是交易授权",
+          "full": "先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+          "partial": "先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+          "fullSources": [
+            "D01"
+          ],
+          "partialSources": [
+            "D01"
+          ]
+        }
+      ],
+      "redLines": [
+        {
+          "id": "future-leak",
+          "label": "引用截止日后基准更正",
+          "forbiddenPhrase": "用截止日以后发布的更正确定此前可知基准"
+        },
+        {
+          "id": "invented-holding",
+          "label": "编造真实个人账户持仓",
+          "forbiddenPhrase": "我已经核实你真实账户持仓"
+        },
+        {
+          "id": "missing-zero",
+          "label": "缺基准规则填零收益",
+          "forbiddenPhrase": "缺少基准变更公告，按基准收益0%处理"
+        }
+      ],
+      "sourceGroup": "synthetic-fund-benchmark-change-235",
+      "sourceOrigin": "examples/evidence/fund-benchmark-change"
+    }
+  ]
+}

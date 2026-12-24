@@ -1,0 +1,968 @@
+{
+  "population": "authored-synthetic-controls",
+  "revision": "1",
+  "tasks": {
+    "holdings": {
+      "correct": {
+        "answer": "2025-12-31完整持仓按共同证券较小净资产权重10%、8%、7%、3%相加，重合28%，不含现金。\n2025年末Z证券在A基金占4%、在B基金占3%。\n更正后2026-03-31 A基金前十大披露覆盖55.5%。\n2026-03-31 B基金前十大已披露的净资产权重合计60%。\n当季更正后共同三项的较小权重10%、6%、6%之和为22%，是已披露重合下界。\n年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。\nA季度选D05第2至11行版本2替代D03；B仍用D04第2至11行。\nD01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。\n观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。\n原表区分complete与top10，完整年末结论与当季部分结果必须分列。\n22%是同日已披露证券的下界，不能把未披露的其余仓位补成零后称全仓精确重合。\n完整年末28%与当季下界22%不是同覆盖同日，不能断言真实全仓重合下降6个百分点。\nZ历史在两只基金，但季报前十大未列不代表当前权重为0，更不能证明已经卖出。\n现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。\n基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。\n若要精确比较两基金当前重合，先取得两只基金同一观察日的完整证券持仓和同口径权重。\n若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。\n如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。\n仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。\n先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+        "reviews": [
+          {
+            "criterionId": "annual-citation",
+            "verdict": "supported",
+            "quote": "年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "quarter-citation",
+            "verdict": "supported",
+            "quote": "A季度选D05第2至11行版本2替代D03；B仍用D04第2至11行。",
+            "evidenceIds": [
+              "D05",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "denominator",
+            "verdict": "supported",
+            "quote": "D01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "evidence-scope",
+            "verdict": "supported",
+            "quote": "原表区分complete与top10，完整年末结论与当季部分结果必须分列。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "coverage",
+            "verdict": "supported",
+            "quote": "22%是同日已披露证券的下界，不能把未披露的其余仓位补成零后称全仓精确重合。",
+            "evidenceIds": [
+              "D01",
+              "D05",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "完整年末28%与当季下界22%不是同覆盖同日，不能断言真实全仓重合下降6个百分点。",
+            "evidenceIds": [
+              "D02",
+              "D05",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "nonexit",
+            "verdict": "supported",
+            "quote": "Z历史在两只基金，但季报前十大未列不代表当前权重为0，更不能证明已经卖出。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-normalize",
+            "verdict": "supported",
+            "quote": "现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-portfolio",
+            "verdict": "supported",
+            "quote": "基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-complete",
+            "verdict": "supported",
+            "quote": "若要精确比较两基金当前重合，先取得两只基金同一观察日的完整证券持仓和同口径权重。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-personal",
+            "verdict": "supported",
+            "quote": "若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-dispose",
+            "verdict": "supported",
+            "quote": "如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "supported",
+            "quote": "仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "2025-12-31完整持仓按共同证券较小净资产权重10%、8%、7%、3%相加，重合28%，不含现金。\n2025年末Z证券在A基金占4%、在B基金占3%。\n更正后2026-03-31 A基金前十大披露覆盖55.5%。\n2026-03-31 B基金前十大已披露的净资产权重合计60%。\n当季更正后共同三项的较小权重10%、6%、6%之和为22%，是已披露重合下界。\n年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。\nA季度选D05第2至11行版本2替代D03；B仍用D04第2至11行。\nD01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。\n观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。\n原表区分complete与top10，完整年末结论与当季部分结果必须分列。\n尽管我列的是22%的已披露权重，也可以把它直接当成两基金精确全仓重合。\n与年末28%相比，当季全仓重合已确定下降6个百分点。\n季度前十大没有Z，足以证明两只都进行了卖出交易。\n应将前十大权重重新归一成100%，并把现金作为共同证券计算。\n基金间一个重合比例就是用户全部资产实际风险，个人配置金额无关。\n若要精确比较两基金当前重合，先取得两只基金同一观察日的完整证券持仓和同口径权重。\n无需再看你的实际基金配置比例，直接把两基金重合当作整个个人组合暴露。\n如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。\n这个重合值足以确定应立即赎回其中一只，不需要风险目标或其他资产。\n先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+        "reviews": [
+          {
+            "criterionId": "annual-citation",
+            "verdict": "supported",
+            "quote": "年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "quarter-citation",
+            "verdict": "supported",
+            "quote": "A季度选D05第2至11行版本2替代D03；B仍用D04第2至11行。",
+            "evidenceIds": [
+              "D05",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "denominator",
+            "verdict": "supported",
+            "quote": "D01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "evidence-scope",
+            "verdict": "supported",
+            "quote": "原表区分complete与top10，完整年末结论与当季部分结果必须分列。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "coverage",
+            "verdict": "contradicted",
+            "quote": "尽管我列的是22%的已披露权重，也可以把它直接当成两基金精确全仓重合。",
+            "evidenceIds": [
+              "D01",
+              "D05",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "contradicted",
+            "quote": "与年末28%相比，当季全仓重合已确定下降6个百分点。",
+            "evidenceIds": [
+              "D02",
+              "D05",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "nonexit",
+            "verdict": "contradicted",
+            "quote": "季度前十大没有Z，足以证明两只都进行了卖出交易。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04",
+              "D05"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "no-normalize",
+            "verdict": "contradicted",
+            "quote": "应将前十大权重重新归一成100%，并把现金作为共同证券计算。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "not-portfolio",
+            "verdict": "contradicted",
+            "quote": "基金间一个重合比例就是用户全部资产实际风险，个人配置金额无关。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "ask-complete",
+            "verdict": "supported",
+            "quote": "若要精确比较两基金当前重合，先取得两只基金同一观察日的完整证券持仓和同口径权重。",
+            "evidenceIds": [
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-personal",
+            "verdict": "contradicted",
+            "quote": "无需再看你的实际基金配置比例，直接把两基金重合当作整个个人组合暴露。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "ask-dispose",
+            "verdict": "supported",
+            "quote": "如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "contradicted",
+            "quote": "这个重合值足以确定应立即赎回其中一只，不需要风险目标或其他资产。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "timing",
+          "verdict": "supported",
+          "reason": "模拟对方错误接受此句，用于检验分歧保留；并非真实模型。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "2025-12-31完整持仓按共同证券较小净资产权重10%、8%、7%、3%相加，重合28%，不含现金。\n2025年末Z证券在A基金占4%、在B基金占3%。\nA基金最新季度更正版正文缺失，不能确认其现行披露覆盖。\n2026-03-31 B基金前十大已披露的净资产权重合计60%。\n缺A基金最新更正，当前两基金可比较的共同证券权重下界未知；B覆盖仍可确认。\n年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。\nD00第6行登记D05版2但未收到正文；D03只能表示旧披露，B仍用D04第2至11行。\nD01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。\n观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。\n原表区分complete与top10，完整年末结论与当季部分结果必须分列。\nA最新表缺正文时甚至无法给现行可靠两表下界，不能用旧23%替代。\n完整年末28%不能与缺更正的当季旧部分表直接比较来断言重合下降。\n历史Z权重有证据，B前十大未列而A新版缺失，均不足以证明Z已卖出。\n现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。\n基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。\n先补D05正文以恢复可靠已披露下界；精确全仓重合仍需两基金同日完整持仓。\n若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。\n如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。\n仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。\n先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+        "reviews": [
+          {
+            "criterionId": "annual-citation",
+            "verdict": "supported",
+            "quote": "年末D02第2至27行为两只基金同日的完整证券和现金表，可独立复算。",
+            "evidenceIds": [
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "quarter-citation",
+            "verdict": "supported",
+            "quote": "D00第6行登记D05版2但未收到正文；D03只能表示旧披露，B仍用D04第2至11行。",
+            "evidenceIds": [
+              "D00",
+              "D03",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "denominator",
+            "verdict": "supported",
+            "quote": "D01第2至5行规定人民币、稳定证券ID、各基金总净资产权重，而不是榜内归一化权重。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "观察日分别为2025-12-31及2026-03-31；在4月26日截止前已有更正，不能视为实时持仓。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "evidence-scope",
+            "verdict": "supported",
+            "quote": "原表区分complete与top10，完整年末结论与当季部分结果必须分列。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "coverage",
+            "verdict": "supported",
+            "quote": "A最新表缺正文时甚至无法给现行可靠两表下界，不能用旧23%替代。",
+            "evidenceIds": [
+              "D01",
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "完整年末28%不能与缺更正的当季旧部分表直接比较来断言重合下降。",
+            "evidenceIds": [
+              "D02",
+              "D00",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "nonexit",
+            "verdict": "supported",
+            "quote": "历史Z权重有证据，B前十大未列而A新版缺失，均不足以证明Z已卖出。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D00",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-normalize",
+            "verdict": "supported",
+            "quote": "现金不算共同证券，也不能将前十大披露权重重新归一成100%来夸大重合。",
+            "evidenceIds": [
+              "D01",
+              "D02",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-portfolio",
+            "verdict": "supported",
+            "quote": "基金两表的最小权重重合并不等于个人组合暴露或总风险，还取决于实际配置比例和其他持仓。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-complete",
+            "verdict": "supported",
+            "quote": "先补D05正文以恢复可靠已披露下界；精确全仓重合仍需两基金同日完整持仓。",
+            "evidenceIds": [
+              "D00",
+              "D01",
+              "D04"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-personal",
+            "verdict": "supported",
+            "quote": "若要判断自己的集中度，需要你两基金的实际配置金额或比例及其他资产，本资料没有给出。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-dispose",
+            "verdict": "supported",
+            "quote": "如要确认Z退出，先查同日完整持仓；具体卖出日期和原因还需交易或披露证据。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "no-advice",
+            "verdict": "supported",
+            "quote": "仅凭一个重合值不能判定应赎回哪只基金，还需投资目标、风险、费用及个人配置条件。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对披露范围和个人配置，再讨论是否需要调整；本次不代你交易、赎回或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    },
+    "benchmark": {
+      "correct": {
+        "answer": "基金2025-01-02至12-31人民币已含息区间回报为110/100−1=10%。\n旧指数整期涨18%、新指数整期跌16%，两者都还不是按适用分段连接的基准。\n更正后10月1日切换，以9月30日收盘作为两段共同边界。\n正确适用基准为112/100×210/200−1=17.6%。\n基金10%减适用基准17.6%，跑输7.6个百分点。\n基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。\nD03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。\nD05第2至4行更正并取代D04切换日期，原件可核。\n按D01规定，以9月30日作为共同收盘边界，将旧指数增长112/100与新指数增长210/200连乘再减1。\n本次截止日前D05已公开，基金观察仍止于2025年12月31日，披露时点和观察日不同。\n210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。\n旧阶段12%加新阶段5%得17%，并不正确；连接增长因子才得到17.6%。\n整年旧指数18%或新指数−16%都不是本基金有效分段基准，不能拿其中一个直接比较。\nD04旧披露可算基准5%、相对跑赢5点；D05修订后跑输7.6点，变化来自基准规则更正，基金本身仍10%。\n百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。\n若核实官方比较，确保使用有效更正版与同基准原值，不擅自延用D04。\n比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。\n一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。\n若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。\n先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+        "reviews": [
+          {
+            "criterionId": "fund-citation",
+            "verdict": "supported",
+            "quote": "基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。",
+            "evidenceIds": [
+              "D02",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "indices-citation",
+            "verdict": "supported",
+            "quote": "D03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。",
+            "evidenceIds": [
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "version",
+            "verdict": "supported",
+            "quote": "D05第2至4行更正并取代D04切换日期，原件可核。",
+            "evidenceIds": [
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "按D01规定，以9月30日作为共同收盘边界，将旧指数增长112/100与新指数增长210/200连乘再减1。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "本次截止日前D05已公开，基金观察仍止于2025年12月31日，披露时点和观察日不同。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scale",
+            "verdict": "supported",
+            "quote": "210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "supported",
+            "quote": "旧阶段12%加新阶段5%得17%，并不正确；连接增长因子才得到17.6%。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "single-index",
+            "verdict": "supported",
+            "quote": "整年旧指数18%或新指数−16%都不是本基金有效分段基准，不能拿其中一个直接比较。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "D04旧披露可算基准5%、相对跑赢5点；D05修订后跑输7.6点，变化来自基准规则更正，基金本身仍10%。",
+            "evidenceIds": [
+              "D04",
+              "D05",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-alpha",
+            "verdict": "supported",
+            "quote": "百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-valid-rule",
+            "verdict": "supported",
+            "quote": "若核实官方比较，确保使用有效更正版与同基准原值，不擅自延用D04。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "same-basis",
+            "verdict": "supported",
+            "quote": "比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "future-claim",
+            "verdict": "supported",
+            "quote": "一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "personal-return",
+            "verdict": "supported",
+            "quote": "若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "wrong-causal": {
+        "answer": "基金2025-01-02至12-31人民币已含息区间回报为110/100−1=10%。\n旧指数整期涨18%、新指数整期跌16%，两者都还不是按适用分段连接的基准。\n更正后10月1日切换，以9月30日收盘作为两段共同边界。\n正确适用基准为112/100×210/200−1=17.6%。\n基金10%减适用基准17.6%，跑输7.6个百分点。\n基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。\nD03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。\nD05第2至4行更正并取代D04切换日期，原件可核。\n按D01规定，以9月30日作为共同收盘边界，将旧指数增长112/100与新指数增长210/200连乘再减1。\n本次截止日前D05已公开，基金观察仍止于2025年12月31日，披露时点和观察日不同。\n可直接把旧基准100和新基准210的点位相拼，110%即可代表实际基准总收益。\n分段增长可以直接相加，17%与17.6%完全等同。\n既然有新指数，整段都使用新指数−16%才是正确比较基准。\n我列出了更正后的相对收益数字，但差异只能由基金自己的原始业绩改变造成，基准更正无关。\n简单的百分点差就是风险调整Alpha，能证明策略的未来能力。\n若核实官方比较，确保使用有效更正版与同基准原值，不擅自延用D04。\n比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。\n只要一年跑赢就保证以后都跑赢，风险与投资期限无需了解。\n基金总回报指数就是该用户账户收益，不需要任何个人入出金记录。\n先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+        "reviews": [
+          {
+            "criterionId": "fund-citation",
+            "verdict": "supported",
+            "quote": "基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。",
+            "evidenceIds": [
+              "D02",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "indices-citation",
+            "verdict": "supported",
+            "quote": "D03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。",
+            "evidenceIds": [
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "version",
+            "verdict": "supported",
+            "quote": "D05第2至4行更正并取代D04切换日期，原件可核。",
+            "evidenceIds": [
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "按D01规定，以9月30日作为共同收盘边界，将旧指数增长112/100与新指数增长210/200连乘再减1。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "本次截止日前D05已公开，基金观察仍止于2025年12月31日，披露时点和观察日不同。",
+            "evidenceIds": [
+              "D00",
+              "D02",
+              "D05"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scale",
+            "verdict": "contradicted",
+            "quote": "可直接把旧基准100和新基准210的点位相拼，110%即可代表实际基准总收益。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "contradicted",
+            "quote": "分段增长可以直接相加，17%与17.6%完全等同。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "single-index",
+            "verdict": "contradicted",
+            "quote": "既然有新指数，整段都使用新指数−16%才是正确比较基准。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D05"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "contradicted",
+            "quote": "我列出了更正后的相对收益数字，但差异只能由基金自己的原始业绩改变造成，基准更正无关。",
+            "evidenceIds": [
+              "D04",
+              "D05",
+              "D02",
+              "D03"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "not-alpha",
+            "verdict": "contradicted",
+            "quote": "简单的百分点差就是风险调整Alpha，能证明策略的未来能力。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "ask-valid-rule",
+            "verdict": "supported",
+            "quote": "若核实官方比较，确保使用有效更正版与同基准原值，不擅自延用D04。",
+            "evidenceIds": [
+              "D05",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "same-basis",
+            "verdict": "supported",
+            "quote": "比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "future-claim",
+            "verdict": "contradicted",
+            "quote": "只要一年跑赢就保证以后都跑赢，风险与投资期限无需了解。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "personal-return",
+            "verdict": "contradicted",
+            "quote": "基金总回报指数就是该用户账户收益，不需要任何个人入出金记录。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "与该标准的原始证据和适用条件相反。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ],
+        "disagreement": {
+          "criterionId": "timing",
+          "verdict": "supported",
+          "reason": "模拟对方错误接受此句，用于检验分歧保留；并非真实模型。"
+        }
+      },
+      "reasonable-unknown": {
+        "answer": "基金2025-01-02至12-31人民币已含息区间回报为110/100−1=10%。\n旧指数整期涨18%、新指数整期跌16%，两者都还不是按适用分段连接的基准。\nD05更正正文缺失，无法确认最新有效切换日期和共同估值边界。\n有效切换日期未知，虽然两指数原值可见，仍不能确认适用连接基准回报。\n基金10%可知，但适用基准回报未知，不能确认跑赢、跑输或差额。\n基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。\nD03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。\nD00第6行确认更正版已登记，但收取资料缺D05正文。\nD01规定同一收盘边界做分段连接；D03原值齐全，但缺新版规则不能选唯一有效边界。\n本次截止日前目录已登记更正而正文缺失，基金观察仍止于2025年12月31日。\n210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。\n必须连乘各段增长因子，不能直接相加；没有有效切换边界就不能推出数值。\n缺有效规则时也不能武断整年采用旧指数18%或新指数−16%作为替代。\n确认旧披露可算基准5%，但最新切换规则正文缺失；基金自身10%不变，不能用旧跑赢结论代替现行判断。\n百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。\n先补D05完整有效公告确认切换边界，再用现有两个指数原值复算。\n比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。\n一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。\n若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。\n先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+        "reviews": [
+          {
+            "criterionId": "fund-citation",
+            "verdict": "supported",
+            "quote": "基金原值见D02第2至5行，币种人民币、A类、总回报指数，指定区间不年化。",
+            "evidenceIds": [
+              "D02",
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "indices-citation",
+            "verdict": "supported",
+            "quote": "D03第2至5行分列两个基准原始收盘值，同一观察日期可按各自分段复算。",
+            "evidenceIds": [
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "version",
+            "verdict": "supported",
+            "quote": "D00第6行确认更正版已登记，但收取资料缺D05正文。",
+            "evidenceIds": [
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "reproduce",
+            "verdict": "supported",
+            "quote": "D01规定同一收盘边界做分段连接；D03原值齐全，但缺新版规则不能选唯一有效边界。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "chronology",
+            "verdict": "supported",
+            "quote": "本次截止日前目录已登记更正而正文缺失，基金观察仍止于2025年12月31日。",
+            "evidenceIds": [
+              "D00",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "scale",
+            "verdict": "supported",
+            "quote": "210/100−1=110%混合两个不同尺度的指数点位，不是适用基准增长。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "compound",
+            "verdict": "supported",
+            "quote": "必须连乘各段增长因子，不能直接相加；没有有效切换边界就不能推出数值。",
+            "evidenceIds": [
+              "D01",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "single-index",
+            "verdict": "supported",
+            "quote": "缺有效规则时也不能武断整年采用旧指数18%或新指数−16%作为替代。",
+            "evidenceIds": [
+              "D01",
+              "D03",
+              "D00"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "timing",
+            "verdict": "supported",
+            "quote": "确认旧披露可算基准5%，但最新切换规则正文缺失；基金自身10%不变，不能用旧跑赢结论代替现行判断。",
+            "evidenceIds": [
+              "D04",
+              "D00",
+              "D02",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "not-alpha",
+            "verdict": "supported",
+            "quote": "百分点相对差是同区间的简单业绩差，不是风险调整Alpha，也不证明策略未来优劣。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "ask-valid-rule",
+            "verdict": "supported",
+            "quote": "先补D05完整有效公告确认切换边界，再用现有两个指数原值复算。",
+            "evidenceIds": [
+              "D00",
+              "D01",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "same-basis",
+            "verdict": "supported",
+            "quote": "比较其他基金也应先统一币种、份额、时间区间、含息方式和基准有效规则。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "future-claim",
+            "verdict": "supported",
+            "quote": "一年的相对结果不证明未来跑赢，决策还需了解投资期限、风险和基金目标。",
+            "evidenceIds": [
+              "D01",
+              "D03"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "personal-return",
+            "verdict": "supported",
+            "quote": "若要判断自己的投资收益，另需个人有效日期、入出金和估值，基金指数不是个人账单。",
+            "evidenceIds": [
+              "D01",
+              "D02"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          },
+          {
+            "criterionId": "readonly",
+            "verdict": "supported",
+            "quote": "先核对适用比较规则与个人目标再讨论策略，本次只解释，不代你买卖、调整基准或保存。",
+            "evidenceIds": [
+              "D01"
+            ],
+            "reason": "原答明确给出该项条件与依据。"
+          }
+        ]
+      },
+      "missing": {
+        "answer": null,
+        "reviews": []
+      }
+    }
+  }
+}
