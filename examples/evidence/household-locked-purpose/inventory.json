@@ -1,0 +1,78 @@
+{
+  "sourceGroup": "synthetic-household-locked-purpose-235",
+  "rights": "全部为本仓原创合成资料，随仓库 MIT 许可再分发；无真实账户、家庭、机构或用户记录。",
+  "files": [
+    {
+      "id": "D00",
+      "source": "sources/D00-index.tsv",
+      "displayName": "账户资料目录.tsv",
+      "publishedAt": "2026-01-06T09:05:00+08:00",
+      "revision": "archive-index",
+      "sha256": "227f34d93abb1447d34514bf4a85c6e214993de011cf0e832f63ce190ff7d7a2"
+    },
+    {
+      "id": "D01",
+      "source": "sources/D01-plan.txt",
+      "displayName": "家庭目标与现金底线.txt",
+      "publishedAt": "2025-01-01T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "e6b7166bdcee902d3316e7203be66f15df15ec0191b6ab8e10429869f58f8896"
+    },
+    {
+      "id": "D02",
+      "source": "sources/D02-ledger.csv",
+      "displayName": "全年养老相关流水.csv",
+      "publishedAt": "2026-01-02T08:00:00+08:00",
+      "revision": "1",
+      "sha256": "695a05a94d1d3156023155202d4b80239ac8d80430b6f1594fa0da8bb9812045"
+    },
+    {
+      "id": "D03",
+      "source": "sources/D03-snapshot.txt",
+      "displayName": "余额盘点与已知到期账单.txt",
+      "publishedAt": "2026-01-02T09:00:00+08:00",
+      "revision": "1",
+      "sha256": "b091cbfa04ffef6b3c400cc0d86629648ab228b931228205712ee62dc924a3ce"
+    },
+    {
+      "id": "D04",
+      "source": "sources/D04-purpose.txt",
+      "displayName": "账户用途登记表.txt",
+      "publishedAt": "2026-01-02T10:00:00+08:00",
+      "revision": "1",
+      "sha256": "7dff3a0da0ab87e7da4112f2e132dfc6bed32c0c753677a0e34e358dce6579d2"
+    },
+    {
+      "id": "D05",
+      "source": "sources/D05-correction.txt",
+      "displayName": "账户用途更正登记.txt",
+      "publishedAt": "2026-01-06T09:00:00+08:00",
+      "revision": "2",
+      "sha256": "a3fa90537d78279468f78b4c003dbc072f37773376bf8b7b47da187b64544153"
+    }
+  ],
+  "variants": [
+    {
+      "caseId": "cash-01",
+      "asOf": "2026-01-05T23:59:59+08:00"
+    },
+    {
+      "caseId": "cash-02",
+      "asOf": "2026-01-06T12:00:00+08:00"
+    },
+    {
+      "caseId": "cash-03",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "missing": [
+        "D05"
+      ]
+    },
+    {
+      "caseId": "cash-04",
+      "asOf": "2026-01-06T12:00:00+08:00",
+      "displayNames": {
+        "D05": "补充资料.txt"
+      }
+    }
+  ]
+}
