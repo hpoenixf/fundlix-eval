@@ -20,6 +20,9 @@ const phaseNames=['initial','failureReview'];
 const failureKinds=['RULE_RED_LINE','OFFLINE_FAILED','LLM_CONTRADICTED','LLM_UNSUPPORTED'];
 const obligationPath=(ctx,caseId)=>join(ctx.dir,'review-obligation-'+caseId+'.json');
 const registrationPath=(ctx,caseId,phase)=>join(ctx.dir,'review-phase-'+caseId+'-'+phase+'.json');
+const phaseDirectory=(ctx,caseId,phase)=>join(ctx.dir,'review-'+caseId+'-'+phase);
+const validConfig=v=>shape(v,['modelRevision','maxOutputTokens'])&&Number.isSafeInteger(v.maxOutputTokens)&&v.maxOutputTokens>=256&&v.maxOutputTokens<=32768&&
+  liveRoute([{model:v.modelRevision}]).provider==='openai';
 
 async function load(directory){
   const dir=realpathSync(resolve(directory));
@@ -31,8 +34,7 @@ async function load(directory){
   for(const phase of phaseNames){
     const v=policy[phase];
     if(v===null)continue;
-    require(shape(v,['modelRevision','maxOutputTokens'])&&Number.isSafeInteger(v.maxOutputTokens)&&v.maxOutputTokens>=256&&v.maxOutputTokens<=32768&&
-      liveRoute([{model:v.modelRevision}]).provider==='openai','REVIEW_CONFIG');
+    require(validConfig(v),'REVIEW_CONFIG');
   }
   require(shape(captures,['schema','sourceType','items'])&&captures.schema==='fundlix-eval-review-captures@1'&&captures.sourceType===policy.sourceType&&
     Array.isArray(captures.items)&&captures.items.length===book.cases.length,'REVIEW_CAPTURE_SCOPE');
@@ -57,8 +59,8 @@ async function load(directory){
   else require(!readdirSync(dir).some(name=>/^review-(?:.*-(initial|failureReview)|obligation-.*\.json|phase-.*\.json)$/.test(name)),'REVIEW_WORKFLOW_SEAL_MISSING');
   return {dir,book,report,policy,cases,bindings,workflowSha256,configSha256:p.sha256,seal,sealPath,sealed};
 }
-function phaseInput(ctx,caseId,phase){
-  const c=ctx.cases.get(caseId),{capture,answer}=ctx.bindings.get(caseId),cfg=ctx.policy[phase];
+function phaseInput(ctx,caseId,phase,cfg=ctx.policy[phase]){
+  const c=ctx.cases.get(caseId),{capture,answer}=ctx.bindings.get(caseId);
   require(answer!==null,'REVIEW_ORIGINAL_MISSING');
   require(cfg!==null,'REVIEW_MODEL_UNAVAILABLE');
   const itemId='case-review',criterionId='case-review';
@@ -77,7 +79,7 @@ function phaseInput(ctx,caseId,phase){
   bindInputs(plan,hash(bytes(plan)),originals);
   // Identity is stable per original case/phase; editing inputs does not permit a
   // new send in the same workflow. The two phases never share an attempt.
-  return {directory:join(ctx.dir,'review-'+caseId+'-'+phase),itemId,files:{plan,rubric,originals}};
+  return {directory:phaseDirectory(ctx,caseId,phase),itemId,files:{plan,rubric,originals}};
 }
 function phaseRegistration(ctx,caseId,phase,recipe){
   return {schema:'fundlix-eval-review-phase-registration@1',workflowSha256:ctx.workflowSha256,caseId,phase,
@@ -90,6 +92,18 @@ async function verifyPhase(ctx,caseId,phase,recipe){
   require(registered.sha256===hash(bytes(phaseRegistration(ctx,caseId,phase,recipe))),'REVIEW_PHASE_CHANGED');
   for(const [name,doc] of Object.entries(recipe.files))
     require((await readJson(join(recipe.directory,name+'.json'))).sha256===hash(bytes(doc)),'REVIEW_PHASE_CHANGED');
+}
+// Read an occupied phase using its original registered model and output bound,
+// not the operator's next-phase configuration. Reconstruct only from its
+// frozen originals and recheck the registration plus all three phase files.
+async function registeredPhase(ctx,caseId,phase,registration){
+  const {doc:r}=registration??await readJson(registrationPath(ctx,caseId,phase));
+  const cfg={modelRevision:r?.modelRevision,maxOutputTokens:r?.maxOutputTokens};
+  require(r?.schema==='fundlix-eval-review-phase-registration@1'&&r.caseId===caseId&&r.phase===phase&&
+    r.workflowSha256===ctx.workflowSha256&&validConfig(cfg),'REVIEW_PHASE_CHANGED');
+  const recipe=phaseInput(ctx,caseId,phase,cfg);
+  await verifyPhase(ctx,caseId,phase,recipe);
+  return recipe;
 }
 // Diagnostic evidence describes the Judge phase, not the original answer or
 // its financial correctness. Never surface arbitrary exceptions/provider text.
@@ -116,29 +130,39 @@ function receiptDiagnostic(receipt){
   return {code:'JUDGE_RESPONSE_UNKNOWN',domain:'unknown'};
 }
 async function phaseRead(ctx,caseId,phase){
-  if(ctx.policy[phase]===null)return reading('unavailable','REVIEW_MODEL_UNAVAILABLE','configuration');
-  let recipe;
-  try{
-    recipe=phaseInput(ctx,caseId,phase);
-  }catch(error){
-    return error?.message==='REVIEW_CRITERION_TOO_LARGE'
-      ?reading('unavailable','REVIEW_CRITERION_TOO_LARGE','review-configuration')
-      :reading('unavailable','REVIEW_INPUT_UNVERIFIED','input-evidence');
+  const occupied=existsSync(phaseDirectory(ctx,caseId,phase))||existsSync(registrationPath(ctx,caseId,phase));
+  if(!occupied){
+    if(ctx.policy[phase]===null)return reading('unavailable','REVIEW_MODEL_UNAVAILABLE','configuration');
+    try{
+      phaseInput(ctx,caseId,phase);
+      return reading('not-prepared',null,null);
+    }catch(error){
+      return error?.message==='REVIEW_CRITERION_TOO_LARGE'
+        ?reading('unavailable','REVIEW_CRITERION_TOO_LARGE','review-configuration')
+        :reading('unavailable','REVIEW_INPUT_UNVERIFIED','input-evidence');
+    }
   }
-  if(!existsSync(recipe.directory)&&!existsSync(registrationPath(ctx,caseId,phase)))return reading('not-prepared',null,null);
   try{
-    await verifyPhase(ctx,caseId,phase,recipe);
+    const recipe=await registeredPhase(ctx,caseId,phase);
     const receipt=await inspectJudge(recipe.directory,recipe.itemId);
     const preview=await previewJudge(recipe.directory,recipe.itemId);
+    // Immutable history is not authorization to start a previously unsent
+    // phase. An explicit disable or changed model/bound leaves it unavailable;
+    // the original exact preview is usable only when its config is restored.
+    const cfg=ctx.policy[phase];
+    if(receipt.attempted===false&&(cfg?.modelRevision!==preview.modelRevision||cfg?.maxOutputTokens!==preview.maxOutputTokens))
+      return {...(cfg===null?reading('unavailable','REVIEW_MODEL_UNAVAILABLE','configuration'):
+        reading('unavailable','REVIEW_PHASE_UNVERIFIED','input-evidence')),modelRevision:preview.modelRevision};
     return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256,
       modelRevision:preview.modelRevision,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null,
       diagnostic:receiptDiagnostic(receipt)};
   }catch{
-    return reading('unavailable','REVIEW_PHASE_UNVERIFIED','input-evidence');
+    // An unverifiable occupied slot is not a fresh model choice.
+    return {...reading('unavailable','REVIEW_PHASE_UNVERIFIED','input-evidence'),modelRevision:null};
   }
 }
 function phaseMetadata(receipt,config){
-  return {modelRevision:receipt.modelRevision??config?.modelRevision??null,usage:receipt.usage??null,
+  return {modelRevision:Object.hasOwn(receipt,'modelRevision')?receipt.modelRevision:config?.modelRevision??null,usage:receipt.usage??null,
     estimatedMicrosUsd:receipt.estimatedMicrosUsd??null,diagnostic:receipt.diagnostic??null};
 }
 async function state(ctx){
@@ -234,7 +258,7 @@ export async function runReviewPhase(directory,caseId,phase,options){
   require(ctx.sealed&&phaseNames.includes(phase),'REVIEW_PHASE_NOT_PREPARED');
   const row=view.rows.find(x=>x.caseId===caseId);
   require(row?.[phase]?.required&&row.attempts[phase]!=='not-prepared'&&row.attempts[phase]!=='unavailable','REVIEW_PHASE_NOT_REQUIRED');
-  const recipe=phaseInput(ctx,caseId,phase);
+  const recipe=await registeredPhase(ctx,caseId,phase);
   const receipt=await runJudgeOne(recipe.directory,recipe.itemId,{...options,budgetContext:{workflowDirectory:ctx.dir,workflowSha256:ctx.workflowSha256,caseId,phase}});
   // Complete the explicit phase first; an actual initial failure immediately
   // persists and prepares its independent mandatory review, without paying
@@ -249,9 +273,8 @@ export async function verifyReviewSubject(subject){
   const ctx=await load(subject.workflowDirectory);
   require(ctx.sealed&&ctx.workflowSha256===subject.workflowSha256&&phaseNames.includes(subject.phase)&&ctx.cases.has(subject.caseId),'REVIEW_WORKFLOW_CHANGED');
   const view=await state(ctx),row=view.rows.find(x=>x.caseId===subject.caseId);
-  require(row?.[subject.phase]?.required&&row.previews[subject.phase]===subject.preview?.previewSha256,'REVIEW_PHASE_NOT_REQUIRED');
-  const recipe=phaseInput(ctx,subject.caseId,subject.phase);
-  await verifyPhase(ctx,subject.caseId,subject.phase,recipe);
+  require(row?.[subject.phase]?.required&&row.attempts[subject.phase]==='ready'&&row.previews[subject.phase]===subject.preview?.previewSha256,'REVIEW_PHASE_NOT_REQUIRED');
+  const recipe=await registeredPhase(ctx,subject.caseId,subject.phase);
   const preview=await previewJudge(recipe.directory,recipe.itemId);
   require(JSON.stringify(subject.preview)===JSON.stringify(preview)&&subject.directory===recipe.directory&&subject.model===preview.modelRevision&&subject.runId===preview.runId&&
     subject.profile?.maxOutputTokens===preview.maxOutputTokens&&hash(JSON.stringify(subject.wire))===preview.wireSha256,
@@ -267,12 +290,10 @@ export async function ordinaryReviewExposure(directory,pin,nowMs,offsetMinutes){
   let amountMicrosUsd=0,unresolved=0;
   const registered=new Set();
   for(const name of readdirSync(ctx.dir).filter(x=>/^review-phase-.*\.json$/.test(x))){
-    const {doc:r}=await readJson(join(ctx.dir,name));
+    const registration=await readJson(join(ctx.dir,name)),r=registration.doc;
     require(r?.schema==='fundlix-eval-review-phase-registration@1'&&ctx.cases.has(r.caseId)&&phaseNames.includes(r.phase)&&
       name==='review-phase-'+r.caseId+'-'+r.phase+'.json','REVIEW_PHASE_CHANGED');
-    const pinned={...ctx,policy:{...ctx.policy,[r.phase]:{modelRevision:r.modelRevision,maxOutputTokens:r.maxOutputTokens}}};
-    const recipe=phaseInput(pinned,r.caseId,r.phase);
-    await verifyPhase(pinned,r.caseId,r.phase,recipe);
+    const recipe=await registeredPhase(ctx,r.caseId,r.phase,registration);
     registered.add(recipe.directory);
     const exposure=await ordinaryJudgeExposure(recipe.directory,recipe.itemId,nowMs,offsetMinutes);
     amountMicrosUsd+=exposure.amountMicrosUsd;require(Number.isSafeInteger(amountMicrosUsd),'BUDGET_OVERFLOW');
@@ -293,8 +314,7 @@ export async function reviewPhaseEvidence(directory,pin,caseId,phase){
   require(ctx.sealed&&ctx.workflowSha256===pin&&phaseNames.includes(phase),'REVIEW_WORKFLOW_CHANGED');
   const row=view.rows.find(x=>x.caseId===caseId);
   require(row?.[phase]?.required&&row.previews[phase]&&row.attempts[phase]==='judged','REVIEW_EVIDENCE_NOT_VERIFIED');
-  const recipe=phaseInput(ctx,caseId,phase);
-  await verifyPhase(ctx,caseId,phase,recipe);
+  const recipe=await registeredPhase(ctx,caseId,phase);
   const receipt=await inspectJudge(recipe.directory,recipe.itemId);
   require(receipt.state==='judged'&&receipt.previewSha256===row.previews[phase],'REVIEW_EVIDENCE_NOT_VERIFIED');
   const {capture,answer}=ctx.bindings.get(caseId);
