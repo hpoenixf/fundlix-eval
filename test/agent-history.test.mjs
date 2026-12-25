@@ -65,3 +65,28 @@ test('the independent archived agent arm must declare its unknown observation co
   data.report.unknownReason = null;
   assert.throws(() => agentHistory(data), /OBSERVATION_INVALID/);
 });
+
+test('a missing observation cannot be counted in the fully submitted agent archive', () => {
+  const data = load();
+  const row = data.report.rows.find(r => r.caseId === 'sales');
+  assert.ok(!data.unverified.includes(row.caseId));
+  Object.assign(row, {
+    status: 'missing', verdict: 'unscored',
+    value: null, basis: null, references: null, abstained: null,
+    latencyMs: null, costMicrosUsd: null
+  });
+  assert.throws(() => agentHistory(data), /ROUTE_COVERAGE/);
+});
+
+test('all model routes unknown retains the full descriptive cohort without a confirmed subset', () => {
+  const data = load();
+  const original = agentHistory(data);
+  data.unverified = data.report.rows.map(r => r.caseId);
+  data.providerConfirmed = 0;
+  const result = agentHistory(data);
+  assert.equal(result.confirmedOnly, null);
+  assert.deepEqual(result.overall, original.overall);
+  assert.deepEqual(result.byGroup, original.byGroup);
+  assert.equal(result.overall.left.planned, 30);
+  assert.equal(result.overall.right.planned, 30);
+});
