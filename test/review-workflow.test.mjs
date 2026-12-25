@@ -45,7 +45,10 @@ function fixture(t,config={},parent,name){
     const tariffs=[primary,failure].map(model=>({model,sourceSha256:'a'.repeat(64),shortMaxInputTokens:1000,
       short:{inputMicrosPerMillion:1000000,outputMicrosPerMillion:2000000},long:{inputMicrosPerMillion:2000000,outputMicrosPerMillion:3000000}}));
     const price=join(container,'price.json');writeFileSync(price,JSON.stringify({schema:'fundlix-eval-ordinary-budget@1',ordinaryPlanMicrosUsd:3000000,totalCapMicrosUsd:5000000,releaseReservedMicrosUsd:2000000,tariffs}));
-    f.authorize=sharedStudyReservation({registeredStudies:async()=>[{kind:'review',directory:dir,workflowSha256:(await inspectReviewWorkflow(dir)).workflowSha256}],studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,
+    f.authorize=sharedStudyReservation({registeredStudies:async()=>{
+      f.beforeRegistryRead?.();
+      return [{kind:'review',directory:dir,workflowSha256:(await inspectReviewWorkflow(dir)).workflowSha256}];
+    },studyRoot:root,pricePolicyFile:price,dayOffsetMinutes:480,
       confirmWireBound:subject=>{assert.equal(subject.preview.wireSha256,hash(JSON.stringify(subject.wire)));
         return {maxInputTokens:1000,maxOutputTokens:subject.profile.maxOutputTokens,maxRequests:1,wireLimitProofSha256:'b'.repeat(64)};},
       verifiedExternalExposure:()=>({ordinaryOutsideRegistryMicrosUsd:f.ordinaryOutsideRegistryMicrosUsd,releaseExposureMicrosUsd:0,releaseHardCapMicrosUsd:2000000,sourceSha256:'c'.repeat(64),releaseBoundProofSha256:'d'.repeat(64)})});
@@ -408,4 +411,116 @@ test('the actual existing AccountSite owner-probe composition can enroll a Revie
   const phase=row(prepared.view,'llm');
   assert.equal((await post({action:'judge',pin:initial.workflowSha256,caseId:'llm',phase:'initial',previewSha256:phase.previews.initial})).status,403);
   assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').attempts.initial,'ready');
+});
+
+test('registered review phases retain verified historical verdicts, costs and unknown holds after config changes',async t=>{
+  const f=fixture(t),seen=[];await prepareReviewWorkflow(f.dir);
+  const first=await advance(f,'llm','initial','contradicted',seen);
+  const second=await advance(f,'llm','failureReview','supported',seen);
+  const unknown=await advance(f,'offline','failureReview','supported',seen,{
+    request:async()=>{seen.push('unknown');throw Error('synthetic transport');}
+  });
+  assert.equal(first.receipt.state,'judged');assert.equal(second.receipt.state,'judged');assert.equal(unknown.receipt.state,'unknown');
+  const before=await inspectReviewWorkflow(f.dir),pin=before.workflowSha256;
+  const beforeBudget=await ordinaryReviewExposure(f.dir,pin,Date.now(),480);
+  const oldFrame=await inspectAuditFrame(f.dir,pin);
+  assert.equal(beforeBudget.unresolved,1);
+  assert.equal(row(before,'llm').phaseMeta.initial.estimatedMicrosUsd,240);
+  assert.equal(row(before,'llm').phaseMeta.failureReview.estimatedMicrosUsd,240);
+  const configPath=join(f.dir,'review.json'),config=JSON.parse(readFileSync(configPath));
+  config.initial=null;config.failureReview={modelRevision:'openai/fixture-future',maxOutputTokens:512};
+  const retained=['review-phase-llm-initial.json','review-phase-llm-failureReview.json','review-phase-offline-failureReview.json',
+    ...['review-llm-initial','review-llm-failureReview','review-offline-failureReview'].flatMap(dir=>readdirSync(join(f.dir,dir)).map(name=>join(dir,name)))];
+  const originalBytes=Object.fromEntries(retained.map(p=>[p,readFileSync(join(f.dir,p),'utf8')]));
+  writeFileSync(configPath,JSON.stringify(config));
+  const after=await inspectReviewWorkflow(f.dir);
+  assert.equal(after.workflowSha256,pin);assert.notEqual(after.configSha256,before.configSha256);
+  for(const id of ['llm','offline'])assert.deepEqual(row(after,id),row(before,id));
+  assert.deepEqual(await inspectAuditFrame(f.dir,pin),oldFrame);
+  assert.deepEqual(await ordinaryReviewExposure(f.dir,pin,Date.now(),480),beforeBudget);
+  const cli=JSON.parse(execFileSync(process.execPath,['bin/fundlix-eval.mjs','judge','workflow',f.dir],{encoding:'utf8'}));
+  assert.deepEqual(cli,after);
+  const handle=operatorHandler({targets:[{kind:'review',id:'review',label:'Review fixture',directory:f.dir,
+    workflowSha256:pin,allowOriginalEvidence:true}],authorize:()=>true,judgeEnv:{}});
+  const url='http://localhost/operator/api/targets/review';
+  const response=await handle(new Request(url));
+  assert.equal(response.status,200);assert.deepEqual((await response.json()).view,after);
+  const evidence=await handle(new Request(url+'/evidence/llm/initial'));
+  assert.equal(evidence.status,200);
+  const saved=await evidence.json();
+  assert.equal(saved.previewSha256,first.receipt.previewSha256);
+  assert.equal(saved.modelRevision,primary);assert.equal(saved.estimatedMicrosUsd,240);
+  const noReplay={authorize:()=>assert.fail('already recorded phase must not reserve again'),request:()=>assert.fail('already recorded phase must not resend')};
+  assert.deepEqual((await advance(f,'llm','initial','contradicted',seen,noReplay)).receipt,first.receipt);
+  assert.deepEqual((await advance(f,'offline','failureReview','supported',seen,noReplay)).receipt,unknown.receipt);
+  const prepared=await prepareReviewWorkflow(f.dir);
+  assert.equal(prepared.prepared.length,0);assert.equal(seen.length,3);
+  for(const [p,value] of Object.entries(originalBytes))assert.equal(readFileSync(join(f.dir,p),'utf8'),value,p);
+  // A lost registration must not become a fresh send just because current
+  // config differs; the shared ledger continues failing closed.
+  rmSync(join(f.dir,'review-phase-offline-failureReview.json'));
+  const unverified=row(await inspectReviewWorkflow(f.dir),'offline');
+  assert.equal(unverified.attempts.failureReview,'unavailable');
+  assert.deepEqual(unverified.phaseMeta.failureReview.diagnostic,{code:'REVIEW_PHASE_UNVERIFIED',domain:'input-evidence'});
+  assert.equal(unverified.phaseMeta.failureReview.estimatedMicrosUsd,null);
+  assert.equal(unverified.phaseMeta.failureReview.modelRevision,null);
+  await assert.rejects(ordinaryReviewExposure(f.dir,pin,Date.now(),480),/REVIEW_PHASE_REGISTRY_INCOMPLETE/);
+  await assert.rejects(advance(f,'offline','failureReview','supported',seen,noReplay),/REVIEW_PHASE_NOT_REQUIRED/);
+  assert.equal(seen.length,3);
+});
+
+test('only unregistered review phases adopt current model config; an unsent phase needs its original config',async t=>{
+  const f=fixture(t,{failureReview:null}),seen=[];const initial=await prepareReviewWorkflow(f.dir);
+  assert.equal(row(initial,'llm').attempts.initial,'ready');
+  const configPath=join(f.dir,'review.json'),config=JSON.parse(readFileSync(configPath));
+  config.initial={modelRevision:'openai/fixture-future',maxOutputTokens:512};
+  config.failureReview={modelRevision:failure,maxOutputTokens:512};
+  writeFileSync(configPath,JSON.stringify(config));
+  const changed=await prepareReviewWorkflow(f.dir);
+  assert.equal(row(changed,'llm').attempts.initial,'unavailable');
+  assert.equal(row(changed,'llm').previews.initial,null);
+  assert.equal(row(changed,'llm').phaseMeta.initial.modelRevision,primary);
+  assert.equal(row(changed,'offline').phaseMeta.failureReview.modelRevision,failure);
+  const registration=JSON.parse(readFileSync(join(f.dir,'review-phase-offline-failureReview.json')));
+  assert.equal(registration.maxOutputTokens,512);
+  const noSend={expectedPreviewSha256:row(initial,'llm').previews.initial,authorize:()=>assert.fail('disabled phase must not reserve'),request:()=>assert.fail('disabled phase must not send')};
+  await assert.rejects(advance(f,'llm','initial','contradicted',seen,noSend),/REVIEW_PHASE_NOT_REQUIRED/);
+  config.initial={modelRevision:primary,maxOutputTokens:512};writeFileSync(configPath,JSON.stringify(config));
+  assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').attempts.initial,'unavailable');
+  await assert.rejects(advance(f,'llm','initial','contradicted',seen,noSend),/REVIEW_PHASE_NOT_REQUIRED/);
+  config.initial=null;writeFileSync(configPath,JSON.stringify(config));
+  const disabled=await prepareReviewWorkflow(f.dir);
+  assert.equal(row(disabled,'llm').attempts.initial,'unavailable');
+  assert.equal(row(disabled,'llm').previews.initial,null);
+  assert.deepEqual(row(disabled,'llm').phaseMeta.initial.diagnostic,{code:'REVIEW_MODEL_UNAVAILABLE',domain:'configuration'});
+  assert.equal(disabled.prepared.length,0);
+  await assert.rejects(advance(f,'llm','initial','contradicted',seen,noSend),/REVIEW_PHASE_NOT_REQUIRED/);
+  assert.deepEqual(await ordinaryReviewExposure(f.dir,initial.workflowSha256,Date.now(),480),{amountMicrosUsd:0,unresolved:0});
+  assert.equal(seen.length,0);
+  // Restoring the original approved configuration restores the exact original
+  // preview, never creates a new registered input under a different model.
+  config.initial={modelRevision:primary,maxOutputTokens:256};writeFileSync(configPath,JSON.stringify(config));
+  assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').previews.initial,row(initial,'llm').previews.initial);
+  const r=await advance(f,'llm','initial','contradicted',seen);
+  assert.equal(r.receipt.state,'judged');assert.equal(seen.length,1);
+  assert.equal(seen[0].model,'fixture-initial');assert.equal(seen[0].max_output_tokens,256);
+  assert.equal(row(r.workflow,'llm').failureReview.state,'pending');
+  const newPhase=JSON.parse(readFileSync(join(f.dir,'review-phase-llm-failureReview.json')));
+  assert.equal(newPhase.modelRevision,failure);assert.equal(newPhase.maxOutputTokens,512);
+});
+
+test('shared review admission rechecks a ready phase disabled after initial validation without reserving or sending',async t=>{
+  const f=fixture(t),seen=[],prepared=await prepareReviewWorkflow(f.dir);
+  const originalPreview=row(prepared,'llm').previews.initial;
+  const configPath=join(f.dir,'review.json'),config=JSON.parse(readFileSync(configPath));
+  const dir=join(f.dir,'review-llm-initial'),originalFiles=readdirSync(dir).sort();
+  let registryReads=0;
+  f.beforeRegistryRead=()=>{registryReads++;config.initial=null;writeFileSync(configPath,JSON.stringify(config));};
+  // Use the genuine branded factory, changing config only after the outer
+  // workflow check but before the factory verifies the immutable subject.
+  await assert.rejects(advance(f,'llm','initial','contradicted',seen,{expectedPreviewSha256:originalPreview}),/REVIEW_PHASE_NOT_REQUIRED/);
+  assert.equal(registryReads,1);assert.equal(seen.length,0);
+  assert.deepEqual(readdirSync(dir).sort(),originalFiles);
+  assert.deepEqual(await ordinaryReviewExposure(f.dir,prepared.workflowSha256,Date.now(),480),{amountMicrosUsd:0,unresolved:0});
+  assert.equal(row(await inspectReviewWorkflow(f.dir),'llm').attempts.initial,'unavailable');
 });
