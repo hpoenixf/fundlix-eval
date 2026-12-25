@@ -50,6 +50,11 @@ export function runEvaluation(casesDocument: unknown, answer: (question: Questio
 export type ReviewMode = 'offline' | 'llm' | 'both';
 export type SemanticVerdict = 'supported' | 'contradicted' | 'unsupported' | 'indeterminate';
 export type ReviewFailure = 'RULE_RED_LINE' | 'OFFLINE_FAILED' | 'LLM_CONTRADICTED' | 'LLM_UNSUPPORTED';
+export interface ReviewSignal {
+  code: 'RULE_PASS_SEMANTIC_ADVERSE' | 'RULE_FAIL_SEMANTIC_SUPPORTED' | 'VETO_SEMANTIC_SUPPORTED' |
+    'SEMANTIC_DIRECTION_DISAGREEMENT' | 'SEMANTIC_ADVERSE_BASIS_DIFFERS';
+  phase: 'initial' | 'failureReview' | 'both';
+}
 export interface ReviewPhase {
   required: boolean;
   verdict: SemanticVerdict | null;
@@ -63,5 +68,7 @@ export function reviewRequirements(casesDocument: unknown, report: Evaluation, o
   schema: 'fundlix-eval-review-requirements@1'; advisoryOnly: true;
   summary: { planned: number; initialRequired: number; failureReviewRequired: number; pending: number };
   rows: Array<{caseId: string; caseVersion: string; rubricVersion: string; mode: ReviewMode; originalAvailable: boolean;
-    ruleVerdict: Verdict; initial: ReviewPhase; failureReview: ReviewPhase & {reasons: ReviewFailure[]}; pending: boolean }>;
+    originalExecution: Evaluation['results'][number]['status']; ruleVerdict: Verdict;
+    /** Advisory differences only; absence is not proof of correctness or agreement. */
+    reviewSignals: ReviewSignal[]; initial: ReviewPhase; failureReview: ReviewPhase & {reasons: ReviewFailure[]}; pending: boolean }>;
 };

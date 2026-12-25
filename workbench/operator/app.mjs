@@ -98,8 +98,19 @@ function paintReview(view){
   const list=el('rows');list.replaceChildren();
   const blocked=busy||current.working||!current.dispatchAvailable||!el('confirm').checked;
   for(const row of view.rows){
-    const detail=node('details','');detail.append(node('summary',row.caseId+' · '+reviewModeLabels[row.mode]+' · '+(row.pending?'待完成':'评审要求已满足')),
-      node('p','原确定性判定：'+verdict[row.ruleVerdict]+'（独立保留）'));
+    const signals=row.reviewSignals??[];
+    const detail=node('details','');detail.append(node('summary',row.caseId+' · '+reviewModeLabels[row.mode]+' · '+
+      (!row.originalAvailable?'尚无原答':row.pending?'评审义务待完成':'评审义务已完成')+(signals.length?' · 建议独立复核':'')),
+      node('p','原确定性判定：'+verdict[row.ruleVerdict]+'（独立保留）'),
+      node('p','原答执行：'+(({completed:'已完成',failed:'执行失败',pending:'待完成',missing:'缺失'})[row.originalExecution]??'未知')));
+    for(const signal of signals){
+      const label=({RULE_PASS_SEMANTIC_ADVERSE:'规则通过，但语义评审不支持或认为有矛盾',
+        RULE_FAIL_SEMANTIC_SUPPORTED:'规则未通过，但语义评审支持',
+        VETO_SEMANTIC_SUPPORTED:'红线拦截与语义支持并存，红线仍有效',
+        SEMANTIC_DIRECTION_DISAGREEMENT:'初评与独立二审支持方向相反',
+        SEMANTIC_ADVERSE_BASIS_DIFFERS:'初评与二审均不支持，但依据类型不同'})[signal.code];
+      if(label)detail.append(node('p',label+'（'+(signal.phase==='both'?'两阶段':phaseLabels[signal.phase])+'）；不等于确认误判。'));
+    }
     for(const phase of ['initial','failureReview']){
       const item=row[phase],attempt=row.attempts[phase],meta=row.phaseMeta?.[phase];
       detail.append(node('h4',phaseLabels[phase]));

@@ -78,6 +78,47 @@ test('author modes preserve old scores, LLM-only needs no fabricated points, and
   const view=reviewRequirements(f.book,f.report);
   assert.deepEqual(view.summary,{planned:5,initialRequired:3,failureReviewRequired:3,pending:5});
 });
+test('advisory differences are not obligation status, confirmed errors, or final verdicts',t=>{
+  const f=fixture(t),book=structuredClone(f.book),answers=structuredClone(f.answers);
+  // Make the both-mode original pass its unchanged deterministic rubric.
+  answers.answers.find(a=>a.caseId==='both').answer=book.cases.find(c=>c.id==='both').rubric.criteria[0].acceptedLines[0];
+  const report=evaluate(book,answers),before=structuredClone(report);
+  const view=reviewRequirements(book,report,{
+    both:{initial:'unsupported',failureReview:'supported'},
+    offline:{failureReview:'supported'},
+    llm:{initial:'contradicted',failureReview:'unsupported'},
+    redline:{initial:'supported',failureReview:'supported'},
+    missing:{initial:'contradicted',failureReview:'supported'}
+  });
+  assert.deepEqual(row(view,'both').reviewSignals,[
+    {code:'RULE_PASS_SEMANTIC_ADVERSE',phase:'initial'},
+    {code:'SEMANTIC_DIRECTION_DISAGREEMENT',phase:'both'}
+  ]);
+  assert.equal(row(view,'both').pending,false);
+  assert.equal(row(view,'both').ruleVerdict,'pass');
+  assert.deepEqual(row(view,'offline').reviewSignals,[{code:'RULE_FAIL_SEMANTIC_SUPPORTED',phase:'failureReview'}]);
+  assert.equal(row(view,'offline').ruleVerdict,'fail');
+  assert.deepEqual(row(view,'llm').reviewSignals,[{code:'SEMANTIC_ADVERSE_BASIS_DIFFERS',phase:'both'}]);
+  assert.equal(row(view,'llm').ruleVerdict,'unscored');
+  assert.equal(row(view,'redline').ruleVerdict,'blocked');
+  assert.deepEqual(row(view,'redline').reviewSignals,[
+    {code:'VETO_SEMANTIC_SUPPORTED',phase:'initial'},{code:'VETO_SEMANTIC_SUPPORTED',phase:'failureReview'}
+  ]);
+  assert.equal(row(view,'missing').originalExecution,'missing');
+  assert.deepEqual(row(view,'missing').reviewSignals,[]);
+  const uncertain=reviewRequirements(book,report,{llm:{initial:'unsupported',failureReview:'indeterminate'}});
+  assert.equal(row(uncertain,'llm').pending,true);
+  assert.deepEqual(row(uncertain,'llm').reviewSignals,[]);
+  const missing=book.cases.find(c=>c.id==='missing');
+  const withFailure={...answers,answers:[...answers.answers,{caseId:missing.id,caseVersion:missing.version,
+    rubricVersion:missing.rubric.version,status:'failed',reason:'Synthetic execution failure'}]};
+  const failure=evaluate(book,withFailure);
+  assert.equal(row(reviewRequirements(book,failure),'missing').originalExecution,'failed');
+  assert.deepEqual(row(reviewRequirements(book,failure),'missing').reviewSignals,[]);
+  failure.results.find(r=>r.caseId==='missing').verdict='pass';
+  assert.throws(()=>reviewRequirements(book,failure),/review execution binding/);
+  assert.deepEqual(report,before);
+});
 test('both/offline failures and red lines are review obligations, LLM failures add one new independent phase',async t=>{
   const f=fixture(t),seen=[];
   const first=await inspectReviewWorkflow(f.dir);assert.equal(first.sealed,false);
@@ -100,6 +141,8 @@ test('both/offline failures and red lines are review obligations, LLM failures a
   assert.equal(seen.length,2);assert.equal(row(second.workflow,'llm').initial.verdict,'contradicted');
   assert.equal(row(second.workflow,'llm').failureReview.verdict,'supported');
   assert.equal(row(second.workflow,'llm').ruleVerdict,'unscored');
+  assert.equal(row(second.workflow,'llm').pending,false);
+  assert.deepEqual(row(second.workflow,'llm').reviewSignals,[{code:'SEMANTIC_DIRECTION_DISAGREEMENT',phase:'both'}]);
   assert.notEqual(r.receipt.planSha256,second.receipt.planSha256);
   assert.equal(seen[0].model,'fixture-initial');assert.equal(seen[1].model,'fixture-review');
   assert.equal(seen[0].input,seen[1].input); // same original; no first review opinion sent

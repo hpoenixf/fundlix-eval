@@ -179,6 +179,24 @@ export function evaluate(casesDocument, answersDocument) {
   return { schema: 'fundlix-eval-result@1', summary: { total: results.length, ...summary }, results };
 }
 
+// Independent signals describe differences among already observed judgments.
+// They are not a final adjudication, a new review requirement, or proof that
+// the original answer, deterministic rule, or semantic Judge was incorrect.
+function reviewSignals(ruleVerdict,initial,review){
+  const adverse=value=>value==='contradicted'||value==='unsupported';
+  const signals=[];
+  for(const [phase,verdict] of [['initial',initial],['failureReview',review]]){
+    if(ruleVerdict==='pass'&&adverse(verdict))signals.push({code:'RULE_PASS_SEMANTIC_ADVERSE',phase});
+    if(ruleVerdict==='fail'&&verdict==='supported')signals.push({code:'RULE_FAIL_SEMANTIC_SUPPORTED',phase});
+    if(ruleVerdict==='blocked'&&verdict==='supported')signals.push({code:'VETO_SEMANTIC_SUPPORTED',phase});
+  }
+  if((initial==='supported'&&adverse(review))||(adverse(initial)&&review==='supported'))
+    signals.push({code:'SEMANTIC_DIRECTION_DISAGREEMENT',phase:'both'});
+  else if(adverse(initial)&&adverse(review)&&initial!==review)
+    signals.push({code:'SEMANTIC_ADVERSE_BASIS_DIFFERS',phase:'both'});
+  return signals;
+}
+
 // Portable projection used by both CLI and browser. No model, network, budget
 // changes or final score override. The caller must independently verify any
 // observed model verdict before passing it here (the private Judge host does).
@@ -191,6 +209,9 @@ export function reviewRequirements(casesDocument,report,observed={}){
     const c=cases.get(row.caseId);
     require(c&&c.version===row.caseVersion&&c.rubric.version===row.rubricVersion&&!seen.has(c.id),'review result binding');
     seen.add(c.id);
+    require(['completed','failed','pending','missing'].includes(row.status)&&
+      ['pass','fail','blocked','unscored'].includes(row.verdict)&&
+      (row.status==='completed'||row.verdict==='unscored'),'review execution binding');
     const mode=c.rubric.review?.mode??'offline',hasOriginal=row.status==='completed';
     const initialRequired=hasOriginal&&mode!=='offline',value=Object.hasOwn(observed,c.id)&&object(observed[c.id])?observed[c.id]:{};
     const initial=initialRequired?judgment(value.initial):null;
@@ -203,7 +224,8 @@ export function reviewRequirements(casesDocument,report,observed={}){
     const failureReviewRequired=failureReasons.length>0,review=failureReviewRequired?judgment(value.failureReview):null;
     const phase=(required,verdict)=>!hasOriginal?'no-original':!required?'not-required':verdict===null?'pending':verdict==='indeterminate'?'indeterminate':'judged';
     return {caseId:c.id,caseVersion:c.version,rubricVersion:c.rubric.version,mode,
-      originalAvailable:hasOriginal,ruleVerdict:row.verdict,
+      originalAvailable:hasOriginal,originalExecution:row.status,ruleVerdict:row.verdict,
+      reviewSignals:hasOriginal?reviewSignals(row.verdict,initial,review):[],
       initial:{required:initialRequired,verdict:initial,state:phase(initialRequired,initial)},
       failureReview:{required:failureReviewRequired,verdict:review,state:phase(failureReviewRequired,review),reasons:failureReasons},
       pending:!hasOriginal||(initialRequired&&(initial===null||initial==='indeterminate'))||
