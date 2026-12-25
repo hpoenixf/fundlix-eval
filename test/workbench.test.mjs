@@ -15,8 +15,8 @@ async function workspace(t){
 }
 test('served workbench uses only named public assets; no uploads or remote resources', async t=>{
   const {out}=await workspace(t);
-  assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','evaluate.mjs','index.html','packets.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
-  for(const name of ['scored-plan','selection-plan','evaluate'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
+  assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','environment-comparison.mjs','evaluate.mjs','index.html','packets.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
+  for(const name of ['scored-plan','selection-plan','evaluate','environment-comparison'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
   const html=await readFile(join(out,'index.html'),'utf8');
   assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/https?:\/\//);
   await assert.rejects(build(out),{code:'EEXIST'});
@@ -107,6 +107,20 @@ test('browser matrix plan and scored original captures byte-match existing CLI',
   // the same planned denominator, not force a dummy capture or an install.
   assert.equal(JSON.stringify(empty,null,2)+'\n',await call('agents','compare',...files.slice(0,3)));
 });
+test('offline GUI and CLI return the same four-cell evidence bytes',async t=>{
+  const {dir,out}=await workspace(t),gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
+  const {crossedExample}=await import(pathToFileURL(join(out,'packets.mjs')));
+  const fromCli=await call('batch','environment','--example-packet');
+  assert.equal(gui.selectionJson(crossedExample),fromCli);
+  const filename=join(dir,'crossed.json');await writeFile(filename,fromCli);
+  assert.equal(gui.selectionJson(await gui.compareEnvironments(crossedExample)),await call('batch','environment',filename));
+  assert.equal(gui.selectionJson(await gui.compareEnvironments(crossedExample)),await call('batch','environment','--example'));
+  const missing=structuredClone(crossedExample);missing.captures.pop();
+  await writeFile(filename,gui.selectionJson(missing));
+  const partial=await gui.compareEnvironments(missing);
+  assert.equal(partial.effects,null);assert.equal(partial.completeQuartets,3);
+  assert.equal(gui.selectionJson(partial),await call('batch','environment',filename));
+});
 test('built comparison UI uses frozen scope, retains missing evidence, and never calls a network', async t=>{
   const {out}=await workspace(t),page=new Map(),savedStorage=new Map();
   class Element{
@@ -158,6 +172,20 @@ test('built comparison UI uses frozen scope, retains missing evidence, and never
   field('seed').value='new-scope';field('seed').handlers.input();
   assert.equal(field('matrix-plan').disabled,true);assert.equal(field('matrix-ready').hidden,true);
   assert.equal(savedStorage.size,0,'comparison never persists original answers or config');
+  await field('environment-demo').onclick();
+  assert.equal(field('environment-results').hidden,false);
+  assert.match(field('environment-origin').textContent,/没有运行真实模型/);
+  assert.match(field('environment-counts').textContent,/计划 4.*完整 4/);
+  assert.match(field('environment-means').children[0].children[1].textContent,/75 分/);
+  assert.match(field('environment-effects').children.at(-1).textContent,/交互.*15 分/);
+  const {crossedExample}=await import(pathToFileURL(join(out,'packets.mjs')));
+  const incomplete=structuredClone(crossedExample);incomplete.captures.pop();
+  field('environment-packet').files=[file(incomplete)];field('environment-packet').onchange();
+  assert.equal(field('environment-results').hidden,true);
+  await field('environment-score').onclick();
+  assert.match(field('environment-effects').children[0].textContent,/不可估.*不把缺答记零/);
+  assert.equal(savedStorage.size,0,'crossed comparison never persists original answers or result');
+
   // The actual offline page labels real rule-failure obligations pending and
   // cannot submit a model request (fetch above continues to throw).
   field('pack').value='starter';field('pack').onchange();await field('freeze').onclick();

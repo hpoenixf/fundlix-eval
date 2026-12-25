@@ -61,6 +61,7 @@ fundlix-eval batch regrade DIR [MANIFEST.json]
 fundlix-eval batch freeze CASEBOOK.json STRATA.json SEED
 fundlix-eval batch matrix CASEBOOK.json SELECTION.json MATRIX.json [--markdown]
 fundlix-eval batch pair LEFT_SCORE_DIR RIGHT_SCORE_DIR
+fundlix-eval batch environment --example|--example-packet|PACKET.json   (offline)
 fundlix-eval prepare DIR PREFIX [EXISTING_RUN_ID]
 fundlix-eval prepare-v2 DIR PREFIX
 fundlix-eval prepare-frozen DIR PREFIX SELECTION.json

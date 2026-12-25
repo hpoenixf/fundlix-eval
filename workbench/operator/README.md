@@ -33,7 +33,7 @@ const handle = operatorHandler({
 
 ### 同一个 Owner 工作台，不需要另一套静态部署
 
-已授权 `/operator/` 运行页内提供「本机离线评分」，进入同源 `/operator/offline/`。这个页面通过同一 host auth 和 read scope 获取现有公开 workbench 的八份固定资产；同一资产生成逻辑也出原公开静态制品。两个页面相互导航，不把不同页面的 DOM、网络权限或原始账本混成一套。无额外端口、站点、账户或部署命令。
+已授权 `/operator/` 运行页内提供「本机离线评分」，进入同源 `/operator/offline/`。这个页面通过同一 host auth 和 read scope 获取现有公开 workbench 的允许清单内固定资产；同一资产生成逻辑也出原公开静态制品。两个页面相互导航，不把不同页面的 DOM、网络权限或原始账本混成一套。无额外端口、站点、账户或部署命令。
 
 离线页面的 HTTP CSP 保持 `connect-src 'none'`，本地题包与原回答只在设备浏览器读取，选题、冻结、逐题评分、横评和导出继续使用原 CLI 对应 core。只允许精确八项公开资产的 GET；不会读私有 Study 或原答文件，不开放目录和路径，不接受 POST，不携带私有执行入口。已登记 Study/Review 继续通过现有 `/operator/api/targets` 读取和经授权准备，是否能执行真实模型仍严格由既有宿主授权与预算决定；零模型宿主不会因此获得 submit、原答或 Key。
 

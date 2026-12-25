@@ -168,6 +168,13 @@ function nativeRunBindings({ result, provenance }) {
 
 async function main(args) {
   const [mode,base,manifestName,seed] = args;
+  if(mode==='environment'&&args.length===2){
+    const packet=base==='--example'||base==='--example-packet'
+      ?await (await import('../examples/environment-comparison.mjs')).environmentExample():(await readJson(base)).doc;
+    const output=base==='--example-packet'?packet:await (await import('./environment-comparison.mjs')).compareEnvironments(packet);
+    process.stdout.write(selectionJson(output));
+    return;
+  }
   if (mode==='matrix' && (args.length===4 || args.length===5 && args[4]==='--markdown')) {
     const [book,selection,config] = await Promise.all([readJson(base),readJson(manifestName),readJson(seed)]);
     const plan = planMatrix(book.doc,selection.doc,config.doc);
@@ -213,7 +220,8 @@ if (isMain(import.meta)) {
         + '\n  node src/cli-batch.mjs regrade EXISTING_V1_BATCH [ORIGINAL_MANIFEST.json]'
         + '\n  node src/cli-batch.mjs freeze CASEBOOK.json STRATA.json SEED'
         + '\n  node src/cli-batch.mjs matrix CASEBOOK.json SELECTION.json MATRIX.json [--markdown]'
-        + '\n  node src/cli-batch.mjs pair LEFT_SCORE_DIR RIGHT_SCORE_DIR' : '')+'\n');
+        + '\n  node src/cli-batch.mjs pair LEFT_SCORE_DIR RIGHT_SCORE_DIR'
+        + '\n  node src/cli-batch.mjs environment --example|--example-packet|PACKET.json' : '')+'\n');
     process.exitCode=1;
   });
 }

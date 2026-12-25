@@ -1,5 +1,5 @@
-import packets from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements } from './browser-plan.mjs';
+import packets,{crossedExample} from './packets.mjs';
+import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -188,4 +188,61 @@ el('matrix-score').onclick=async()=>{
 el('matrix-config-download').onclick=()=>{if(matrix)download('matrix.json',JSON.stringify(matrix.config,null,2)+'\n','application/json');};
 el('matrix-plan-download').onclick=()=>{if(matrix)download('matrix-plan.json',JSON.stringify(matrix.context.plan,null,2)+'\n','application/json');};
 el('matrix-export').onclick=()=>{if(matrixScore)download('comparison.json',selectionJson(matrixScore),'application/json');};
+// Optional offline review using the same portable comparison as batch environment.
+// Do not retain any imported original answer/result in storage or exported report.
+let environmentGeneration=0,environmentReport=null;
+const environmentModes={
+  'frozen-trace':'冻结既有工具轨迹；不测独立检索策略。',
+  'frozen-world':'申明同一环境内的资料快照、截止时点、搜索索引与工具合同固定；允许独立寻找证据。',
+  'live-paired':'同窗口提交；线上资料和接口结果并没有被冻结。'
+};
+const environmentReasons={NO_CAPTURE:'缺少该格原记录',NO_SAVED_RESULT:'无原评分',NO_ORIGINAL_ANSWERS:'无原答',
+  UNSCORED_OR_INCOMPLETE:'缺答或未评分',SEMANTIC_SCORING_NOT_SUPPORTED:'需要另行语义评分',
+  SOURCE_TYPE_MISMATCH:'来源类型不同',OBSERVED_CONTROLS_MISMATCH:'观测条件与计划不同',
+  SAVED_RESULT_MISMATCH:'原评分无法按冻结规则核对',ORIGINAL_BYTES_MISSING:'没有原答字节',RUN_OR_WINDOW_MISMATCH:'Run 身份或时间窗口不符'};
+function resetEnvironment(){
+  environmentGeneration++;environmentReport=null;el('environment-results').hidden=true;
+  for(const id of ['environment-means','environment-effects','environment-rows'])el(id).replaceChildren();
+}
+const showNumber=x=>x===null?'不可估':Number(x.toFixed(2))+' 分';
+function renderEnvironment(report){
+  const labels=report.plan.versions.map(v=>v.id),environments=report.plan.environments.map(e=>e.id);
+  el('environment-origin').textContent=(report.evidenceIdentity==='synthetic-fixture'?'公开或导入的合成例 · 没有运行真实模型。':'导入既有原记录 · 摘要与声明条件可核对，但不独立证明实际执行。')+environmentModes[report.plan.mode];
+  el('environment-counts').textContent='计划 '+report.plannedQuartets+' 组同题同次四格 · 完整 '+report.completeQuartets+' · 不完整 '+report.incompleteQuartets+' · 条件不合格 '+report.unqualifiedQuartets;
+  for(const cell of report.means){
+    const card=node('div','');card.append(node('h3',cell.versionId+' / '+cell.environmentId),
+      node('p','离线均分：'+showNumber(cell.meanScore)),node('p','已匹配 '+cell.qualified+'/'+cell.planned+' · 不完整 '+cell.incomplete+' · 条件不合格 '+cell.unqualified+' · 原红线 '+cell.originalBlocked));
+    el('environment-means').append(card);
+  }
+  const effects=el('environment-effects');
+  if(report.effects){
+    effects.append(node('h3','交叉对照（不是最终判定）'));
+    for(const [label,value] of [
+      [environments[0]+' 的版本差',report.effects.versionInFirstEnvironment],
+      [environments[1]+' 的版本差',report.effects.versionInSecondEnvironment],
+      [labels[0]+' 的环境差',report.effects.environmentForFirstVersion],
+      [labels[1]+' 的环境差',report.effects.environmentForSecondVersion],
+      ['交互（两种环境下的版本差相减）',report.effects.interaction]])effects.append(node('p',label+'：'+showNumber(value)));
+  }else effects.append(node('p','四格未完全配齐，版本差、环境差与交互均不可估；不把缺答记零。'));
+  for(const q of report.quartets){
+    const details=node('details','');details.append(node('summary',q.caseId+' · 第 '+q.repeat+' 次 · '+({complete:'完整',incomplete:'不完整',unqualified:'条件不合格'}[q.comparison])));
+    for(const r of q.readings)details.append(node('p',r.versionId+' / '+r.environmentId+' · '+(r.verdict?verdicts[r.verdict]+' · ':'')+
+      (r.reason?environmentReasons[r.reason]+(r.originalPoints===null?'':' · 原分 '+r.originalPoints+'/'+r.maximum):showNumber(r.score))));
+    el('environment-rows').append(details);
+  }
+  el('environment-results').hidden=false;
+}
+async function runEnvironment(sample){
+  resetEnvironment();const generation=environmentGeneration;
+  try{
+    const packet=sample?crossedExample:await readFile(el('environment-packet'));
+    const report=await compareEnvironments(packet);
+    if(generation!==environmentGeneration)return;
+    environmentReport=report;renderEnvironment(report);notice('四格原记录核对完成。未调用模型或改写原评分。');
+  }catch(error){if(generation===environmentGeneration)notice('四格记录未通过核对：'+(/^[A-Z_]+$/.test(error.message)?error.message:'文件格式或冻结题目无效。'),true);}
+}
+el('environment-demo').onclick=()=>runEnvironment(true);
+el('environment-score').onclick=()=>runEnvironment(false);
+el('environment-packet').onchange=resetEnvironment;
+el('environment-export').onclick=()=>{if(environmentReport)download('environment-comparison.json',selectionJson(environmentReport),'application/json');};
 renderHistory();changeSource();

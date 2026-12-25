@@ -88,6 +88,27 @@ node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
 
 只有两边的冻结选题和实际评分规则摘要一致才能配对。两边必须各用一套不同的 Run ID，待处理题也不能共用 Run ID。为另一组使用新的 Run 前缀；复制评分目录不算一次新运行。只要 Run ID 不重叠，两边得分相同没有问题；两份清单仍须匹配同一份冻结题。 每个评分结果还须对应原始回读状态、题目与原始评分规则版本，以及相应的报告和原答摘要（缺失时为 null）；两边同一题的提交问题摘要也须一致。这些是本地一致性检查，并不独立认证回读证据。若两个 v1 批次均用 `regrade` 升级，只比较两个 v2 结果，不混比 v1 和 v2，也不混比合成与操作者回读。输出包含两边各自计数和 `outcomeBreakdown`：双通过 `bothPass`、左独胜 `leftWins`、右独胜 `rightWins`、双方不通过 `neitherPass`、未配对 `unpaired`。独胜指一边通过、另一边已评分但不通过（普通失败或触发红线）；任一侧未评分即归入未配对。五项之和等于计划题数。总通过数相等也可能掩盖不同失分。不含原答或模型用量。这不是模型调度、显著性检验或十题发版验收。
 
+## 版本 × 环境：四格离线实验复核
+
+当新旧版本在不同市场时点或资料环境拿到不同成绩，不要把两个对角格的差直接归给版本。这个只读研究入口复用现有冻结清单、原答和确定性评分，不调用模型或替代发布验收。
+
+```sh
+fundlix-eval batch environment --example
+fundlix-eval batch environment --example-packet > example-packet.json
+fundlix-eval batch environment example-packet.json
+```
+
+公开样例用十个虚构得分项和 16 份合成原答复算[实验文章](https://hpoenixf.com/fundlix-article/articles/agent-evaluation-environment-design)：旧/新版本在早期资料分别均分 75/70，晚期资料 80/90。版本差 −5/+10，旧/新版的环境差 +5/+20；交互是 10−(−5)=15 分。没有真实市场数据、模型调用或上线结论。
+
+每份实验包是 `fundlix-eval-environment-packet@1`（包含已有 `book`、`selection`、`config`、`captures`）。先从已有 `batch freeze` 的原题包和清单出发，将 `captures` 置为 `[]`，用相同命令核对计划摘要、题号、题面 SHA-256、rubric 的 `selectionJson` 摘要；先封存计划再收原答。配置按顺序列旧/新两个版本的实际制品摘要，两个环境的 ID 和身份，重复次数（1–20 是本机分析边界，不是发布题量），共同模型及其实际版本摘要、采样摘要、非被测设置摘要与预算上限。预算字段 modelRequests、toolCalls、outputTokens、wallMs、costMicrosUsd 不适用/未设限时明确为 null，至少一个上限实际登记。不要把真实费用未知写成零，也不要为配平用量重跑答案。按计划选择且仅使用一种口径：
+
+- `frozen-trace`：记录已有工具请求/响应轨迹清单与工具合同的摘要。仅说明对固定轨迹的处理差，不测试独立寻找资料的能力。
+- `frozen-world`：记录真实可重放的资料快照、检索索引、工具合同摘要及 UTC 截止时间；同一环境内两个版本可以走不同调用序列。缺少快照或索引就不要声明已经冻结。
+- `live-paired`：记录每个环境真实同期窗口（起点含、终点不含，UTC）、工具合同及每次提交时刻；两个时段不得重叠。同窗只能控制观测窗口，**不能**证明在线来源与接口响应被冻结。本命令不运行在线实验。
+
+每份 capture 对应一个版本、一个环境、一次重复，携带计划 SHA-256、原始观测的制品/环境/共同控制/选题摘要、不同 Run ID（全包唯一）及实际提交的题面/规则/原答文本 SHA-256。按原提交记录关联 caseId 和 Run，不能事后从新计划抄出虚构观测。所有原答和保存的评分文件作为**原 UTF-8 JSON 字符串**填入 answersJson/resultJson（不存在填 null），原始文件不覆盖。可以保存既有普通结果或冻结结果，须与已有 `scorePlan` 核对；原答文本及整个文件分别保留摘要。源码使用共享 `sealEnvironmentCapture`/[完整样例](../examples/environment-comparison.mjs) 对原 capture 的 `selectionJson` 字节计算 captureSha256，不能让改动后的记录冒充原回执。原答、题包、私有结果和环境材料均留操作者本机。摘要检查的是输入绑定和一致性，不独立认证供应商、真实运行、新会话、预算执行或历史快照。
+
+报告只在**同题同次的四格全部完成并合格**、且计划全体四格均配齐时输出总体版本差、环境差和交互；格均分也仅在该格所有计划位置有效时出现。缺答/未评/条件不符分类保留，score 为 null 不是 0。每个有效的题次按确定性 points/maximum×100 等权计算，原红线和原判定仍可分别看到；不是通过率或最终语义裁判。该最小实现不混合不同 rubric 字节，不支持待 LLM 语义初评的题，环境不同且事实对应的评分细则需要变化时另做明确的研究设计，而不是偷偷更换评分表。无统计外推、自动晋级或真实测试。真实对照后续研究见 #125/#238。
 ## 怎么看结果
 
 - [题库](../examples/cases.json)记录题目版本、评分规则版本、各项分值和通过线。每一项须匹配一条完整的参考行；匹配前统一 Unicode、空格和大小写。

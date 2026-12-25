@@ -33,7 +33,15 @@
 <button id="matrix-config-download" type="button" class="secondary">下载配置</button><button id="matrix-plan-download" type="button" class="secondary">下载计划</button>
 <div id="capture-wrap"><label for="captures">已绑定的原回答记录（capture JSON，多选）</label><input id="captures" type="file" accept=".json,application/json" multiple><p class="hint">零份也可以查看未评分的完整范围；不读取、不上传其他文件。</p></div>
 <button id="matrix-score" type="button">对照评分</button></div>
-<div id="matrix-results" hidden><h3 id="matrix-origin"></h3><div id="matrix-metrics" class="compare-grid"></div><h3>同题配对</h3><div id="matrix-pairs"></div><button id="matrix-export" type="button" class="secondary">导出对照报告 JSON</button></div></section>
+<div id="matrix-results" hidden><h3 id="matrix-origin"></h3><div id="matrix-metrics" class="compare-grid"></div><h3>同题配对</h3><div id="matrix-pairs"></div><button id="matrix-export" type="button" class="secondary">导出对照报告 JSON</button></div>
+<details id="environment-detail"><summary>实验复核：版本 × 环境四格</summary>
+<p class="hint">区分版本变化与环境变化；每题每次需四格齐全。导入已有原答与结果，不重跑、不补缺答，不作为发版验收。</p>
+<button id="environment-demo" type="button" class="secondary">复算文章的合成例</button>
+<label for="environment-packet">本机四格实验包（JSON）</label><input id="environment-packet" type="file" accept=".json,application/json">
+<button id="environment-score" type="button">核对现有四格记录</button>
+<div id="environment-results" hidden><h3 id="environment-origin"></h3><p id="environment-counts"></p><div id="environment-means" class="compare-grid"></div><div id="environment-effects"></div>
+<details><summary>查看每题每次的匹配情况</summary><div id="environment-rows"></div></details>
+<button id="environment-export" class="secondary" type="button">下载只读比较报告 JSON</button></div></details></section>
 <section aria-labelledby="history-title"><p class="eyebrow">LOCAL HISTORY</p><h2 id="history-title">本机运行历史</h2><p class="hint">仅保留最近 20 次的时间和汇总计数。题目、原答、逐题结果及文件名均不保存。</p>
 <ol id="history"></ol><button class="secondary" id="clear" type="button">清空本机历史</button></section>
 <footer>Fundlix Eval · 离线工作台 不读取账户或执行器配置。</footer></main></body></html>

@@ -25,7 +25,7 @@ try {
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
-    'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, ...fixtures.map(name => 'examples/' + name + '.json')]);
+    'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, 'examples/environment-comparison.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
@@ -78,6 +78,12 @@ try {
   assert.match(cli('report-ci','semantic-out/result.json','junit'),/failures="0" errors="1"/);
   assert.match(cli('report-ci','semantic-out/result.json','summary'),/semantic-review-pending: 1/);
 
+  const environment = JSON.parse(cli('batch','environment','--example'));
+  assert.deepEqual(environment.means.map(x=>x.meanScore),[75,70,80,90]);
+  assert.equal(environment.effects.interaction,15);
+  assert.equal(environment.releaseEligible,false);
+  writeFileSync(join(cwd,'environment-packet.json'),cli('batch','environment','--example-packet'));
+  assert.deepEqual(JSON.parse(cli('batch','environment','environment-packet.json')),environment);
   const memory = JSON.parse(cli('memory', 'demo'));
   assert.equal(memory.population, 'synthetic-fixture');
   assert.equal(memory.on.summary.recall.hits, 6);

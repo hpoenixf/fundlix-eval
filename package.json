@@ -96,6 +96,8 @@
     "src/frozen-selection.mjs",
     "src/selection-plan.mjs",
     "src/scored-plan.mjs",
+    "src/environment-comparison.mjs",
+    "examples/environment-comparison.mjs",
     "src/native-report-adapter.mjs",
     "src/prepare-cli-smoke.mjs",
     "src/score-fundlix.mjs",

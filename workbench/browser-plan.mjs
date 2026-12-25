@@ -3,6 +3,7 @@ import { prepareSelection, selectedCases, selectionJson, planFromSelection, asse
 import { frozenPlan, scorePlan, buildMatrixPlan, prepareMatrixScore, captureRecord, matrixMarkdown } from './scored-plan.mjs';
 import { questions, reviewRequirements } from './evaluate.mjs';
 export { scorePlan, questions, selectionJson, matrixMarkdown, reviewRequirements };
+export { compareEnvironments } from './environment-comparison.mjs';
 const sha = async text => {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
