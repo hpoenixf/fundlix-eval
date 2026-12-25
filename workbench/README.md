@@ -13,7 +13,7 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory eval-workbench
 
 浏览器打开 `http://127.0.0.1:8080/`。服务器部署只需构建出的静态目录，不要公开仓库、私有题包、原始回答或结果目录。WebCrypto 需要 HTTPS 或 loopback；服务须用 JavaScript MIME 类型返回 `.mjs`。没有公网来源、外链依赖、后端写入或模型请求。
 
-公开仓库已有 Package 工作流在 main/tag 的 push 中保留与源提交对应的 `eval-workbench-<commit SHA>` 产物（七天）。产物只含上述工作台允许清单内静态资产、原公开历史比较页 `comparison.html` 及 `SHA256SUMS`。部署者核准官方仓库、提交、成功的 CI/制品与外层下载摘要，在同一个静态站点独立版本目录内校验允许清单内全部资产及历史比较页的摘要和字节，再原子切换目录。验收需核实际 HTTPS 页面及每份资源的正确 MIME/正文 SHA，浏览器离线评分流程与 CLI 保持一致。保留上一已验收版本供精确回滚。仅有制品、npm 发布或本地成功不代表自己的服务器已部署。
+公开仓库已有 Package 工作流在 main/tag 的 push 中保留与源提交对应的 `eval-workbench-<commit SHA>` 产物（七天）。产物只含上述工作台允许清单内静态资产、原公开历史比较页 `comparison.html` 及 `SHA256SUMS`。部署者核准官方仓库、提交、成功的 CI/制品与外层下载摘要，在同一个静态站点独立版本目录内校验允许清单内全部资产及历史比较页的摘要和字节，再原子切换目录。验收需核实际 HTTPS 页面及每份资源的正确 MIME/正文 SHA，浏览器离线评分流程与 CLI 保持一致。保留上一已验收版本供精确回滚。仅有制品、npm 发布或本地成功不代表自己的服务器已部署。 构建完整公开制品用 `node workbench/artifact.mjs NEW_DIRECTORY`：复用宿主的静态资产允许清单，加入历史比较页，拒绝额外文件、缺失文件和非普通文件后写入 SHA256SUMS。PR 与 main/tag 使用同一个组装入口；仅正式推送留存制品。
 
 ## 第一轮可以这样做
 
