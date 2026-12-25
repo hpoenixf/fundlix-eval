@@ -106,6 +106,13 @@ function paintReview(view){
       if(!item.required){detail.append(node('p',row.originalAvailable?'本阶段无需执行':'缺少原答，不触发模型'));continue;}
       detail.append(node('p',(meta?.modelRevision??'模型未配置')+' · '+(item.verdict?semanticVerdicts[item.verdict]:
         ({ready:'待明确启动',unknown:'发送未知，不重发',unavailable:'配置或证据待核', 'not-prepared':'待准备','synthetic-fixture':'合成预览，不发送'}[attempt]??'待完成'))));
+      if(meta?.diagnostic){
+        const reason=({configuration:'未配置评审模型', 'review-configuration':'评审判据配置超限',
+          'input-evidence':'评审输入或阶段绑定未核实', 'receipt-evidence':'原评审回执未核实',
+          'judge-response-contract':'评审响应或引用未满足协议', 'budget-evidence':'评审用量与预留边界不符',
+          unknown:'评审响应未知，不能判断具体原因'})[meta.diagnostic.domain]??'评审诊断未知';
+        detail.append(node('p',reason+'（'+meta.diagnostic.code+'）；不代表原答有误。'));
+      }
       if(meta?.usage)detail.append(node('p','原用量：输入 '+meta.usage.input+' · 输出 '+meta.usage.output+' Token；费用估算 '+(meta.estimatedMicrosUsd===null?'未知':'$'+(meta.estimatedMicrosUsd/1000000).toFixed(6))));
       if(phase==='failureReview')detail.append(node('p','必需复核；不能自动覆盖原判定或红线。'));
       if(attempt==='ready'&&row.previews[phase]){

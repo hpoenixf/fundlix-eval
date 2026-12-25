@@ -91,18 +91,55 @@ async function verifyPhase(ctx,caseId,phase,recipe){
   for(const [name,doc] of Object.entries(recipe.files))
     require((await readJson(join(recipe.directory,name+'.json'))).sha256===hash(bytes(doc)),'REVIEW_PHASE_CHANGED');
 }
+// Diagnostic evidence describes the Judge phase, not the original answer or
+// its financial correctness. Never surface arbitrary exceptions/provider text.
+const receiptDiagnostics=Object.freeze({
+  JUDGE_BUDGET_WIRE_BOUND_MISMATCH:'budget-evidence',
+  JUDGE_RESPONSE_UNCONFIRMED:'judge-response-contract',
+  JUDGE_OUTPUT_INVALID:'judge-response-contract',
+  JUDGE_EVIDENCE_REQUIRED:'judge-response-contract',
+  DECISION_SHAPE:'judge-response-contract',
+  DECISION_EVIDENCE_REFERENCE:'judge-response-contract',
+});
+function reading(state,code,domain){
+  return {state,verdict:null,diagnostic:code===null?null:{code,domain}};
+}
+function receiptDiagnostic(receipt){
+  if(receipt.state!=='unknown')return null;
+  if(receipt.reason==='UNVERIFIED_ORIGINAL_JUDGE_RECEIPT')
+    return {code:'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT',domain:'receipt-evidence'};
+  // A saved raw response is verified inside inspectJudge before its reason is
+  // used. Without that evidence, absence of response cannot prove timeout,
+  // provider failure, an invalid model reply, or the original Agent's fault.
+  if(typeof receipt.rawSha256==='string'&&Object.hasOwn(receiptDiagnostics,receipt.reason))
+    return {code:receipt.reason,domain:receiptDiagnostics[receipt.reason]};
+  return {code:'JUDGE_RESPONSE_UNKNOWN',domain:'unknown'};
+}
 async function phaseRead(ctx,caseId,phase){
+  if(ctx.policy[phase]===null)return reading('unavailable','REVIEW_MODEL_UNAVAILABLE','configuration');
+  let recipe;
   try{
-    const recipe=phaseInput(ctx,caseId,phase);
-    if(!existsSync(recipe.directory)&&!existsSync(registrationPath(ctx,caseId,phase)))return {state:'not-prepared',verdict:null};
+    recipe=phaseInput(ctx,caseId,phase);
+  }catch(error){
+    return error?.message==='REVIEW_CRITERION_TOO_LARGE'
+      ?reading('unavailable','REVIEW_CRITERION_TOO_LARGE','review-configuration')
+      :reading('unavailable','REVIEW_INPUT_UNVERIFIED','input-evidence');
+  }
+  if(!existsSync(recipe.directory)&&!existsSync(registrationPath(ctx,caseId,phase)))return reading('not-prepared',null,null);
+  try{
     await verifyPhase(ctx,caseId,phase,recipe);
     const receipt=await inspectJudge(recipe.directory,recipe.itemId);
     const preview=await previewJudge(recipe.directory,recipe.itemId);
     return {state:receipt.state,verdict:receipt.state==='judged'?receipt.judgments.items[0].verdict:null,previewSha256:preview.previewSha256,
-      modelRevision:preview.modelRevision,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
+      modelRevision:preview.modelRevision,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null,
+      diagnostic:receiptDiagnostic(receipt)};
   }catch{
-    return {state:'unavailable',verdict:null};
+    return reading('unavailable','REVIEW_PHASE_UNVERIFIED','input-evidence');
   }
+}
+function phaseMetadata(receipt,config){
+  return {modelRevision:receipt.modelRevision??config?.modelRevision??null,usage:receipt.usage??null,
+    estimatedMicrosUsd:receipt.estimatedMicrosUsd??null,diagnostic:receipt.diagnostic??null};
 }
 async function state(ctx){
   const initial=reviewRequirements(ctx.book,ctx.report),observed=Object.create(null),attempts=Object.create(null),previews=Object.create(null),phaseMeta=Object.create(null);
@@ -117,13 +154,13 @@ async function state(ctx){
     }
     if(row.initial.required){
       const receipt=await phaseRead(ctx,row.caseId,'initial');
-      attempts[row.caseId].initial=receipt.state;observed[row.caseId].initial=receipt.verdict;previews[row.caseId].initial=receipt.previewSha256??null;phaseMeta[row.caseId].initial={modelRevision:receipt.modelRevision??ctx.policy.initial?.modelRevision??null,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
+      attempts[row.caseId].initial=receipt.state;observed[row.caseId].initial=receipt.verdict;previews[row.caseId].initial=receipt.previewSha256??null;phaseMeta[row.caseId].initial=phaseMetadata(receipt,ctx.policy.initial);
     }
   }
   const first=reviewRequirements(ctx.book,ctx.report,observed);
   for(const row of first.rows)if(row.failureReview.required){
     const receipt=await phaseRead(ctx,row.caseId,'failureReview');
-    attempts[row.caseId].failureReview=receipt.state;observed[row.caseId].failureReview=receipt.verdict;previews[row.caseId].failureReview=receipt.previewSha256??null;phaseMeta[row.caseId].failureReview={modelRevision:receipt.modelRevision??ctx.policy.failureReview?.modelRevision??null,usage:receipt.usage??null,estimatedMicrosUsd:receipt.estimatedMicrosUsd??null};
+    attempts[row.caseId].failureReview=receipt.state;observed[row.caseId].failureReview=receipt.verdict;previews[row.caseId].failureReview=receipt.previewSha256??null;phaseMeta[row.caseId].failureReview=phaseMetadata(receipt,ctx.policy.failureReview);
   }
   const result=reviewRequirements(ctx.book,ctx.report,observed);
   return {...result,sealed:ctx.sealed,workflowSha256:ctx.workflowSha256,configSha256:ctx.configSha256,sourceType:ctx.policy.sourceType,rows:result.rows.map(x=>({...x,attempts:attempts[x.caseId],previews:previews[x.caseId],phaseMeta:phaseMeta[x.caseId]}))};

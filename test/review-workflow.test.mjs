@@ -128,12 +128,25 @@ test('uncertain sending never resends; a prior confirmed adverse primary keeps i
   rmSync(join(p,receipt)); // Original attempt exists; its receipt temporarily absent.
   const pending=await inspectReviewWorkflow(f.dir);
   assert.equal(row(pending,'llm').initial.state,'pending');
+  assert.deepEqual(row(pending,'llm').phaseMeta.initial.diagnostic,
+    {code:'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT',domain:'receipt-evidence'});
   assert.equal(row(pending,'llm').failureReview.required,true);
   const unknown=await advance(f,'llm','failureReview','supported',seen,{request:async()=>{seen.push('unknown');throw Error('transport');}});
   assert.equal(unknown.receipt.state,'unknown');
   assert.equal(row(unknown.workflow,'llm').failureReview.state,'pending');
+  assert.deepEqual(row(unknown.workflow,'llm').phaseMeta.failureReview.diagnostic,
+    {code:'JUDGE_RESPONSE_UNKNOWN',domain:'unknown'});
   assert.equal((await advance(f,'llm','failureReview','supported',seen,{request:()=>assert.fail('retry unknown')})).receipt.state,'unknown');
   assert.equal(seen.length,2);
+  const unknownDir=join(f.dir,'review-llm-failureReview');
+  const unknownReceipt=join(unknownDir,readdirSync(unknownDir).find(x=>x.endsWith('.receipt.json')));
+  const changedReceipt=JSON.parse(readFileSync(unknownReceipt));
+  changedReceipt.reason='synthetic-untrusted-provider-error';
+  writeFileSync(unknownReceipt,JSON.stringify(changedReceipt));
+  const stillUnknown=await inspectReviewWorkflow(f.dir);
+  assert.deepEqual(row(stillUnknown,'llm').phaseMeta.failureReview.diagnostic,
+    {code:'JUDGE_RESPONSE_UNKNOWN',domain:'unknown'});
+  assert.ok(!JSON.stringify(stillUnknown).includes(changedReceipt.reason));
   writeFileSync(join(f.dir,'answers.json'),JSON.stringify({...f.answers,answers:[]}));
   await assert.rejects(inspectReviewWorkflow(f.dir),/REVIEW_CAPTURE_BINDING|REVIEW_WORKFLOW_CHANGED/);
 });
@@ -143,6 +156,8 @@ test('missing model config and missing originals preserve pending review; no net
   assert.equal(due.prepared.length,0);assert.equal(due.unavailable.length,6);
   assert.equal(row(due,'offline').failureReview.required,true);
   assert.equal(row(due,'offline').failureReview.state,'pending');
+  assert.deepEqual(row(due,'offline').phaseMeta.failureReview.diagnostic,
+    {code:'REVIEW_MODEL_UNAVAILABLE',domain:'configuration'});
   assert.ok(existsSync(join(f.dir,'review-obligation-offline.json')));
   assert.equal(row(due,'missing').initial.required,false);
   const cli=(...args)=>JSON.parse(execFileSync(process.execPath,['bin/fundlix-eval.mjs','judge',...args],{encoding:'utf8'}));
@@ -155,6 +170,40 @@ test('missing model config and missing originals preserve pending review; no net
   assert.equal(restored.prepared.length,3);
   assert.equal(row(restored,'offline').failureReview.state,'pending');
   assert.ok(row(restored,'offline').previews.failureReview);
+  assert.equal(row(restored,'offline').phaseMeta.failureReview.diagnostic,null);
+  const path=join(f.dir,'review-offline-failureReview','rubric.json');
+  writeFileSync(path,'{"synthetic":"tampered fixture, no private data"}');
+  const changed=await inspectReviewWorkflow(f.dir);
+  assert.deepEqual(row(changed,'offline').phaseMeta.failureReview.diagnostic,
+    {code:'REVIEW_PHASE_UNVERIFIED',domain:'input-evidence'});
+  assert.equal(row(changed,'offline').ruleVerdict,'fail');
+  assert.equal(row(changed,'offline').failureReview.required,true);
+});
+
+test('verified malformed Judge response is a review protocol problem, not a failed original or repeat opportunity',async t=>{
+  const f=fixture(t),seen=[];await prepareReviewWorkflow(f.dir);
+  const before=await inspectReviewWorkflow(f.dir);
+  const invalid=await advance(f,'offline','failureReview','supported',seen,{
+    request:async(_url,init)=>{
+      const b=JSON.parse(init.body);seen.push(b);
+      return new Response(JSON.stringify({id:'resp_fixture_invalid',model:b.model,status:'completed',
+        usage:{input_tokens:200,output_tokens:20,total_tokens:220},
+        output:[{type:'message',role:'assistant',status:'completed',content:[{
+          type:'output_text',text:'synthetic-invalid-json-not-for-public-summary'}]}]}));
+    }
+  });
+  const failed=row(invalid.workflow,'offline');
+  assert.equal(invalid.receipt.state,'unknown');
+  assert.equal(failed.ruleVerdict,row(before,'offline').ruleVerdict);
+  assert.equal(failed.failureReview.required,true);
+  assert.equal(failed.failureReview.verdict,null);
+  assert.deepEqual(failed.phaseMeta.failureReview.diagnostic,
+    {code:'JUDGE_OUTPUT_INVALID',domain:'judge-response-contract'});
+  assert.ok(!JSON.stringify(invalid.workflow).includes('synthetic-invalid-json-not-for-public-summary'));
+  assert.equal((await advance(f,'offline','failureReview','supported',seen,{
+    request:()=>assert.fail('must not resend unknown receipt')
+  })).receipt.state,'unknown');
+  assert.equal(seen.length,1);
 });
 
 test('the same Study amount writer admits at most one competing Judge hold, carries unknown into next day, and fails on a lost registered phase',async t=>{

@@ -358,4 +358,6 @@ fundlix-eval judge run-review PRIVATE_DIR CASE_ID initial --live --confirm-previ
 fundlix-eval judge run-review PRIVATE_DIR CASE_ID failureReview --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
 ```
 
+私有评审工作流的只读视图（CLI 和操作台 GUI）还提供有限枚举的 `phaseMeta[phase].diagnostic`，区分模型未配置、输入/阶段绑定或原回执未核实、已核实的 Judge 响应协议问题、已核实的用量与预算证据不符、响应未知。诊断不等同于原答错误或独立人评，不把缺少响应字节猜成超时，不改原判定或允许重试；不会把原始供应商异常、输出文本复制进工作流诊断。
+
 所有实际初评失败都必须追加独立 LLM 复核，包括红线拦截，但语义结果绝不推翻红线或原分。缺原答不算失败。复核给模型看的仍是同一原答、同一限定证据、同一判据，不透出初评结果，不重发原题。初评运行结束自动持久化新复核义务与可执行预览；复核实际模型支出仍须经过共享普通预算，缺额度或未知结果保留待执行或待核状态。离线工作台用同一个规则投影展示待复核，不调用模型。
