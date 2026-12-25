@@ -81,7 +81,7 @@ test('existing owner probe protects every operator route; only independently enr
   assert.match(operatorPage.text,/href="\.\/offline\/">本机离线评分/);
   const offline='/operator/offline/',publicDirectory=join(dir,'public-workbench');
   await build(publicDirectory);
-  for(const name of ['index.html','app.mjs','browser-plan.mjs','evaluate.mjs','selection-plan.mjs','scored-plan.mjs','environment-comparison.mjs','packets.mjs','style.css']){
+  for(const name of ['index.html','app.mjs','browser-plan.mjs','evaluate.mjs','selection-plan.mjs','scored-plan.mjs','environment-comparison.mjs','pass-audit.mjs','calibration-rows.mjs','packets.mjs','style.css']){
     const route=name==='index.html'?offline:offline+name;
     assert.equal((await send(port,route)).status,401);
     assert.equal((await send(port,route,{cookie:'session=other'})).status,403);

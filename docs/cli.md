@@ -88,6 +88,36 @@ node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
 
 Pairing requires identical frozen selection and applied-rubric hashes. Each side must have a separately submitted Run ID for every selected case, including pending slots; copying a score directory does not create a second run. Use a fresh Run prefix for the other side. Matching scores are fine when the declared Run IDs are disjoint. The local manifests must still verify against the shared frozen selection. Each scored row must also match its original capture state, case and original rubric version, and the expected report/answer digests must be present (or null when absent). The submitted question digest must agree across the two arms. These are local consistency checks, not independent authentication of the captures. If using `regrade` on two originally frozen v1 batches, compare only their v2 results; don't mix v1 and v2. The summary includes each arm’s verdict counts and `outcomeBreakdown`: `bothPass`, `leftWins`, `rightWins`, `neitherPass`, and `unpaired`. Wins require one pass against a scored non-pass (fail or rule veto); any unscored side is unpaired. The five counts sum to the planned denominator. Equal total passes can still conceal different failures. No raw replies or usage are emitted. Do not mix synthetic and operator captures. This is sampling and offline comparison, not model dispatch, a significance test, or the ten-case release smoke.
 
+## Audit already-passed answers without changing the original score
+
+```sh
+fundlix-eval judge audit --example
+fundlix-eval judge audit --example-packet > example-audit.json
+fundlix-eval judge audit example-audit.json
+```
+
+The [fictional worked example](../examples/pass-audit.mjs) has 80 eligible high-risk passes, fixed-seed selection of 10 (12.5%), and independent fictional reference votes identifying one false acceptance. A separate 20 ordinary-risk passes are not sampled. The observed 1/10 is only the ten auditable sampled cases; **population error is not estimated**. Original failures, the existing mandatory failure-review obligations, and vetoes remain separate. Nothing calls a model or changes an original verdict, budget or release gate. This is the first offline slice of [the review design](https://hpoenixf.com/fundlix-article/en/articles/fundlix-eval-score-is-not-verdict).
+
+For an existing locally sealed Judge workflow, keep the originals where they already are:
+
+```sh
+fundlix-eval judge workflow PRIVATE_DIR
+fundlix-eval judge audit-frame PRIVATE_DIR WORKFLOW_SHA256 > frame.json
+fundlix-eval judge audit-pack frame.json policy.json > sample.json
+fundlix-eval judge audit sample.json > sample-report.json
+# After the existing independently bound human reviews become available:
+fundlix-eval judge audit-pack frame.json policy.json calibration-plan.json votes.json > reviewed.json
+fundlix-eval judge audit reviewed.json
+```
+
+`audit-frame` requires the already-sealed workflow and exact workflow SHA-256 (from `judge workflow`), reads the original question, answer, Run, rubric, source capture and verified review phases, and exports only a digest projection. It does not open another review phase or modify the directory. Case IDs, Run IDs and digests may still be sensitive: keep real frames/reviews local. The original answer and source text are not exported.
+
+Declare `policy.json` before viewing independent adjudication, with schema `fundlix-eval-pass-audit-policy@1`, the exact `frameSha256`, a fixed `seed`, and `strata` containing `{id,risk,rateBasisPoints,candidates}`. Assign every original case ID to exactly one stratum, including unsuccessful/missing ones. `risk` is `high` or `standard`; cases that have rule red lines cannot be downgraded to standard. Per-stratum sample size is ceil(eligible PASS × rateBasisPoints / 10000); rates of 0–10000 are allowed, except an eligible high-risk stratum needs a positive rate. Selection uses the existing deterministic digest rank. Only a completed original L0 pass, not LLM-only, with any required initial semantics supported, no existing failure obligation and no pending phase is eligible. Missing, failed, pending and unscored originals never count as sampled passes. Timeouts are not separately observable in this answer schema.
+
+An optional existing `fundlix-calibration-plan@1` must have `policySha256` equal to the reported **audit plan SHA-256**, population equal to `sourceType`, and items drawn only from the selected passes or existing failure-review cases. Match the item ID, declared stratum/risk, exact `answerSha256` and `sourcesSha256`; the latter hashes `selectionJson` of the ordered `{sourceId,sha256}` records (each source's original UTF-8 text hash). The pinned audit plan also binds case/rubric versions, prompt/rubric hashes, original score, Run and previous Judge verdicts. Use existing `fundlix-calibration-votes@1` bound to the calibration plan digest and three distinct declared reviewers; retain absent votes as absent. Do not invent a judge configuration or reviewer identity. The calibration validator requires the registered judge fingerprint even when no AB/BA votes exist. The offline workbench accepts the exact packet from `audit-pack`, shows strata and original outcomes, and returns the same report bytes as the CLI.
+
+Independent matching human votes, or an explicit arbiter for disagreement, supply the existing reference labels. A model opinion alone never confirms correctness. `contradicted` or `unsupported` from that independent reference means a sampled PASS should not have been cleared under its frozen rubric; `indeterminate`, missing votes and unresolved disagreement remain unknown. A supported independent reference may identify an original L0 failure as a false rejection, but never removes a veto or overwrites the original result. Report population, sampled/unsampled, auditable and unknown counts, observed sample error numerator and denominator, population share, sampling fraction and design weight. This implementation makes no population estimate, cannot separately identify an insufficient rubric or unavailable runtime evidence from the existing indeterminate label, and does not authenticate reviewer identities, prove independence or prove the sample was prospectively registered. Preserve original records and investigate those causes separately; no automated attribution or real PASS model calls yet.
+
 ## Version × environment: a four-cell offline review
 
 A before/after comparison across changing data is confounded. This read-only research command reuses the frozen case selection, original answers and saved deterministic results. It neither dispatches agents nor qualifies a release.

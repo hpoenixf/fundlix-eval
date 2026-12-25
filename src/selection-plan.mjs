@@ -16,6 +16,14 @@ function ordered(x) {
 export const selectionJson = x => JSON.stringify(ordered(x),null,2)+'\n';
 const byId = (a,b) => alpha(a.id,b.id);
 
+// Reuse the deterministic, order-independent digest ranking in offline research.
+export function rankedSample(candidates, digests, count) {
+  require(candidates.length===digests.length && digests.every(x=>/^[a-f0-9]{64}$/.test(x)) &&
+    Number.isInteger(count) && count>=0 && count<=candidates.length,'INVALID_SELECTION_DIGEST');
+  return candidates.map((c,i)=>[digests[i],c]).sort(([a,x],[b,y])=>alpha(a,b)||alpha(x,y))
+    .slice(0,count).map(([,c])=>c).sort(alpha);
+}
+
 export function prepareSelection(book, plan, seed) {
   require(typeof seed==='string' && /^[A-Za-z0-9._-]{1,128}$/.test(seed),'INVALID_SELECTION_SEED');
   evaluate(book,{schema:'fundlix-eval-answers@1',answers:[]});
@@ -50,9 +58,7 @@ export function prepareSelection(book, plan, seed) {
   function finish(digests) {
     require(digests.length===inputs.length && digests.every(x=>/^[a-f0-9]{64}$/.test(x)), 'INVALID_SELECTION_DIGEST');
     const rankedStrata=strata.map(({id,count,candidates,offset})=>{
-      const ranked=candidates.map((c,i)=>[digests[offset+i],c])
-        .sort(([a,x],[b,y])=>alpha(a,b)||alpha(x,y));
-      return {id,count,candidates,selected:ranked.slice(0,count).map(([,c])=>c).sort(alpha)};
+      return {id,count,candidates,selected:rankedSample(candidates,digests.slice(offset,offset+candidates.length),count)};
     }).sort(byId);
     return {schema,seed,casebookSha256:digests.at(-1),rubricVersion,strata:rankedStrata};
   }

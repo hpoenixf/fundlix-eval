@@ -11,7 +11,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {evaluate,questions,reviewRequirements} from '../src/evaluate.mjs';
-import {prepareReviewWorkflow,inspectReviewWorkflow,runReviewPhase,ordinaryReviewExposure} from '../advisory/review-workflow.mjs';
+import {prepareReviewWorkflow,inspectReviewWorkflow,runReviewPhase,ordinaryReviewExposure,inspectAuditFrame} from '../advisory/review-workflow.mjs';
 import {sharedStudyReservation} from '../integrations/study.mjs';
 import {runJudgeOne} from '../advisory/judge-execute.mjs';
 import {freezeSelection} from '../src/frozen-selection.mjs';
@@ -110,6 +110,15 @@ test('both/offline failures and red lines are review obligations, LLM failures a
   assert.equal(row(red.workflow,'redline').failureReview.verdict,'supported');
   assert.equal(row(red.workflow,'redline').pending,true); // its LLM initial still pending
   assert.ok(!JSON.stringify(red.workflow).includes('Mock semantic result'));
+  const frame=await inspectAuditFrame(f.dir,red.workflow.workflowSha256);
+  // Preserve the verified prior adverse initial vote and subsequent independent
+  // failure review. Neither makes an LLM-only or vetoed case into an L0 PASS.
+  assert.equal(row(frame,'llm').ruleVerdict,'unscored');
+  assert.equal(row(frame,'llm').initial.verdict,'contradicted');
+  assert.equal(row(frame,'llm').failureReview.verdict,'supported');
+  assert.equal(row(frame,'redline').ruleVerdict,'blocked');
+  assert.equal(row(frame,'redline').failureReview.verdict,'supported');
+  assert.ok(!JSON.stringify(frame).includes('Mock semantic result'));
   assert.deepEqual(f.report,evaluate(f.book,f.answers));
 });
 test('uncertain sending never resends; a prior confirmed adverse primary keeps its review obligation',async t=>{

@@ -4,10 +4,12 @@ import { frozenPlan, scorePlan, buildMatrixPlan, prepareMatrixScore, captureReco
 import { questions, reviewRequirements } from './evaluate.mjs';
 export { scorePlan, questions, selectionJson, matrixMarkdown, reviewRequirements };
 export { compareEnvironments } from './environment-comparison.mjs';
+import {auditPasses as auditCore} from './pass-audit.mjs';
 const sha = async text => {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 };
+export const auditPasses=packet=>auditCore(packet,sha);
 export async function freeze(book,strata,seed) {
   const { inputs,finish }=prepareSelection(book,strata,seed);
   const selection=finish(await Promise.all(inputs.map(sha)));

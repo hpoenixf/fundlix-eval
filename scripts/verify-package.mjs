@@ -25,7 +25,7 @@ try {
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
     'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
-    'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, 'examples/environment-comparison.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
+    'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, 'examples/environment-comparison.mjs', 'examples/pass-audit.mjs', 'src/pass-audit.mjs', 'src/calibration-rows.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
   for (const {path} of pack.files) assert.ok(allowed.has(path) || /^src\/[\w-]+\.mjs$/.test(path), path);
   writeFileSync(join(cwd, 'package.json'), '{"private":true,"type":"module"}');
@@ -84,6 +84,17 @@ try {
   assert.equal(environment.releaseEligible,false);
   writeFileSync(join(cwd,'environment-packet.json'),cli('batch','environment','--example-packet'));
   assert.deepEqual(JSON.parse(cli('batch','environment','environment-packet.json')),environment);
+  const frame=JSON.parse(cli('judge','audit-frame',reviewDir,due.workflowSha256));
+  assert.equal(frame.rows[0].answerSha256,judgeHash('9'));assert.equal(frame.rows[0].ruleVerdict,'fail');
+  assert.throws(()=>cli('judge','audit-frame',reviewDir,'0'.repeat(64)),e=>e.status===1&&!e.stdout);
+  const audit=JSON.parse(cli('judge','audit','--example'));
+  assert.equal(audit.passSample.sampled,10);assert.equal(audit.passSample.falseAcceptance,1);
+  assert.equal(audit.passSample.populationErrorEstimate,null);assert.equal(audit.releaseEligible,false);
+  const auditPacket=cli('judge','audit','--example-packet');writeFileSync(join(cwd,'audit-packet.json'),auditPacket);
+  assert.equal(cli('judge','audit','audit-packet.json'),cli('judge','audit','--example'));
+  const samplePacket=JSON.parse(auditPacket);
+  for(const [name,value] of Object.entries({frame:samplePacket.frame,policy:samplePacket.policy,plan:samplePacket.review.plan,votes:samplePacket.review.votes}))writeFileSync(join(cwd,'audit-'+name+'.json'),JSON.stringify(value));
+  assert.equal(cli('judge','audit-pack','audit-frame.json','audit-policy.json','audit-plan.json','audit-votes.json'),auditPacket);
   const memory = JSON.parse(cli('memory', 'demo'));
   assert.equal(memory.population, 'synthetic-fixture');
   assert.equal(memory.on.summary.recall.hits, 6);

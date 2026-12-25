@@ -241,7 +241,7 @@ export async function runJudgeOne(directory,itemId,{expectedPreviewSha256,author
   }finally{release();}
 }
 
-const usageText='fundlix-eval judge workflow DIRECTORY\nfundlix-eval judge prepare-reviews DIRECTORY\nfundlix-eval judge run-review DIRECTORY CASE_ID PHASE --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]\nfundlix-eval judge prompt\nfundlix-eval judge preview DIRECTORY ITEM_ID\nfundlix-eval judge inspect DIRECTORY ITEM_ID [--private]\nfundlix-eval judge run-one DIRECTORY ITEM_ID --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]';
+const usageText='fundlix-eval judge audit-frame DIRECTORY WORKFLOW_SHA256\nfundlix-eval judge audit-pack FRAME.json POLICY.json [CALIBRATION_PLAN.json VOTES.json]\nfundlix-eval judge audit PACKET.json | --example | --example-packet\nfundlix-eval judge workflow DIRECTORY\nfundlix-eval judge prepare-reviews DIRECTORY\nfundlix-eval judge run-review DIRECTORY CASE_ID PHASE --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]\nfundlix-eval judge prompt\nfundlix-eval judge preview DIRECTORY ITEM_ID\nfundlix-eval judge inspect DIRECTORY ITEM_ID [--private]\nfundlix-eval judge run-one DIRECTORY ITEM_ID --live --confirm-preview SHA256 --admission-module FILE.mjs [--provider-env]';
 
 // Ordinary CLI prints only operational metadata. The explicit private view
 // includes the judgment explanation and can be supplied to existing reconcile.
@@ -257,7 +257,22 @@ export async function judgeCli(args){
   try{
     if((mode==='--help'||mode==='help')&&args.length===1){console.log(usageText);return;}
     let value;
-    if(['workflow','prepare-reviews'].includes(mode)&&args.length===2){
+    if(mode==='audit-frame'&&args.length===3){
+      const {inspectAuditFrame}=await import('./review-workflow.mjs');
+      const {selectionJson}=await import('../src/selection-plan.mjs');
+      process.stdout.write(selectionJson(await inspectAuditFrame(dir,item)));return;
+    }else if(mode==='audit-pack'&&[3,5].includes(args.length)){
+      const {auditPasses}=await import('../src/pass-audit.mjs');
+      const {selectionJson}=await import('../src/selection-plan.mjs');
+      const [frame,policy,plan,votes]=await Promise.all(args.slice(1).map(async path=>(await readJson(path)).doc));
+      const packet={schema:'fundlix-eval-pass-audit-packet@1',frame,policy,review:args.length===5?{plan,votes}:null};
+      await auditPasses(packet,hash);process.stdout.write(selectionJson(packet));return;
+    }else if(mode==='audit'&&args.length===2){
+      const {auditPasses}=await import('../src/pass-audit.mjs');
+      const {selectionJson}=await import('../src/selection-plan.mjs');
+      const packet=['--example','--example-packet'].includes(dir)?await (await import('../examples/pass-audit.mjs')).passAuditExample():(await readJson(dir)).doc;
+      process.stdout.write(selectionJson(dir==='--example-packet'?packet:await auditPasses(packet,hash)));return;
+    }else if(['workflow','prepare-reviews'].includes(mode)&&args.length===2){
       const {inspectReviewWorkflow,prepareReviewWorkflow}=await import('./review-workflow.mjs');
       value=await (mode==='workflow'?inspectReviewWorkflow:prepareReviewWorkflow)(dir);
     }else if(mode==='prompt'&&args.length===1)value={instructions:judgeInstructions,sha256:judgePromptSha256};

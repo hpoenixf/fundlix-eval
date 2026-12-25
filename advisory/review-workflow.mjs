@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,realpathSync,readdirSync,statSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {readJson} from '../src/native-report-adapter.mjs';
+import {selectionJson} from '../src/selection-plan.mjs';
 import {evaluate,reviewRequirements} from '../src/evaluate.mjs';
 import {liveRoute} from '../src/agents-providers.mjs';
 import {judgePromptSha256,inspectJudge,previewJudge,runJudgeOne,ordinaryJudgeExposure} from './judge-execute.mjs';
@@ -128,6 +129,32 @@ async function state(ctx){
   return {...result,sealed:ctx.sealed,workflowSha256:ctx.workflowSha256,configSha256:ctx.configSha256,sourceType:ctx.policy.sourceType,rows:result.rows.map(x=>({...x,attempts:attempts[x.caseId],previews:previews[x.caseId],phaseMeta:phaseMeta[x.caseId]}))};
 }
 export async function inspectReviewWorkflow(directory){return state(await load(directory));}
+
+// Export only a digest projection of an already sealed workflow. The raw
+// answers, sources, prompt and rubric stay in the private source directory.
+// This shared projection also makes the explicitly fictional documentation example.
+export function projectAuditFrame(seal,book,report,captures,rows){
+  const results=new Map(report.results.map(r=>[r.caseId,r])),cases=new Map(book.cases.map(c=>[c.id,c]));
+  const stats=new Map(rows.map(r=>[r.caseId,r]));
+  const projected=captures.items.map(capture=>{
+    const c=cases.get(capture.caseId),r=results.get(c.id),review=stats.get(c.id);
+    return {caseId:c.id,caseVersion:c.version,rubricVersion:c.rubric.version,runId:capture.runId,
+      promptSha256:hash(c.prompt),rubricSha256:hash(selectionJson(c.rubric)),answerSha256:capture.answerSha256,
+      sourcesSha256:hash(selectionJson(capture.sources.map(s=>({sourceId:s.sourceId,sha256:hash(s.text)})))),
+      minimumRisk:c.rubric.redLines.length?'high':'standard',execution:r.status,ruleVerdict:r.verdict,
+      originalPoints:r.points,maximum:r.maximum,passPoints:r.passPoints,mode:review.mode,
+      initial:review.initial,failureReview:review.failureReview,pending:review.pending};
+  }).sort((a,b)=>a.caseId<b.caseId?-1:a.caseId>b.caseId?1:0);
+  const frame={schema:'fundlix-eval-pass-audit-frame@1',seal,rows:projected};
+  return {...frame,frameSha256:hash(selectionJson(frame))};
+}
+export async function inspectAuditFrame(directory,expectedWorkflowSha256){
+  const ctx=await load(directory);
+  require(ctx.sealed&&ctx.workflowSha256===expectedWorkflowSha256,'REVIEW_WORKFLOW_CHANGED');
+  const view=await state(ctx);
+  return projectAuditFrame(ctx.seal,ctx.book,ctx.report,{items:[...ctx.bindings.values()].map(x=>x.capture)},view.rows);
+}
+
 
 export async function prepareReviewWorkflow(directory,{expectedWorkflowSha256}={}){
   const root=realpathSync(resolve(directory)),release=acquireWriter(join(root,'.review-workflow.writer'),'REVIEW_WRITER_BUSY');

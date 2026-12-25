@@ -3,11 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isMain } from '../src/is-main.mjs';
 import { environmentExample } from '../examples/environment-comparison.mjs';
+import { passAuditExample } from '../examples/pass-audit.mjs';
 const source = path => new URL(path, import.meta.url);
 const load = async path => JSON.parse(await readFile(source('../examples/' + path + '.json'), 'utf8'));
 const publicSources = [
   ...['index.html','style.css','app.mjs','browser-plan.mjs'].map(name=>['./'+name,name]),
-  ...['evaluate.mjs','selection-plan.mjs','scored-plan.mjs','environment-comparison.mjs'].map(name=>['../src/'+name,name])
+  ...['evaluate.mjs','selection-plan.mjs','scored-plan.mjs','environment-comparison.mjs','pass-audit.mjs','calibration-rows.mjs'].map(name=>['../src/'+name,name])
 ];
 export const PUBLIC_WORKBENCH_ASSET_NAMES=Object.freeze([...publicSources.map(([,name])=>name),'packets.mjs']);
 const navigationMarker='<!-- fundlix-operator-navigation -->';
@@ -27,7 +28,7 @@ export async function publicWorkbenchAssets({operatorNavigation=false}={}) {
   ];
   const assets=new Map();
   for (const [from,name] of publicSources) assets.set(name,await readFile(source(from)));
-  assets.set('packets.mjs',Buffer.from('export default '+JSON.stringify(packets)+';\nexport const crossedExample='+JSON.stringify(await environmentExample())+';\n'));
+  assets.set('packets.mjs',Buffer.from('export default '+JSON.stringify(packets)+';\nexport const crossedExample='+JSON.stringify(await environmentExample())+';\nexport const auditExample='+JSON.stringify(await passAuditExample())+';\n'));
   if(operatorNavigation){
     const html=assets.get('index.html').toString('utf8');
     if(html.split(navigationMarker).length!==2)throw Error('INVALID_WORKBENCH_TEMPLATE');

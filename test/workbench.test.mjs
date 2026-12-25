@@ -15,8 +15,8 @@ async function workspace(t){
 }
 test('served workbench uses only named public assets; no uploads or remote resources', async t=>{
   const {out}=await workspace(t);
-  assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','environment-comparison.mjs','evaluate.mjs','index.html','packets.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
-  for(const name of ['scored-plan','selection-plan','evaluate','environment-comparison'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
+  assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','calibration-rows.mjs','environment-comparison.mjs','evaluate.mjs','index.html','packets.mjs','pass-audit.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
+  for(const name of ['scored-plan','selection-plan','evaluate','environment-comparison','pass-audit','calibration-rows'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
   const html=await readFile(join(out,'index.html'),'utf8');
   assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/https?:\/\//);
   await assert.rejects(build(out),{code:'EEXIST'});
@@ -121,6 +121,20 @@ test('offline GUI and CLI return the same four-cell evidence bytes',async t=>{
   assert.equal(partial.effects,null);assert.equal(partial.completeQuartets,3);
   assert.equal(gui.selectionJson(partial),await call('batch','environment',filename));
 });
+test('offline GUI and CLI byte-match in independent PASS sample and unresolved reference cases',async t=>{
+  const {dir,out}=await workspace(t),gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
+  const {auditExample}=await import(pathToFileURL(join(out,'packets.mjs')));
+  assert.equal(gui.selectionJson(auditExample),await call('judge','audit','--example-packet'));
+  const filename=join(dir,'audit.json');await writeFile(filename,gui.selectionJson(auditExample));
+  const report=await gui.auditPasses(auditExample);
+  assert.equal(gui.selectionJson(report),await call('judge','audit',filename));
+  assert.equal(gui.selectionJson(report),await call('judge','audit','--example'));
+  assert.deepEqual(report.passSample.observedError,{numerator:1,denominator:10,rate:.1});
+  const empty={...auditExample,review:null};await writeFile(filename,gui.selectionJson(empty));
+  const unknown=await gui.auditPasses(empty);assert.equal(unknown.passSample.observedError.rate,null);
+  assert.equal(unknown.passSample.unknown,10);assert.equal(unknown.passSample.populationErrorEstimate,null);
+  assert.equal(gui.selectionJson(unknown),await call('judge','audit',filename));
+});
 test('built comparison UI uses frozen scope, retains missing evidence, and never calls a network', async t=>{
   const {out}=await workspace(t),page=new Map(),savedStorage=new Map();
   class Element{
@@ -185,6 +199,19 @@ test('built comparison UI uses frozen scope, retains missing evidence, and never
   await field('environment-score').onclick();
   assert.match(field('environment-effects').children[0].textContent,/不可估.*不把缺答记零/);
   assert.equal(savedStorage.size,0,'crossed comparison never persists original answers or result');
+
+  await field('audit-demo').onclick();
+  assert.equal(field('audit-results').hidden,false);
+  assert.match(field('audit-origin').textContent,/没有真实模型或人工复核/);
+  assert.match(field('audit-counts').textContent,/抽中 10.*可核实 10.*误放 1.*不估计总体误放率/);
+  assert.match(field('audit-strata').children[0].children[2].textContent,/1\/10.*仅可核实样本/);
+  const {auditExample}=await import(pathToFileURL(join(out,'packets.mjs')));
+  field('audit-packet').files=[file({...auditExample,review:null})];field('audit-packet').onchange();
+  await field('audit-score').onclick();assert.match(field('audit-counts').textContent,/可核实 0.*未决 10/);
+  assert.match(field('audit-strata').children[0].children[2].textContent,/未有可核实参考票/);
+  assert.equal(savedStorage.size,0,'audit never persists private frame or reviews');
+  field('audit-packet').files=[file({...auditExample,frame:{...auditExample.frame,frameSha256:'0'.repeat(64)}})];field('audit-packet').onchange();
+  await field('audit-score').onclick();assert.equal(field('audit-results').hidden,true);assert.equal(field('message').dataset.error,'true');
 
   // The actual offline page labels real rule-failure obligations pending and
   // cannot submit a model request (fetch above continues to throw).

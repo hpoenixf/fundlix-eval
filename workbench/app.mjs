@@ -1,5 +1,5 @@
-import packets,{crossedExample} from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments } from './browser-plan.mjs';
+import packets,{crossedExample,auditExample} from './packets.mjs';
+import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments, auditPasses } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -245,4 +245,38 @@ el('environment-demo').onclick=()=>runEnvironment(true);
 el('environment-score').onclick=()=>runEnvironment(false);
 el('environment-packet').onchange=resetEnvironment;
 el('environment-export').onclick=()=>{if(environmentReport)download('environment-comparison.json',selectionJson(environmentReport),'application/json');};
+let auditGeneration=0,auditReport=null;
+const auditOutcomes={'confirmed-correct':'独立参考确认正确','false-acceptance':'误放（独立参考不支持）','false-rejection':'误拒（独立参考支持）',
+  'confirmed-rejection':'独立参考确认未通过','veto-unchanged':'原红线拦截保留','independent-review-only':'独立意见，不改变初判',unknown:'待核实'};
+const auditReferences={missing:'缺少参考票',disputed:'参考票不一致，待仲裁',indeterminate:'参考结论不确定',resolved:'独立参考已登记'};
+function resetAudit(){
+  auditGeneration++;auditReport=null;el('audit-results').hidden=true;
+  for(const id of ['audit-strata','audit-rows'])el(id).replaceChildren();
+}
+function renderAudit(r){
+  el('audit-origin').textContent=r.sourceType==='synthetic-fixture'?'公开或导入的合成例 · 没有真实模型或人工复核。':'本机封存记录与已保存复核票的摘要绑定核对；不独立认证执行或复核者身份。';
+  const s=r.passSample;
+  el('audit-counts').textContent='可抽查 PASS '+s.population+' · 抽中 '+s.sampled+' · 可核实 '+s.auditable+' · 误放 '+s.falseAcceptance+' · 未决 '+s.unknown+' · 未抽中 '+s.unsampled+'；不估计总体误放率。';
+  for(const row of r.strata){
+    const card=node('div','');card.append(node('h3',row.id+' · '+(row.risk==='high'?'高风险':'普通风险')),
+      node('p','符合条件 '+row.population+' · 抽中 '+row.sampled+(row.sampleFraction===null?'':'（'+Number((100*row.sampleFraction).toFixed(2))+'%）')+' · 未决 '+row.unknown),
+      node('p',row.observedError.rate===null?'本样本误放不可估（未有可核实参考票）':'本样本误放 '+row.observedError.numerator+'/'+row.observedError.denominator+'（仅可核实样本）'));
+    el('audit-strata').append(card);
+  }
+  el('audit-failure-scope').textContent='原有失败复核义务 '+r.existingFailureReview.planned+'（独立参考发现误拒 '+r.existingFailureReview.falseRejection+'，未决 '+r.existingFailureReview.unknown+'）；原未评分 '+r.originalVerdicts.unscored+'；执行失败 '+r.originalExecution.failed+'，待执行 '+r.originalExecution.pending+'，缺答 '+r.originalExecution.missing+'；超时无法从原格式单独确认。';
+  for(const x of r.findings)el('audit-rows').append(node('p',x.caseId+' · '+(x.role==='pass-sample'?'通过抽查':'已有失败复核')+' · '+auditOutcomes[x.outcome]+' · '+auditReferences[x.referenceState]));
+  el('audit-results').hidden=false;
+}
+async function runAudit(sample){
+  resetAudit();const generation=auditGeneration;
+  try{
+    const report=await auditPasses(sample?auditExample:await readFile(el('audit-packet')));
+    if(generation!==auditGeneration)return;
+    auditReport=report;renderAudit(report);notice('抽查计划和复核票核对完成。未调用模型、未改写原评分。');
+  }catch(error){if(generation===auditGeneration)notice('抽查未通过核对：'+(/^[A-Z_]+$/.test(error.message)?error.message:'文件格式无效。'),true);}
+}
+el('audit-demo').onclick=()=>runAudit(true);
+el('audit-score').onclick=()=>runAudit(false);
+el('audit-packet').onchange=resetAudit;
+el('audit-export').onclick=()=>{if(auditReport)download('pass-audit.json',selectionJson(auditReport),'application/json');};
 renderHistory();changeSource();

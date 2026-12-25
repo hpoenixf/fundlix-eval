@@ -41,7 +41,15 @@
 <button id="environment-score" type="button">核对现有四格记录</button>
 <div id="environment-results" hidden><h3 id="environment-origin"></h3><p id="environment-counts"></p><div id="environment-means" class="compare-grid"></div><div id="environment-effects"></div>
 <details><summary>查看每题每次的匹配情况</summary><div id="environment-rows"></div></details>
-<button id="environment-export" class="secondary" type="button">下载只读比较报告 JSON</button></div></details></section>
+<button id="environment-export" class="secondary" type="button">下载只读比较报告 JSON</button></div></details>
+<details id="audit-detail"><summary>评估复核：抽查已通过的回答</summary>
+<p class="hint">按预先声明的风险、比例和种子，从封存原答中抽查已有通过项；导入已有独立复核票。缺答和未决不计为通过，样本误差不外推整体，不改变原分或红线。</p>
+<button id="audit-demo" type="button" class="secondary">复算 80 抽 10 的合成例</button>
+<label for="audit-packet">本机抽查包（JSON，只含摘要与既有复核票）</label><input id="audit-packet" type="file" accept=".json,application/json">
+<button id="audit-score" type="button">核对抽样与复核票</button>
+<div id="audit-results" hidden><h3 id="audit-origin"></h3><p id="audit-counts"></p><div id="audit-strata" class="compare-grid"></div>
+<p id="audit-failure-scope"></p><details><summary>查看被抽中题目和已有失败复核</summary><div id="audit-rows"></div></details>
+<button id="audit-export" class="secondary" type="button">下载只读抽查报告 JSON</button></div></details></section>
 <section aria-labelledby="history-title"><p class="eyebrow">LOCAL HISTORY</p><h2 id="history-title">本机运行历史</h2><p class="hint">仅保留最近 20 次的时间和汇总计数。题目、原答、逐题结果及文件名均不保存。</p>
 <ol id="history"></ol><button class="secondary" id="clear" type="button">清空本机历史</button></section>
 <footer>Fundlix Eval · 离线工作台 不读取账户或执行器配置。</footer></main></body></html>

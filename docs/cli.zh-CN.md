@@ -88,6 +88,36 @@ node src/cli-batch.mjs pair "$leftScoreDirectory" "$rightScoreDirectory"
 
 只有两边的冻结选题和实际评分规则摘要一致才能配对。两边必须各用一套不同的 Run ID，待处理题也不能共用 Run ID。为另一组使用新的 Run 前缀；复制评分目录不算一次新运行。只要 Run ID 不重叠，两边得分相同没有问题；两份清单仍须匹配同一份冻结题。 每个评分结果还须对应原始回读状态、题目与原始评分规则版本，以及相应的报告和原答摘要（缺失时为 null）；两边同一题的提交问题摘要也须一致。这些是本地一致性检查，并不独立认证回读证据。若两个 v1 批次均用 `regrade` 升级，只比较两个 v2 结果，不混比 v1 和 v2，也不混比合成与操作者回读。输出包含两边各自计数和 `outcomeBreakdown`：双通过 `bothPass`、左独胜 `leftWins`、右独胜 `rightWins`、双方不通过 `neitherPass`、未配对 `unpaired`。独胜指一边通过、另一边已评分但不通过（普通失败或触发红线）；任一侧未评分即归入未配对。五项之和等于计划题数。总通过数相等也可能掩盖不同失分。不含原答或模型用量。这不是模型调度、显著性检验或十题发版验收。
 
+## 已通过回答也要抽查，原评分不改
+
+```sh
+fundlix-eval judge audit --example
+fundlix-eval judge audit --example-packet > example-audit.json
+fundlix-eval judge audit example-audit.json
+```
+
+[完整合成例](../examples/pass-audit.mjs)复算[评测复核文章](https://hpoenixf.com/fundlix-article/articles/fundlix-eval-score-is-not-verdict)：80 个符合条件的高风险 PASS，固定种子按 12.5% 抽 10 个，既有虚构独立票确认 1 个误放；另有 20 个普通风险 PASS 未抽。1/10 仅是这十个可核实样本，**不估计总体误放率**。原失败、既有强制失败复核、红线保留。例子没有真实模型、真实人工评审、重新发题、分数覆盖或发版门禁。
+
+已有本机封存 Judge 工作流时：
+
+```sh
+fundlix-eval judge workflow PRIVATE_DIR
+fundlix-eval judge audit-frame PRIVATE_DIR WORKFLOW_SHA256 > frame.json
+fundlix-eval judge audit-pack frame.json policy.json > sample.json
+fundlix-eval judge audit sample.json > sample-report.json
+# 原抽样计划封存后，已有独立校准票到达再装包：
+fundlix-eval judge audit-pack frame.json policy.json calibration-plan.json votes.json > reviewed.json
+fundlix-eval judge audit reviewed.json
+```
+
+`audit-frame` 要求已有 `judge workflow` 里的真实封存及准确 workflow SHA-256，复核原题、原答、Run、rubric、来源与既有评审回执，只导出摘要，不写工作目录、不新增初评或失败复核轮次。题号/Run/摘要也可能敏感，真实抽查包留本机；不导出原答、题面、规则和来源正文。
+
+在看独立复核票之前声明 `policy.json`：schema 为 `fundlix-eval-pass-audit-policy@1`，填 frame 的 `frameSha256`、固定 `seed` 和 `strata`；每层 `{id,risk,rateBasisPoints,candidates}`。原工作流所有题号（含失败、缺答）必须恰好归入一层。risk 为 high/standard；含红线的题不能降到普通风险，每层按 ceil(符合条件的 PASS 数 × rateBasisPoints / 10000) 确定抽样规模，抽样比例基点 0–10000（高风险有符合条件的 PASS 时要正比例），复用既有摘要排序算法。仅已作答、L0 确实通过、非 LLM-only、所需语义初评支持、没有既有失败复核义务且不处于待决状态的题进入 PASS 抽查；缺答、执行失败、待执行和未评分不会混进 PASS。原回答格式未单列超时，超时数为 null 而非猜成零。
+
+可选的已有 `fundlix-calibration-plan@1` 要将 `policySha256` 设为抽样报告里的 **planSha256**，population 与 sourceType 相同。items 只允许抽中的 PASS 或已有失败复核的题，题号、风险层、风险档、原答 `answerSha256` 与 `sourcesSha256` 必须一致；来源 hash 为原有顺序的 `{sourceId,sha256}` 记录的 `selectionJson` 摘要，每条 sha256 对应其原 UTF-8 来源正文。抽样计划摘要还绑定题目和规则版本/摘要、Run、原分与既有 Judge 判定。复用 `fundlix-calibration-votes@1`，校验校准 plan 的摘要和三个不同的登记复核者；缺票留空，不编造复核者或模型配置。即使没有 AB/BA 模型票，既有校准格式仍要求真实登记的 Judge 指纹。GUI 可直接打开 `audit-pack` 的 JSON，返回与 CLI 相同的报告字节。
+
+只有独立一致的人工参考或有效仲裁才构成独立参考，单独模型票不确认正确。独立参考 contradicted/unsupported 表示原 PASS 不应按其封存口径放行；indeterminate、缺票和未仲裁的分歧仍未知。独立参考支持原 L0 失败可以识别误拒，但不撤销红线、不覆盖初判。报告列总体符合条件数、抽中/未抽中、可核实/未决、样本误差分子和分母、分层总体比例/抽样比例/设计权重；不作总体误差估计。目前既有 indeterminate 标签无法进一步自动区分 rubric 不充分还是 Runtime 证据不充分，需补真实复核证据，不能猜测归因。摘要绑定也不能独立认证评审者身份、评审独立性或抽样策略实际预先登记。本片不自动调用模型抽查真实 PASS。
+
 ## 版本 × 环境：四格离线实验复核
 
 当新旧版本在不同市场时点或资料环境拿到不同成绩，不要把两个对角格的差直接归给版本。这个只读研究入口复用现有冻结清单、原答和确定性评分，不调用模型或替代发布验收。
