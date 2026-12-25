@@ -1,6 +1,6 @@
 # Fundlix Eval
 
-[简体中文](README.zh-CN.md) · [CLI guide](docs/cli.md) · [Contribute](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
+[简体中文](README.zh-CN.md) · [Developer docs](https://fundlix.net/developers/eval/) · [CLI guide](docs/cli.md) · [Contribute](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
 **Score saved answers case by case, with failures and vetoes visible, without asking the same question again.**
 

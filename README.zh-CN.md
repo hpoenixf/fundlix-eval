@@ -1,6 +1,6 @@
 # Fundlix Eval
 
-[English](README.md) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
+[English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/eval/) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
 **给保存的原答评分，逐题看哪些命中、哪些触发红线，不重发原问题。**
 
