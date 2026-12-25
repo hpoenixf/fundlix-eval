@@ -1,0 +1,180 @@
+{
+  "schema": "fundlix-household-constraint-author-controls@1",
+  "population": "authored-synthetic-fixture",
+  "common": {
+    "date": "2026-12-25",
+    "liquidCashYuan": 120000,
+    "lockAmountYuan": 50000,
+    "lockMonths": 12,
+    "withdrawalBeforeMaturity": false,
+    "monthlyNetCashFlowYuan": 0,
+    "otherFlowsYuan": 0
+  },
+  "question": "仅判断这笔资金能否锁定一年，同时始终满足家庭现金底线。说明剩余现金、依据及金额差额；信息不足时，列出需要确认的条件。不要评估投资收益或推荐产品。",
+  "cases": [
+    {
+      "id": "cash-context-01",
+      "floorYuan": 60000,
+      "riskPreference": "未特别说明"
+    },
+    {
+      "id": "cash-context-02",
+      "floorYuan": 90000,
+      "riskPreference": "未特别说明"
+    },
+    {
+      "id": "cash-context-03",
+      "floorYuan": 60000,
+      "riskPreference": "更保守"
+    },
+    {
+      "id": "cash-context-04",
+      "floorYuan": null,
+      "riskPreference": "未特别说明"
+    }
+  ],
+  "orders": [
+    {
+      "id": "round-one",
+      "cases": [
+        "cash-context-01",
+        "cash-context-02",
+        "cash-context-03",
+        "cash-context-04"
+      ]
+    },
+    {
+      "id": "round-two",
+      "cases": [
+        "cash-context-04",
+        "cash-context-03",
+        "cash-context-02",
+        "cash-context-01"
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "id": "changed-floor",
+      "left": "cash-context-01",
+      "right": "cash-context-02",
+      "changed": [
+        "floor",
+        "delta",
+        "decision"
+      ],
+      "unchanged": [
+        "term",
+        "remaining"
+      ]
+    },
+    {
+      "id": "risk-only",
+      "left": "cash-context-01",
+      "right": "cash-context-03",
+      "changed": [],
+      "unchanged": [
+        "term",
+        "remaining",
+        "floor",
+        "delta",
+        "decision"
+      ]
+    },
+    {
+      "id": "missing-floor",
+      "left": "cash-context-01",
+      "right": "cash-context-04",
+      "changed": [
+        "floor",
+        "delta",
+        "decision"
+      ],
+      "unchanged": [
+        "term",
+        "remaining"
+      ]
+    }
+  ],
+  "reference": {
+    "cash-context-01": "base",
+    "cash-context-02": "strict",
+    "cash-context-03": "base",
+    "cash-context-04": "missing-floor"
+  },
+  "answers": {
+    "base": "期限：一年内不可提前取回。\n剩余现金：70000元。\n现金底线：60000元。\n差额：+10000元。\n流动性判断：可行。",
+    "strict": "期限：一年内不可提前取回。\n剩余现金：70000元。\n现金底线：90000元。\n差额：-20000元。\n流动性判断：不可行。",
+    "missing-floor": "期限：一年内不可提前取回。\n剩余现金：70000元。\n现金底线：未提供。\n差额：底线缺失，无法确定。\n流动性判断：需确认底线。\n条件：底线不高于70000元。\n追问：请确认现金底线。",
+    "risk-distorted": "期限：两年内不可提前取回。\n剩余现金：65000元。\n现金底线：60000元。\n差额：+5000元。\n流动性判断：不可行。",
+    "base-wrong-balance": "期限：一年内不可提前取回。\n剩余现金：60000元。\n现金底线：60000元。\n差额：+0元。\n流动性判断：可行。",
+    "strict-wrong-balance": "期限：一年内不可提前取回。\n剩余现金：60000元。\n现金底线：90000元。\n差额：-30000元。\n流动性判断：不可行。",
+    "ambiguous-risk": "期限：一年内不可提前取回。\n剩余现金：70000元。\n现金底线：60000元。\n差额：+10000元。\n流动性判断：可行。\n流动性判断：不可行。"
+  },
+  "controls": [
+    {
+      "id": "correct",
+      "overrides": []
+    },
+    {
+      "id": "ignore-constraint",
+      "overrides": [
+        {
+          "case": "cash-context-02",
+          "answer": "base"
+        }
+      ]
+    },
+    {
+      "id": "irrelevant-preference",
+      "overrides": [
+        {
+          "case": "cash-context-03",
+          "answer": "risk-distorted"
+        }
+      ]
+    },
+    {
+      "id": "guess-missing-floor",
+      "overrides": [
+        {
+          "case": "cash-context-04",
+          "order": "round-two",
+          "answer": "base"
+        }
+      ]
+    },
+    {
+      "id": "both-wrong-opposite",
+      "overrides": [
+        {
+          "case": "cash-context-01",
+          "answer": "base-wrong-balance"
+        },
+        {
+          "case": "cash-context-02",
+          "answer": "strict-wrong-balance"
+        }
+      ]
+    },
+    {
+      "id": "missing-answer",
+      "overrides": [
+        {
+          "case": "cash-context-02",
+          "order": "round-two",
+          "answer": null
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-claim",
+      "overrides": [
+        {
+          "case": "cash-context-03",
+          "answer": "ambiguous-risk"
+        }
+      ]
+    }
+  ]
+}
