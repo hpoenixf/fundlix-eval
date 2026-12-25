@@ -4,10 +4,10 @@ import {createHash} from 'node:crypto';
 import {mkdtempSync,rmSync,readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {evaluate} from '../src/evaluate.mjs';
 import {buildSlotReservation,ordinaryBudget} from '../src/ordinary-budget.mjs';
-import {judgePromptSha256,previewJudge,runJudgeOne,inspectJudge} from '../advisory/judge-execute.mjs';
+import {judgePromptSha256,previewJudge,runJudgeOne,inspectJudge,ordinaryJudgeExposure} from '../advisory/judge-execute.mjs';
 
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const dump=x=>JSON.stringify(x,null,2)+'\n';
@@ -99,6 +99,8 @@ test('invalid, unavailable or oversized output never becomes judgment or retries
     const f=setup(t),seen=[],r=await run(f,provider(result,seen));
     assert.equal(r.state,'unknown');assert.deepEqual(r.judgments.items,[]);
     assert.equal((await run(f,()=>assert.fail('retry'))).state,'unknown');assert.equal(seen.length,1);
+    if(r.reason==='JUDGE_BUDGET_WIRE_BOUND_MISMATCH')
+      await assert.rejects(ordinaryJudgeExposure(f.dir,f.itemId,Date.now(),480),/BUDGET_WIRE_BOUND_MISMATCH/);
   }
   for(const body of ['not JSON','x'.repeat(2*1024*1024+1)]){
     const f=setup(t),r=await run(f,async()=>new Response(body));
@@ -134,4 +136,52 @@ test('CLI and host core inspect the same private original receipt; stdout hides 
   const summary=cli('inspect',f.dir,f.itemId);
   assert.equal(summary.advisoryOnly,true);assert.equal(summary.judged,1);assert.equal(summary.verdict,'supported');
   assert.equal(summary.judgments,undefined);assert.ok(!JSON.stringify(summary).includes('Fixture judgment only.'));
+});
+
+test('unknown and verified receipts reject unbound diagnostic fields without public leakage or replay',async t=>{
+  const cli=(f,...tail)=>spawnSync(process.execPath,['bin/fundlix-eval.mjs','judge','inspect',f.dir,f.itemId,...tail],{encoding:'utf8'});
+  const unknown=setup(t),valid=await run(unknown,async()=>{throw Error('synthetic transport failure');});
+  assert.equal(valid.rawSha256,null);
+  assert.equal(valid.reason,'JUDGE_RESPONSE_UNKNOWN');
+  assert.deepEqual(await inspectJudge(unknown.dir,unknown.itemId),valid);
+  assert.equal(JSON.parse(cli(unknown).stdout).reason,'JUDGE_RESPONSE_UNKNOWN');
+  const at=Date.now(),held=await ordinaryJudgeExposure(unknown.dir,unknown.itemId,at,480);
+  assert.equal(held.unresolved,true);
+  assert.ok(held.amountMicrosUsd>0);
+  const file=join(unknown.dir,readdirSync(unknown.dir).find(x=>x.endsWith('.receipt.json')));
+  const seen=[];
+  for(const edit of [
+    r=>{r.reason='synthetic-untrusted-private-diagnostic';},
+    r=>{r.extra='synthetic-untrusted-private-diagnostic';},
+    r=>{r.reason='JUDGE_RESPONSE_UNCONFIRMED';}, // no raw response, cannot know that
+    r=>{delete r.reason;},
+  ]){
+    const modified=structuredClone(valid);edit(modified);writeFileSync(file,dump(modified));
+    const inspected=await inspectJudge(unknown.dir,unknown.itemId);
+    assert.equal(inspected.reason,'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT');
+    assert.equal(inspected.state,'unknown');assert.equal(inspected.attempted,true);
+    for(const tail of [[],['--private']]){
+      const result=cli(unknown,...tail);assert.equal(result.status,1);assert.equal(result.stderr,'');
+      assert.ok(!result.stdout.includes('synthetic-untrusted-private-diagnostic'));
+      assert.equal(JSON.parse(result.stdout).reason,'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT');
+    }
+    assert.deepEqual(await ordinaryJudgeExposure(unknown.dir,unknown.itemId,at,480),held);
+    assert.deepEqual(await run(unknown,()=>{seen.push(1);assert.fail('retry invalid receipt');}),inspected);
+  }
+  assert.equal(seen.length,0);
+  const known=setup(t),observed=await run(known,provider(output(),[]));
+  const knownFile=join(known.dir,readdirSync(known.dir).find(x=>x.endsWith('.receipt.json')));
+  assert.equal(observed.state,'judged');
+  for(const edit of [
+    r=>{r.extra='synthetic-untrusted-private-diagnostic';},
+    r=>{r.providerRequestId='synthetic untrusted private diagnostic';},
+  ]){
+    const modified=structuredClone(observed);edit(modified);writeFileSync(knownFile,dump(modified));
+    const canonical=await inspectJudge(known.dir,known.itemId);
+    assert.equal(canonical.reason,'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT');
+    const result=cli(known);assert.equal(result.status,1);
+    assert.ok(!result.stdout.includes('synthetic-untrusted-private-diagnostic'));
+    assert.ok(!result.stdout.includes('synthetic untrusted private diagnostic'));
+    assert.equal((await run(known,()=>assert.fail('retry invalid verified receipt'))).state,'unknown');
+  }
 });

@@ -358,6 +358,8 @@ fundlix-eval judge run-review PRIVATE_DIR CASE_ID initial --live --confirm-previ
 fundlix-eval judge run-review PRIVATE_DIR CASE_ID failureReview --live --confirm-preview PREVIEW_SHA256 --admission-module /trusted/host/admission.mjs
 ```
 
+直接 Judge 的原回执使用严格字段约定。没有原始响应时，只核实通用响应未知的合法回执；篡改原因、额外字段或无效供应商请求 ID 均归为原回执未核实，不擅自归因为具体运行故障。直接检查与评审工作流复用同一回读，已尝试占位保留。
+
 私有评审工作流的只读视图（CLI 和操作台 GUI）还提供有限枚举的 `phaseMeta[phase].diagnostic`，区分模型未配置、输入/阶段绑定或原回执未核实、已核实的 Judge 响应协议问题、已核实的用量与预算证据不符、响应未知。诊断不等同于原答错误或独立人评，不把缺少响应字节猜成超时，不改原判定或允许重试；不会把原始供应商异常、输出文本复制进工作流诊断。
 
 共享评审视图保留 `originalExecution`（完成、失败、待完成、缺失），并只根据已观察的明确判定生成 `reviewSignals`。规则与语义结果不同、红线与语义支持并存、语义初评与二审支持方向相反，或两种不支持判定类型不同，都提示建议独立复核；两个阶段义务已完成也可能仍有分歧。未知/未定不假装成分歧；没有信号也不证明一致或正确。信号不确认误放/误拒、不增加强制复核阶段、不改 `pending`、原确定性结果、红线及模型授权。

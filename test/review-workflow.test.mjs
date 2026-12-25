@@ -188,7 +188,7 @@ test('uncertain sending never resends; a prior confirmed adverse primary keeps i
   writeFileSync(unknownReceipt,JSON.stringify(changedReceipt));
   const stillUnknown=await inspectReviewWorkflow(f.dir);
   assert.deepEqual(row(stillUnknown,'llm').phaseMeta.failureReview.diagnostic,
-    {code:'JUDGE_RESPONSE_UNKNOWN',domain:'unknown'});
+    {code:'UNVERIFIED_ORIGINAL_JUDGE_RECEIPT',domain:'receipt-evidence'});
   assert.ok(!JSON.stringify(stillUnknown).includes(changedReceipt.reason));
   writeFileSync(join(f.dir,'answers.json'),JSON.stringify({...f.answers,answers:[]}));
   await assert.rejects(inspectReviewWorkflow(f.dir),/REVIEW_CAPTURE_BINDING|REVIEW_WORKFLOW_CHANGED/);

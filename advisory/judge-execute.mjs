@@ -135,8 +135,14 @@ async function inspectExisting(prepared){
     const policy=validateSlotReservation(a.reservation,preview.modelRevision,preview.maxOutputTokens);
     if(!existsSync(prefix+'.receipt.json'))return pending(preview);
     const receipt=(await readJson(prefix+'.receipt.json')).doc;
-    require(receipt?.schema==='fundlix-eval-live-judge-receipt@1'&&receipt.previewSha256===preview.previewSha256&&
+    // Exact receipt keys prevent unverified extensions from reaching either
+    // the direct CLI summary or the shared private workflow projection.
+    require(shape(receipt,['schema','advisoryOnly','state','reason','responseId','providerRequestId','usage',
+      'estimatedMicrosUsd','judgments','previewSha256','planSha256','itemId','modelRevision','rawSha256',
+      'reservationMaximumMicrosUsd','settledAtMs'])&&
+      receipt.schema==='fundlix-eval-live-judge-receipt@1'&&receipt.previewSha256===preview.previewSha256&&
       receipt.planSha256===preview.planSha256&&receipt.itemId===preview.itemId&&receipt.modelRevision===preview.modelRevision&&
+      (receipt.providerRequestId===null||id(receipt.providerRequestId))&&
       receipt.reservationMaximumMicrosUsd===a.reservation.maximumMicrosUsd&&
       ['judged','unknown'].includes(receipt.state)&&receipt.advisoryOnly===true&&
       (receipt.usage&&receipt.reason!=='JUDGE_BUDGET_WIRE_BOUND_MISMATCH'?int(receipt.settledAtMs)&&receipt.settledAtMs>=a.attemptedAtMs:receipt.settledAtMs===null),'JUDGE_RECEIPT_CHANGED');
@@ -146,7 +152,10 @@ async function inspectExisting(prepared){
       const derived=projection(prepared,raw.doc,receipt.providerRequestId,a.reservation,policy);
       require(Object.entries(derived).every(([key,value])=>JSON.stringify(receipt[key])===JSON.stringify(value)),'JUDGE_RECEIPT_CHANGED');
     }else{
-      require(receipt.state==='unknown'&&receipt.responseId===null&&receipt.providerRequestId===null&&
+      // With no saved response, only the exact generic unknown reason is
+      // supported. A more specific error code or arbitrary text is not evidence.
+      require(receipt.state==='unknown'&&receipt.reason==='JUDGE_RESPONSE_UNKNOWN'&&
+        receipt.responseId===null&&receipt.providerRequestId===null&&
         receipt.usage===null&&receipt.estimatedMicrosUsd===null,'JUDGE_RECEIPT_CHANGED');
     }
     reconcile(prepared.plan,preview.planSha256,prepared.originals,receipt.judgments,emptyReviews(preview.planSha256,preview.sourceType));
