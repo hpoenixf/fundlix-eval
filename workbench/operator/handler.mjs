@@ -1,14 +1,19 @@
 // Private host transport. It does not bind a socket, authenticate visitors,
 // store credentials, or invent a second ledger. Mount only behind host auth.
 import {readFile} from 'node:fs/promises';
+import {publicWorkbenchAssets,PUBLIC_WORKBENCH_ASSET_NAMES} from '../build.mjs';
 import {main as candidate} from '../../integrations/candidate.mjs';
 import {main as study,isManagedStudyReservation} from '../../integrations/study.mjs';
 import {inspectReviewWorkflow,prepareReviewWorkflow,runReviewPhase,reviewPhaseEvidence} from '../../advisory/review-workflow.mjs';
 const actions=new Set(['freeze','first','next','all','recover']);
 const assets=new Map([['','index.html'],['app.mjs','app.mjs'],['style.css','../style.css']]);
+// Only existing public assets, never a directory, arbitrary path or private report.
+const offlineRoutes=new Map(PUBLIC_WORKBENCH_ASSET_NAMES.map(name=>[name==='index.html'?'offline/':'offline/'+name,name]));
 const headers={'cache-control':'no-store','referrer-policy':'no-referrer',
   'x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
-const send=(body,status=200,type='application/json')=>new Response(type==='application/json'?JSON.stringify(body):body,{status,headers:{...headers,'content-type':type}});
+const offlineHeaders={...headers,'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};
+const send=(body,status=200,type='application/json',securityHeaders=headers)=>new Response(type==='application/json'?JSON.stringify(body):body,{status,headers:{...securityHeaders,'content-type':type}});
+const contentType=name=>name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.mjs')?'text/javascript; charset=utf-8':'text/html; charset=utf-8';
 const problem=(code,status)=>send({error:code},status);
 const validId=/^[a-z][a-z0-9-]{0,63}$/;
 const errorCode=e=>typeof e?.message==='string'&&/^[A-Z0-9_]+$/.test(e.message)?e.message:'CANDIDATE_COMMAND_FAILED';
@@ -19,6 +24,7 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
   if(typeof authorize!=='function'||!Array.isArray(targets)||targets.length===0)throw Error('HOST_AUTHORIZATION_REQUIRED');
   if(reserveOrdinarySlot!==undefined&&!isManagedStudyReservation(reserveOrdinarySlot))throw Error('HOST_BUDGET_REQUIRED');
   const enrolled=new Map(),inFlight=new Map(),lastError=new Map();
+  let offlineAssets; // static, reviewed public bytes only; no build or private state read
   const judgeCredentialReady=()=>typeof judgeEnv?.FUNDLIX_EVAL_OPENAI_KEY==='string'&&judgeEnv.FUNDLIX_EVAL_OPENAI_KEY.length>0&&!/\s/.test(judgeEnv.FUNDLIX_EVAL_OPENAI_KEY);
   for(const t of targets){
     const kind=t.kind??'candidate';
@@ -79,7 +85,17 @@ export function operatorHandler({targets,authorize,submit,recordStudyPin,signal,
     if(!await authorize(request,{operation:'read'}))return problem('UNAUTHORIZED',403);
     if(request.method==='GET'&&assets.has(route)){
       const name=assets.get(route),data=await readFile(new URL(name,import.meta.url));
-      return send(data,200,name.endsWith('.css')?'text/css; charset=utf-8':name.endsWith('.mjs')?'text/javascript; charset=utf-8':'text/html; charset=utf-8');
+      return send(data,200,contentType(name));
+    }
+    if(offlineRoutes.has(route)){
+      if(request.method!=='GET')return problem('METHOD_NOT_ALLOWED',405);
+      const name=offlineRoutes.get(route);
+      try{
+        offlineAssets??=publicWorkbenchAssets({operatorNavigation:true});
+        const data=(await offlineAssets).get(name);
+        if(data===undefined)return problem('OFFLINE_ASSET_UNAVAILABLE',503);
+        return send(data,200,contentType(name),offlineHeaders);
+      }catch{return problem('OFFLINE_ASSET_UNAVAILABLE',503);}
     }
     if(request.method==='GET'&&route==='api/targets'){
       const visible=[];

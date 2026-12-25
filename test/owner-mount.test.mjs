@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, copyFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, copyFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ownerProbeOperator } from '../workbench/operator/owner-mount.mjs';
+import { build } from '../workbench/build.mjs';
 
 const origin='https://operator.example.invalid',host=new URL(origin).host;
 async function listen(t,handler){
@@ -74,6 +75,40 @@ test('existing owner probe protects every operator route; only independently enr
   assert.equal((await send(port,list,{...owner,headers:{'sec-fetch-site':'same-site'}})).status,403);
   assert.equal((await send(port,list,{...owner,headers:{'sec-fetch-site':'cross-site'}})).status,403);
   assert.equal((await send(port,'/operator/app.mjs',owner)).status,200);
+  // The private mount serves the same complete offline workbench, not a
+  // second implementation or a public copy of the operator/Study directory.
+  const operatorPage=await send(port,'/operator/',owner);
+  assert.match(operatorPage.text,/href="\.\/offline\/">本机离线评分/);
+  const offline='/operator/offline/',publicDirectory=join(dir,'public-workbench');
+  await build(publicDirectory);
+  for(const name of ['index.html','app.mjs','browser-plan.mjs','evaluate.mjs','selection-plan.mjs','scored-plan.mjs','packets.mjs','style.css']){
+    const route=name==='index.html'?offline:offline+name;
+    assert.equal((await send(port,route)).status,401);
+    assert.equal((await send(port,route,{cookie:'session=other'})).status,403);
+    const asset=await send(port,route,owner);
+    assert.equal(asset.status,200);
+    assert.equal(asset.headers['cache-control'],'no-store');
+    assert.match(asset.headers['content-security-policy'],/connect-src 'none'/);
+    assert.match(asset.headers['content-security-policy'],/frame-ancestors 'none'/);
+    assert.match(asset.headers['content-type'],name.endsWith('.mjs')?/text\/javascript/:name.endsWith('.css')?/text\/css/:/text\/html/);
+    const publicText=readFileSync(join(publicDirectory,name),'utf8');
+    if(name==='index.html'){
+      assert.match(asset.text,/href="\.\.\/">已登记评测/);
+      const navigation=asset.text.match(/<nav class="workbench-nav"[\s\S]*?<\/nav>/)?.[0];
+      assert.ok(navigation);
+      assert.equal(asset.text.replace(navigation,'<!-- fundlix-operator-navigation -->'),publicText);
+      assert.doesNotMatch(publicText,/href="\.\.\/">已登记评测/);
+    }else assert.equal(asset.text,publicText);
+  }
+  for(const invalid of ['unknown.mjs','index.html','app.mjs?unknown=1','../app.mjs','%2e%2e/app.mjs']){
+    assert.equal((await send(port,offline+invalid,owner)).status,404);
+  }
+  assert.equal((await send(port,offline,{...owner,method:'POST',body:{localAnswer:'synthetic-do-not-upload'}})).status,405);
+  assert.equal((await send(port,offline+'app.mjs',{...owner,headers:{origin:'https://evil.invalid'}})).status,403);
+  mode='fallback-200';
+  assert.equal((await send(port,offline+'app.mjs',owner)).status,503);
+  mode='owner-contract';
+  assert.equal(existsSync(state),false,'offline assets never prepare the registered Study');
   assert.deepEqual((await send(port,list,owner)).json,{targets:[{id:'sample',label:'Fixture'}]});
   assert.equal((await send(port,list+'/not-enrolled-for-owner',owner)).status,404);
   const first=await send(port,url,owner);assert.equal(first.status,200);assert.equal(first.json.dispatchAvailable,false);

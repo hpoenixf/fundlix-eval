@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>测评运行 · Fundlix Eval</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script></head>
 <body><header><span>FUNDLIX <strong>EVAL</strong></span><span class="pill">授权操作区</span></header>
-<main><p class="eyebrow">OPERATOR WORKBENCH</p><h1>从冻结到原始回执</h1>
+<main><nav class="workbench-nav" aria-label="测评工作台"><a href="./" aria-current="page">已登记评测</a><a href="./offline/">本机离线评分</a></nav><p class="eyebrow">OPERATOR WORKBENCH</p><h1>从冻结到原始回执</h1>
 <p class="lead">选择已登记的任务，使用 CLI 的同一运行目录。刷新只观察，不提交题目；不重新派发发送状态未知的原 Run。</p>
 <p id="message" class="notice" role="status" aria-live="polite">正在读取登记…</p>
 <section><p class="eyebrow">01 / SCOPE</p><h2>评测任务</h2><label for="target">已登记候选</label><select id="target"></select><p id="scope"></p>

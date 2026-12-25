@@ -30,6 +30,15 @@ const handle = operatorHandler({
 
 `submit(admission, execute)` 接收原 view、id、action、maxAttempts、frozenSha256 及已认证 Request；宿主先用既有服务做准入，然后由其监督器调用一次 `execute()` 取得 Promise。准入成功且已调用后返回 `true`，不用等任务完成；拒绝时不调用并返回 false。不得延后调用已返回的回调或重复调用。宿主监督持续持有该 Promise，断线不自动重跑，失败/关停保留原 attempt。页面的 POST 对已接纳运行返回 202，GET 仅核对原账本；原始报告私留，JSON 导出仅包含原 Run ID、状态、评分和证据摘要。
 
+
+### 同一个 Owner 工作台，不需要另一套静态部署
+
+已授权 `/operator/` 运行页内提供「本机离线评分」，进入同源 `/operator/offline/`。这个页面通过同一 host auth 和 read scope 获取现有公开 workbench 的八份固定资产；同一资产生成逻辑也出原公开静态制品。两个页面相互导航，不把不同页面的 DOM、网络权限或原始账本混成一套。无额外端口、站点、账户或部署命令。
+
+离线页面的 HTTP CSP 保持 `connect-src 'none'`，本地题包与原回答只在设备浏览器读取，选题、冻结、逐题评分、横评和导出继续使用原 CLI 对应 core。只允许精确八项公开资产的 GET；不会读私有 Study 或原答文件，不开放目录和路径，不接受 POST，不携带私有执行入口。已登记 Study/Review 继续通过现有 `/operator/api/targets` 读取和经授权准备，是否能执行真实模型仍严格由既有宿主授权与预算决定；零模型宿主不会因此获得 submit、原答或 Key。
+
+真实私有宿主只需要按原已审精确源码接入 `/operator/` 和子路径，不应该再部署第二份静态站点来获得上述完整离线流程。公开无登录静态用法仍然可选且不包含私有运行界面。若 host 尚未接通，本源码不能冒充上线或生产评测。原 owner-mount 测试覆盖两页的真实 loopback HTTP 认证、原静态制品字节一致性及离线 CSP；原浏览器/CLI core 与私有 Review 原阶段验收继续分别保留。
+
 ## 操作步骤与检查
 
 1. 选择服务器登记的任务，预检冻结。不调用模型。核对返回的题数和 frozen SHA。
