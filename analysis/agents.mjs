@@ -55,7 +55,10 @@ export function agentHistory(data = load('opencode'), baseline = load('models'))
       data.unverified.every((id) => matrix.caseIds.includes(id)) &&
       b.observed.modelRevisionSha256 === (data.unverified.length ? null : hash(controls.model)) &&
       data.providerConfirmed + data.unverified.length === data.submitted &&
-      data.submitted === b.rows.length,
+      data.submitted === b.rows.length &&
+      // This archive declares all planned slots submitted. A missing slot is
+      // not an attempt and therefore cannot establish route coverage.
+      b.rows.every((row) => row.status !== 'missing'),
     'ROUTE_COVERAGE'
   );
   for (const [i, row] of b.rows.entries()) {
@@ -68,7 +71,10 @@ export function agentHistory(data = load('opencode'), baseline = load('models'))
     studySha256: digest([a, data]),
     matrix,
     overall: describe(a.rows, b.rows),
-    confirmedOnly: subset((r) => !data.unverified.includes(r.caseId)),
+    // No verified route means no subgroup estimate, not a failed overall analysis.
+    confirmedOnly: data.providerConfirmed === 0
+      ? null
+      : subset((r) => !data.unverified.includes(r.caseId)),
     byGroup: Object.fromEntries(groups.map((g) => [g, subset((r) => r.group === g)])),
     rows: { fundlix: a.rows, opencode: b.rows }
   };
