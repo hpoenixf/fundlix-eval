@@ -136,3 +136,16 @@ planned 保留全部 90 或 20 个位置。unavailable 是未分配题票的位�
 ## 首次可见偏差（独立合成研究）
 
 [六阶段合成配对轨迹及单步替换](trace-study/README.md) 复用上述冻结题目和既有评分器。按题/重复定位“首次能看到什么不同”，遇到缺失保持未知；不把这四题的诊断演示混入已发布的模型数据。
+
+## 固定条件的三次稳定性统计（[#238](https://github.com/hpoenixf/fundlix-eval/issues/238) 离线统计片段）
+
+`describeRepeats` 只从已经登记、保存的 [同版本 × 环境对照](../src/environment-comparison.mjs) 中选择**一个**固定 `frozen-world` 格子（三次重复），复用原冻结选择、模型、采样及资料/搜索/工具摘要、唯一 Run ID、原答与保存分数核对。其他版本与环境的结果不进入该格子的分母。没有原记录或不符合登记条件的格内重复保持未知；不从其他格子补齐。不另写评测题、重评分或触发模型。
+
+```sh
+node --input-type=module -e 'import { readFileSync } from "node:fs"; import { describeRepeats } from "./analysis/repeat-stats.mjs"; const [file,versionId,environmentId]=process.argv.slice(1); console.log(JSON.stringify(await describeRepeats(JSON.parse(readFileSync(file,"utf8")),{versionId,environmentId}),null,2));' packet.json old early
+node --test test/repeat-stats.test.mjs test/environment-comparison.test.mjs
+```
+
+`packet.json` 是既有 `fundlix-eval-environment-packet@1` 原记录，不是本例生成的新采集计划；用其实际格子 ID 替换 `old early`。原协议完整核对后才投影，三次皆有合格的确定性判定（包括红线拦截为非通过）才进入完整组：`passAt3` 至少一次通过；`avgAt3` 为通过次数 /（3 × 完整题数）；`passAll3` 三次全部通过；`mixed` 同一题既通过又不通过。完整组为空四项均为 null。`confirmedPassAll3OnPlan` 单列全计划中已确认三次全过的比例，并不是对缺失结果的失败判定。
+
+合成测试四题的通过数为 3/2/1/0，得到 75%/50%/25%/50%；添加第五题两次通过、一次执行失败后仍只有 4 道完整题，四项不变，全计划已确认三过比例为 20%。每次保留原执行状态、原判定、Run ID 和原答/保存结果摘要；底层格式不能证明超时或其他失败原因时，不猜测。仅凭不同 Run ID 无法证明真的开启独立会话，也无法区别复制原答与独立产生相同字节，所以 `independentSessionsVerified` 永远为 false。`operator-capture` 仍是申报的、未经认证的观察；本片段没有三次真实模型或独立评审，不修改发版计划、门槛、评分、开销或现有报告。
