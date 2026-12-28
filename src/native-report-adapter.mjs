@@ -1,6 +1,6 @@
 // Offline adapter for the public Fundlix Project CLI's original text readback.
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
+import { constants,openSync,closeSync,fstatSync,lstatSync,readSync,realpathSync } from 'node:fs';
 import { mkdir, open, realpath, rename, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMain } from './is-main.mjs';
@@ -76,6 +76,45 @@ export function originalAnswerView({frozenSha256,source,question,answer,verdict,
     caseId:source.caseId,runId:source.runId,caseVersion:source.caseVersion,rubricVersion:source.rubricVersion,
     promptSha256:source.promptSha256,answerSha256:source.answerSha256,reportSha256:source.reportSha256,
     question,answer,verdict,points,maximum,fields};
+}
+
+// Synchronous custody reads preserve the original native fingerprint byte
+// formula while ensuring a pipe, device, symlink or oversized input cannot
+// stall it. Compare the opened file's identity to the still-selected path.
+export function readBoundedNativeBytes(file) {
+  require(realpathSync(file)===file,'NATIVE_RECEIPT_INPUT_MOVED');
+  const selected=lstatSync(file);
+  require(selected.isFile()&&selected.size<=MAX_JSON,'NATIVE_RECEIPT_INPUT_UNBOUNDED');
+  const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
+  try {
+    const before=fstatSync(fd);
+    require(before.isFile()&&before.size<=MAX_JSON,'NATIVE_RECEIPT_INPUT_UNBOUNDED');
+    require(before.dev===selected.dev&&before.ino===selected.ino&&before.size===selected.size&&
+      before.mtimeMs===selected.mtimeMs&&before.ctimeMs===selected.ctimeMs,'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
+    const bytes=Buffer.alloc(before.size+1);
+    let count=0;
+    while(count<bytes.length){
+      const n=readSync(fd,bytes,count,bytes.length-count,null);
+      if(!n)break;
+      count+=n;
+    }
+    const after=fstatSync(fd),path=lstatSync(file);
+    require(count===before.size&&after.size===before.size&&before.mtimeMs===after.mtimeMs&&before.ctimeMs===after.ctimeMs&&
+      path.isFile()&&path.dev===before.dev&&path.ino===before.ino&&path.size===after.size&&
+      path.mtimeMs===after.mtimeMs&&path.ctimeMs===after.ctimeMs&&realpathSync(file)===file,'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
+    return bytes.subarray(0,count);
+  }finally{closeSync(fd);}
+}
+export function readBoundedNativeJson(file) {
+  const body=readBoundedNativeBytes(file);
+  try{
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(body),doc=JSON.parse(text);
+    rejectDuplicateJsonKeys(text);
+    return {doc,sha256:digest(body)};
+  }catch(error){
+    if(error?.message==='JSON_INPUT_DUPLICATE_KEY')throw Error('INPUT_DUPLICATE_JSON_KEY');
+    throw Error('INPUT_NOT_UTF8_JSON');
+  }
 }
 
 export async function readJson(file, {rejectDuplicateKeys=false}={}) {

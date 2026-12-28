@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMain } from '../src/is-main.mjs';
-import { adaptManifest, adaptDerivedManifest, originalAnswerView, readJson, validRunId } from '../src/native-report-adapter.mjs';
+import { adaptManifest, adaptDerivedManifest, originalAnswerView, readJson, validRunId, readBoundedNativeBytes, readBoundedNativeJson } from '../src/native-report-adapter.mjs';
 import { evaluate } from '../src/evaluate.mjs';
 import { acquireWriter, nativeJson } from '../src/native-operator.mjs';
 
@@ -27,10 +27,12 @@ const inputs = [
   'batch/release-casebook.json'
 ];
 
-export function fingerprint(dir) {
+export function fingerprint(dir,{bounded=false}={}) {
+  const read=bounded?readBoundedNativeBytes:readFileSync;
+  const plan=bounded?readBoundedNativeJson(join(dir,'plan.json')).doc:json(join(dir,'plan.json'));
   const files = [
     ...inputs,
-    ...json(join(dir, 'plan.json')).cases.map(({ caseId }) => {
+    ...plan.cases.map(({ caseId }) => {
       check(/^[a-z][a-z0-9-]{0,63}$/.test(caseId), 'INVALID_ID');
       return 'batch/questions/' + caseId + '.txt';
     })
@@ -40,18 +42,20 @@ export function fingerprint(dir) {
       files.map((name) => {
         const path = join(dir, name);
         check(realpathSync(path) === path, 'INPUT_MOVED');
-        return [name, hash(readFileSync(path))];
+        return [name, hash(read(path))];
       })
     )
   );
 }
 
 export async function grade(dir, index, frozen, { persist = true, onVerifiedAnswer, sourceType = 'operator-capture' } = {}) {
-  check(fingerprint(dir) === frozen, 'FROZEN_INPUT_CHANGED');
+  const bounded=sourceType==='synthetic-fixture';
+  const read=bounded?path=>readBoundedNativeJson(path).doc:json;
+  check(fingerprint(dir,{bounded}) === frozen, 'FROZEN_INPUT_CHANGED');
   const batch = join(dir, 'batch'),
-    manifest = json(join(batch, 'manifest.json'));
+    manifest = read(join(batch, 'manifest.json'));
   const item = manifest.cases[index],
-    c = json(join(batch, 'release-casebook.json')).cases[index];
+    c = read(join(batch, 'release-casebook.json')).cases[index];
   const report = 'reports/' + item.caseId + '.report.json';
   const file = join(batch, item.caseId + '.capture.json');
   const single = { ...manifest, cases: [{ ...item, report }] };
@@ -64,14 +68,14 @@ export async function grade(dir, index, frozen, { persist = true, onVerifiedAnsw
   const provenance = JSON.parse(provenanceJson);
   check(provenance.manifestSha256 === expected, 'CAPTURE_CHANGED');
   const source = provenance.records[0];
-  check(json(join(dir, item.caseId + '.readback')) === source.reportSha256, 'READBACK_CHANGED');
+  check(read(join(dir, item.caseId + '.readback')) === source.reportSha256, 'READBACK_CHANGED');
   if (!source.answerSha256) return null;
   const answers=JSON.parse(answerJson);
   const [result] = evaluate(
     { schema: 'fundlix-eval-cases@1', cases: [c] }, answers
   ).results;
   const reveal=()=>{if(onVerifiedAnswer)onVerifiedAnswer(answers.answers[0]?.answer);};
-  check(fingerprint(dir) === frozen, 'FROZEN_INPUT_CHANGED');
+  check(fingerprint(dir,{bounded}) === frozen, 'FROZEN_INPUT_CHANGED');
   const score = {
     frozen,
     source,

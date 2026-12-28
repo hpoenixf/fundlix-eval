@@ -64,6 +64,7 @@ function bytes(root){
 test('independent native originals rebuild expected hashes and verify only synthetic policy failure',async t=>{
   const f=await setup(t);
   for(let i=0;i<f.tasks.length;i++){f.dispatch(i);f.arrive(i,{fakeUsage:i===0});}
+  assert.equal(fingerprint(f.dir,{bounded:true}),f.context.nativeFrozenSha256);
   const before=bytes(f.dir),p=await rebuildNativeReceiptBindings(f.dir,f.context);
   assert.deepEqual(bytes(f.dir),before,'no capture/score materialization or ledger mutation');
   assert.equal(p.rows.length,10);assert.ok(p.rows.every(r=>r.dispatch==='sent'&&r.captureSha256&&r.answerSha256&&r.score&&r.evidenceSha256));
@@ -154,4 +155,27 @@ test('non-synthetic source is rejected before reading its bank, and raw duplicat
   const path=f.reportPath(0),raw=readFileSync(path,'utf8').replace('"status":"completed"','"status":"failed","st\\u0061tus":"completed"');
   writeFileSync(path,raw);save(f.marker(0,'readback'),hash(raw)); // even a matching self-authored marker cannot hide duplicate keys
   await assert.rejects(rebuildNativeReceiptBindings(f.dir,f.context),/INPUT_DUPLICATE_JSON_KEY/);
+});
+
+test('native receipt rejects nonregular or oversized frozen inputs without blocking',async t=>{
+  const f=await setup(t),ctx=join(f.dir,'independent-context.json');save(ctx,f.context);
+  const cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const invoke=()=>spawnSync(process.execPath,[cli,'receipt','native-bindings',f.dir,ctx],{encoding:'utf8',timeout:2500});
+  for(const input of [join(f.dir,'project/project.json'),join(f.batch,f.tasks[0].questionFile)]){
+    const original=readFileSync(input);rmSync(input);
+    if(process.platform!=='win32'){
+      execFileSync('mkfifo',[input]);
+      const fifo=invoke();
+      assert.equal(fifo.error,undefined,'frozen input FIFO must not block the reader');
+      assert.equal(fifo.status,1);assert.equal(fifo.stdout,'');
+      assert.match(fifo.stderr,/NATIVE_RECEIPT_INPUT_UNBOUNDED/);
+      rmSync(input);
+    }
+    writeFileSync(input,Buffer.alloc(2*1024*1024+1,32));
+    const large=invoke();assert.equal(large.error,undefined);
+    assert.equal(large.status,1);assert.equal(large.stdout,'');
+    assert.match(large.stderr,/NATIVE_RECEIPT_INPUT_UNBOUNDED/);
+    writeFileSync(input,original);
+  }
+  assert.equal(invoke().status,0);
 });

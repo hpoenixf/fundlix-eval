@@ -1,11 +1,11 @@
 // Read-only, synthetic native evidence adapter. Rebuild receipt inputs from
 // the independently frozen native artifacts, never from a signed receipt.
 import {createHash} from 'node:crypto';
-import {existsSync,realpathSync,readFileSync,lstatSync} from 'node:fs';
+import {existsSync,realpathSync,lstatSync} from 'node:fs';
 import {resolve,join,dirname} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {candidateRule,fingerprint,grade} from '../integrations/candidate.mjs';
-import {readJson,validRunId} from '../src/native-report-adapter.mjs';
+import {readBoundedNativeBytes,readBoundedNativeJson,validRunId} from '../src/native-report-adapter.mjs';
 import {verifySelection,selectionJson} from '../src/frozen-selection.mjs';
 import {releaseRowsDigest} from './release-receipt.mjs';
 
@@ -22,7 +22,7 @@ async function file(dir,name,optional=false){
   let info;
   try{info=lstatSync(path);}catch(e){if(optional&&e?.code==='ENOENT')return null;throw e;}
   check(info.isFile()&&!info.isSymbolicLink()&&realpathSync(path)===path,'NATIVE_RECEIPT_INPUT_MOVED');
-  return readJson(path,{rejectDuplicateKeys:true});
+  return readBoundedNativeJson(path);
 }
 
 function sameTask(t,p,c,m){
@@ -95,7 +95,7 @@ export async function rebuildNativeReceiptBindings(directory,context){
   const pin=await file(dir,'freeze.json'),native=await file(dir,'plan.json'),bank=await file(dir,'bank.json'),
     projected=await file(dir,'batch/release-casebook.json'),tasks=await file(dir,'batch/tasks.json');
   check(exact(pin.doc,['candidateSha','request','frozen'])&&pin.doc.candidateSha===plan.candidate?.commit&&pin.doc.request===requestSha256&&pin.doc.frozen===frozen&&
-    fingerprint(dir)===frozen,'NATIVE_RECEIPT_FROZEN_CHANGED');
+    fingerprint(dir,{bounded:true})===frozen,'NATIVE_RECEIPT_FROZEN_CHANGED');
   const p=native.doc,policy=candidateRule(p);
   check(p.schema==='fundlix-release-preflight-plan@3'&&p.version===plan.version&&p.candidateSha===plan.candidate.commit&&p.candidateTree===plan.candidate.tree&&
     p.profile?.model===plan.modelRevision&&p.profile.maxRequestsPerCase===1&&p.profile.maxRequestsPerVersion===plan.policy?.maxRequestsPerVersion&&
@@ -114,17 +114,17 @@ export async function rebuildNativeReceiptBindings(directory,context){
     check(c&&t&&slot&&byId.has(n.caseId)&&!used.has(n.caseId)&&!runs.has(t.runId)&&isDeepStrictEqual(c,byId.get(n.caseId))&&
       sameTask(t,n,c,items[i])&&slot.caseId===t.caseId&&slot.runId===t.runId&&slot.rubricSha256===n.rubricSha256&&
       slot.passPoints===c.rubric.passPoints&&slot.maximum===c.rubric.criteria.reduce((total,x)=>total+x.points,0)&&
-      hash(readFileSync(join(dir,'batch',t.questionFile)))===n.promptSha256,'NATIVE_RECEIPT_SLOT_BINDING');
+      hash(readBoundedNativeBytes(join(dir,'batch',t.questionFile)))===n.promptSha256,'NATIVE_RECEIPT_SLOT_BINDING');
     used.add(n.caseId);runs.add(t.runId);
   }
   const result=[];
   for(const [i,t] of nativeTasks.entries())result.push(await inspectSlot(dir,t,i,frozen,plan.slots[i]));
   // Candidate's writer is not acquired by this reader (no side effect). A
   // second bounded projection and exact fingerprint reject observed drift.
-  check(!existsSync(writer)&&fingerprint(dir)===frozen,'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
+  check(!existsSync(writer)&&fingerprint(dir,{bounded:true})===frozen,'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
   for(const [i,t] of nativeTasks.entries())
     check(isDeepStrictEqual(result[i],await inspectSlot(dir,t,i,frozen,plan.slots[i])),'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
-  check(!existsSync(writer)&&fingerprint(dir)===frozen&&
+  check(!existsSync(writer)&&fingerprint(dir,{bounded:true})===frozen&&
     (await file(dir,'freeze.json')).sha256===pin.sha256&&(await file(dir,'bank.json')).sha256===bank.sha256,'NATIVE_RECEIPT_SNAPSHOT_CHANGED');
   const rows=result.map(x=>x.row),rowsSha256=releaseRowsDigest(plan,rows);
   const sent=plan.ledgerBefore.sent+rows.filter(r=>r.dispatch==='sent').length,
