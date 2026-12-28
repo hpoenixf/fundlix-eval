@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const [command = 'offline', ...args] = process.argv.slice(2);
 const routes = new Map([
   ['offline', 'cli'], ['--example', 'cli'], ['questions', 'cli'],
-  ['judge', 'judge'], ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'], ['memory', 'memory'],
+  ['judge', 'judge'], ['receipt','receipt'], ['agents', 'agents'], ['candidate', 'candidate'], ['observe', 'observe'], ['pilot', 'pilot'], ['memory', 'memory'],
   ['demo', 'score-fundlix'], ['score', 'score-fundlix'],
   ['evaluate', 'cli'], ['batch', 'cli-batch'], ['report-ci', 'report-ci'],
   ['native-data', 'native-data'], ['native-data-temporal', 'native-data-temporal'],
@@ -43,6 +43,11 @@ fundlix-eval pilot plan CANDIDATE.json
 fundlix-eval pilot questions PLAN.json
 fundlix-eval pilot report PLAN.json EVIDENCE.json
 fundlix-eval pilot pair LEFT_PLAN.json LEFT_EVIDENCE.json RIGHT_PLAN.json RIGHT_EVIDENCE.json
+
+Synthetic signed release evidence (offline only; never release-eligible):
+fundlix-eval receipt fixture
+fundlix-eval receipt canonicalize STATEMENT.json
+fundlix-eval receipt verify ENVELOPE.json TRUST.json
 
 Optional semantic Judge (advisory only; explicit live admission):
 fundlix-eval judge prompt|preview|inspect|run-one|workflow|prepare-reviews|run-review
@@ -82,6 +87,9 @@ if (['help', '-h', '--help'].includes(command)) {
   !routes.has(command) || (command === 'demo' && args.length) || (command === 'score' && !args.length)) {
   console.error(usage);
   process.exitCode = 2;
+} else if (command === 'receipt') {
+  const {releaseReceiptCli}=await import('../custody/release-receipt.mjs');
+  await releaseReceiptCli(args);
 } else if (command === 'judge') {
   const { judgeCli } = await import('../advisory/judge-execute.mjs');
   await judgeCli(args);

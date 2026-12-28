@@ -30,6 +30,10 @@
   },
   "types": "./index.d.ts",
   "exports": {
+    "./receipt": {
+      "types": "./custody/release-receipt.d.ts",
+      "import": "./custody/release-receipt.mjs"
+    },
     "./ordinary": {
       "import": "./integrations/ordinary.mjs"
     },
@@ -44,6 +48,9 @@
   },
   "files": [
     "index.mjs",
+    "custody/release-receipt.mjs",
+    "custody/release-receipt.d.ts",
+    "custody/release-receipt.md",
     "index.d.ts",
     "core.d.ts",
     "bin/fundlix-eval.mjs",
