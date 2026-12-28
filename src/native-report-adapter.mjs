@@ -4,6 +4,7 @@ import { constants } from 'node:fs';
 import { mkdir, open, realpath, rename, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isMain } from './is-main.mjs';
+import {rejectDuplicateJsonKeys} from './read-local-json.mjs';
 
 const MAX_JSON = 2 * 1024 * 1024;
 const MANIFEST = 'fundlix-cli-report-manifest@1';
@@ -77,7 +78,7 @@ export function originalAnswerView({frozenSha256,source,question,answer,verdict,
     question,answer,verdict,points,maximum,fields};
 }
 
-export async function readJson(file) {
+export async function readJson(file, {rejectDuplicateKeys=false}={}) {
   const fd = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = await fd.stat();
@@ -91,8 +92,14 @@ export async function readJson(file) {
     }
     require(count <= MAX_JSON, 'INPUT_NOT_BOUNDED_FILE');
     const body = bytes.subarray(0, count);
-    try { return { doc: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)), sha256: digest(body) }; }
-    catch { throw new Error('INPUT_NOT_UTF8_JSON'); }
+    try {
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(body),doc=JSON.parse(text);
+      if(rejectDuplicateKeys)rejectDuplicateJsonKeys(text);
+      return {doc,sha256:digest(body)};
+    }catch(error){
+      if(error?.message==='JSON_INPUT_DUPLICATE_KEY')throw Error('INPUT_DUPLICATE_JSON_KEY');
+      throw Error('INPUT_NOT_UTF8_JSON');
+    }
   } finally { await fd.close(); }
 }
 
@@ -106,19 +113,19 @@ async function safeReportPath(parent, path) {
   return target;
 }
 
-export async function adaptManifest(manifestPath) {
+export async function adaptManifest(manifestPath,options) {
   const root = await realpath(dirname(resolve(manifestPath)));
-  const { doc, sha256: manifestSha256 } = await readJson(manifestPath);
-  return projectManifest(root, doc, manifestSha256);
+  const { doc, sha256: manifestSha256 } = await readJson(manifestPath,options);
+  return projectManifest(root, doc, manifestSha256,options);
 }
 
 // Score a derived one-case manifest without materializing a file just to read a run.
 // The manifest hash uses the same bytes as the candidate writer's JSON snapshot.
-export async function adaptDerivedManifest(parent, doc) {
-  return projectManifest(await realpath(parent), doc, digest(JSON.stringify(doc) + '\n'));
+export async function adaptDerivedManifest(parent, doc,options) {
+  return projectManifest(await realpath(parent), doc, digest(JSON.stringify(doc) + '\n'),options);
 }
 
-async function projectManifest(root, doc, manifestSha256) {
+async function projectManifest(root, doc, manifestSha256,options) {
   require(fields(doc, ['schema', 'sourceType', 'cases']) && doc.schema === MANIFEST &&
     ['synthetic-fixture', 'operator-capture'].includes(doc.sourceType) && Array.isArray(doc.cases) &&
     doc.cases.length >= 1 && doc.cases.length <= 200, 'MANIFEST_SHAPE');
@@ -137,7 +144,7 @@ async function projectManifest(root, doc, manifestSha256) {
       const file = await safeReportPath(root, row.report);
       require(!usedReports.has(file), 'MANIFEST_DUPLICATE_REPORT');
       usedReports.add(file);
-      result = await readJson(file);
+      result = await readJson(file,options);
     }
     const { row: answer, source } = project(row, result?.doc, result?.sha256 ?? null);
     answerBytes += Buffer.byteLength(JSON.stringify(answer), 'utf8');

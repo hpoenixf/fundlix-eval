@@ -6,7 +6,7 @@ import { open } from 'node:fs/promises';
 // JSON.parse accepts repeated object members, keeping the last value. For
 // signed protocol inputs, reject that cross-parser ambiguity. Call only after
 // JSON.parse succeeds; then string tokens followed by a colon are object keys.
-function rejectDuplicates(text) {
+export function rejectDuplicateJsonKeys(text) {
   const levels=[];
   for(const token of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}\[\]]/gu)){
     const value=token[0];
@@ -43,7 +43,7 @@ export async function readLocalJson(path, maxBytes, {rejectDuplicateKeys=false}=
       // Preserve JSON.parse's existing BOM rejection. Do not normalize bytes.
       const text=new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, offset));
       const parsed=JSON.parse(text);
-      if(rejectDuplicateKeys)rejectDuplicates(text);
+      if(rejectDuplicateKeys)rejectDuplicateJsonKeys(text);
       return parsed;
     } catch (error) {
       if(error?.message==='JSON_INPUT_DUPLICATE_KEY')throw error;

@@ -42,3 +42,16 @@ export function buildReleaseReceipt(input:Pick<ReceiptStatement,'plan'|'signer'|
 export function signReleaseReceipt(statement:ReceiptStatement, signBytes:(bytes:Uint8Array)=>Uint8Array):SignedReleaseReceipt;
 export function verifyReleaseReceipt(envelope:SignedReleaseReceipt,trust:IndependentReceiptTrust):ReleaseReceiptVerification;
 export function releaseReceiptFixture():{envelope:SignedReleaseReceipt;trust:IndependentReceiptTrust};
+
+export function releaseRowsDigest(plan:SyntheticReleasePlan,rows:ReleaseSlotEvidence[]):Sha256;
+export interface NativeReceiptContext {
+  plan:SyntheticReleasePlan; nativeFrozenSha256:Sha256; requestSha256:Sha256;
+}
+export interface NativeReceiptBindings {
+  schema:'fundlix-eval-native-release-bindings@1';namespace:'synthetic-fixture';nativeFrozenSha256:Sha256;planSha256:Sha256;
+  rows:ReleaseSlotEvidence[];rowsSha256:Sha256;ledgerAfter:ReleaseLedger;ledgerAfterSha256:Sha256;
+  ledgerScope:'synthetic-native-marker-projection';historicalLedgerVerified:false;providerExecution:'unverified';
+  usageVerified:false;runtimeHealthVerified:false;flowEvidence:'local-marker-continuity-only';
+  externalArtifactActivationVerified:false;releaseEligible:false;
+}
+export function rebuildNativeReceiptBindings(directory:string,context:NativeReceiptContext):Promise<NativeReceiptBindings>;

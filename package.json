@@ -49,6 +49,7 @@
   "files": [
     "index.mjs",
     "custody/release-receipt.mjs",
+    "custody/native-release-bindings.mjs",
     "custody/release-receipt.d.ts",
     "custody/release-receipt.md",
     "index.d.ts",

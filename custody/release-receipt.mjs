@@ -80,6 +80,15 @@ function validateStatement(s){
   return counts;
 }
 
+// Independently validated row digest; no signing or policy admission.
+export function releaseRowsDigest(plan,rows){
+  validatePlan(plan);summarize(plan,rows);return digest(rows);
+}
+
+export async function rebuildNativeReceiptBindings(directory,context){
+  return (await import('./native-release-bindings.mjs')).rebuildNativeReceiptBindings(directory,context);
+}
+
 // Strict schema validation happens before emitting bytes. Canonical encoding
 // is the same recursively ordered UTF-8 JSON + trailing LF used by #13.
 export function canonicalReleaseReceipt(statement){
@@ -159,13 +168,17 @@ export async function releaseReceiptCli(args){
   try{
     const [mode,...files]=args;
     if(mode==='fixture'&&!files.length){process.stdout.write(selectionJson(releaseReceiptFixture()));return;}
+    if(mode==='native-bindings'&&files.length===2){
+      const context=await readLocalJson(files[1],1_000_000,{rejectDuplicateKeys:true});
+      process.stdout.write(selectionJson(await rebuildNativeReceiptBindings(files[0],context)));return;
+    }
     if(mode==='canonicalize'&&files.length===1){process.stdout.write(canonicalReleaseReceipt(await readLocalJson(files[0],1_000_000,{rejectDuplicateKeys:true})));return;}
     check(mode==='verify'&&files.length===2,'RECEIPT_USAGE');
     const [envelope,trust]=await Promise.all(files.map(f=>readLocalJson(f,1_000_000,{rejectDuplicateKeys:true})));
     const result=verifyReleaseReceipt(envelope,trust);process.stdout.write(selectionJson(result));
     if(!result.policySatisfied)process.exitCode=2;
   }catch(e){
-    const code=e?.message==='JSON_INPUT_DUPLICATE_KEY'?'RECEIPT_DUPLICATE_JSON_KEY':typeof e?.message==='string'&&/^RECEIPT_[A-Z_]+$/.test(e.message)?e.message:'RECEIPT_UNCONFIRMED';
+    const code=e?.message==='JSON_INPUT_DUPLICATE_KEY'?'RECEIPT_DUPLICATE_JSON_KEY':typeof e?.message==='string'&&/^(?:NATIVE_)?RECEIPT_[A-Z_]+$/.test(e.message)?e.message:'RECEIPT_UNCONFIRMED';
     process.stderr.write(code+'\n');process.exitCode=1;
   }
 }

@@ -46,7 +46,7 @@ export function fingerprint(dir) {
   );
 }
 
-export async function grade(dir, index, frozen, { persist = true, onVerifiedAnswer } = {}) {
+export async function grade(dir, index, frozen, { persist = true, onVerifiedAnswer, sourceType = 'operator-capture' } = {}) {
   check(fingerprint(dir) === frozen, 'FROZEN_INPUT_CHANGED');
   const batch = join(dir, 'batch'),
     manifest = json(join(batch, 'manifest.json'));
@@ -55,11 +55,12 @@ export async function grade(dir, index, frozen, { persist = true, onVerifiedAnsw
   const report = 'reports/' + item.caseId + '.report.json';
   const file = join(batch, item.caseId + '.capture.json');
   const single = { ...manifest, cases: [{ ...item, report }] };
-  check(manifest.sourceType === 'operator-capture', 'INVALID_SOURCE');
+  check((sourceType==='operator-capture'||(sourceType==='synthetic-fixture'&&!persist))&&manifest.sourceType===sourceType, 'INVALID_SOURCE');
   if (!existsSync(join(batch, report))) return null;
   if (persist && !existsSync(file)) save(file, single);
   const expected = hash(JSON.stringify(single) + '\n');
-  const { answerJson, provenanceJson } = existsSync(file) ? await adaptManifest(file) : await adaptDerivedManifest(batch, single);
+  const options={rejectDuplicateKeys:sourceType==='synthetic-fixture'};
+  const { answerJson, provenanceJson } = existsSync(file) ? await adaptManifest(file,options) : await adaptDerivedManifest(batch,single,options);
   const provenance = JSON.parse(provenanceJson);
   check(provenance.manifestSha256 === expected, 'CAPTURE_CHANGED');
   const source = provenance.records[0];
@@ -84,7 +85,7 @@ export async function grade(dir, index, frozen, { persist = true, onVerifiedAnsw
     save(path, score);
   }
   check(
-    JSON.stringify((await readJson(path)).doc) === JSON.stringify(score),
+    JSON.stringify((await readJson(path,options)).doc) === JSON.stringify(score),
     'ORIGINAL_OR_SCORE_CHANGED'
   );
   reveal();
