@@ -19,6 +19,19 @@ node --test test/calibration.test.mjs
 4. 同一目标在两个相反顺序的独立上下文中各评一次。预先平衡 firstOrder，AB 表示目标排第一，BA 表示目标排第二。按同一目标还原两次标签后填入 ab 和 ba。原始顺序、材料、理由和审阅记录单独保管。两次不同记 unstable，缺一次记 missingOrder。报告展示计划顺序的分布，不凭计划推断实际展示。
 5. 判定保留 supported、contradicted、unsupported 和 indeterminate 四种。空值表示没有判定。votes 中 first、second、arbitration 为两个初判和裁定。仅在初判齐全且相异时允许裁定。缺行仍占计划分母。使用项目的 selectionJson 规范序列化后计算 SHA-256，votes.planSha256 绑定整份计划。改动模型、判据、材料或提示时另建一套文件，保留旧版。按权限保存含逐项判定的输出，只公开获准的汇总。
 
+## 冻结前检查可疑跨组改写（仅公开或合成材料）
+
+协调人可在把材料交给独立审阅者之前，运行一个额外的本地提示检查。输入仍用上面同一份合成 calibration plan，以及含 `id`、`prompt` 的公开或合成 casebook（例如现有 review casebook 字段）；编号必须能对应，第三个参数是协调人独立封存的该 casebook 的 `selectionJson` SHA-256，不是从待查文件中抄出的自报摘要。不要使用真实私人材料或把本地题库、答案及报告上传给服务。
+
+```sh
+node calibration/overlap.mjs plan.json public-casebook.json "$frozenCasebookSha256"
+node --test test/holdout-overlap.test.mjs
+```
+
+现有 family 和原答/证据摘要对的严格校验不变。此工具只比较 development 与 holdout 的题面：Unicode NFKC、大小写及标点归一后完全相同的题面，或字符三元组 Jaccard 相似度至少 0.72 的题面；若两个条目还绑定同一证据清单摘要，则以 0.55 提示复核。相同来源本身不是改写泄漏，且同组不比较。相似度只是保守的字面线索，不能理解语义、确认真正盲审独立性，也不能排除换词较多、翻译或不同表述的同一事实。
+
+输出只有候选双方编号、有限原因类别、plan/casebook 摘要、比较覆盖计数与缺失编号，不含原题、原答或材料，也不删除、重分组或影响评分。状态 `review-suggested` 需要协调人复核，仍应查看 coverage 是否完整；`coverage-incomplete` 表示无组间比较或至少一项所需题面缺失/太短/超限；`no-lexical-signal` 仅表示已比较材料未触发这个信号，绝不等于无泄漏。每份输入最多 200 条，题面最多 4000 个 UTF-16 代码单元，归一后至少 16 个非空格字符，CLI 文件最多 4 MiB。摘要错配、重复编号及非合成人工校准计划会拒绝，报告由协调人使用，不送给盲审者。
+
 ## 如何读示例
 
 留出集计划 10 项。两名模拟审阅者都给出意见的有 8 项，其中 6 项一致。1 项经裁定后纳入参考答案。最终有 7 项具备参考判断，5 项同时有稳定的模型判断，其中 3 项相同。humanHuman 矩阵的行、列分别为第一和第二初判。referenceJudge 的行是参考判断，列是稳定的模型判断。原始分歧不会被裁定覆盖。

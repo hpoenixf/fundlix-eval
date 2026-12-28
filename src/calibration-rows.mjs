@@ -12,7 +12,7 @@ const exact = (x, names) =>
 const label = (s) => s === null || labels.includes(s);
 
 
-function validatePlan(plan) {
+export function validatePlan(plan) {
   check(
     exact(plan, ['schema', 'population', 'judge', 'policySha256', 'reviewers', 'items']) &&
       plan.schema === 'fundlix-calibration-plan@1' &&
