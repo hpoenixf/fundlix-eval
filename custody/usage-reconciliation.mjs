@@ -86,7 +86,13 @@ export function reconcileUsageEvidence(packet,trust){
     // an already known value. Further revisions must explicitly name their
     // predecessor as corrections. A conflicting "late" value is unqualified.
     if(row.kind==='late-observation'){
-      if(i!==0||!unknownValue(original)||(original.usage!==null&&!isDeepStrictEqual(original.usage,row.usage))||
+      // Cached-token accounting can arrive later than input/output totals.
+      // Filling a missing cached count is not a correction to known totals.
+      const before=original.usage,after=row.usage;
+      const cachedFilled=before!==null&&after!==null&&before.cached===null&&after.cached!==null;
+      const usageCompatible=before===null||after!==null&&before.input===after.input&&
+        before.output===after.output&&(before.cached===null||before.cached===after.cached);
+      if(i!==0||!(unknownValue(original)||cachedFilled)||!usageCompatible||
         (original.costEvidence!=='unknown'&&(original.costEvidence!==row.costEvidence||original.costMicrosUsd!==row.costMicrosUsd)))
         return unresolved('CORRECTION_REQUIRED');
     }else if(i===0&&original.usage===null&&original.costEvidence==='unknown'){

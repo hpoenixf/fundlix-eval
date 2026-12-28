@@ -141,3 +141,50 @@ test('CLI projects same independent inputs, distinct unknown/bad exits and rejec
   writeFileSync(p,raw);writeFileSync(k,JSON.stringify(f.trust).replace('"originalSha256":','"originalSha256":"ignored","originalSha256":'));
   x=call();assert.equal(x.status,1);assert.equal(x.stdout,'');assert.match(x.stderr,/RECEIPT_DUPLICATE_JSON_KEY/);
 });
+
+test('late evidence may fill missing cached tokens without changing known usage or cost',t=>{
+  const fill=(costKnown=true)=>{
+    const f=setup(true);
+    if(!costKnown){f.packet.original.costEvidence='unknown';f.packet.original.costMicrosUsd=null;}
+    f.packet.observations=f.packet.observations.slice(0,1);
+    Object.assign(f.packet.observations[0],{kind:'late-observation',previousSha256:digest(f.packet.original),
+      usage:{input:20,output:10,cached:2},costEvidence:costKnown?'synthetic':'estimated',costMicrosUsd:costKnown?40:70});
+    pin(f);return f;
+  };
+  for(const costKnown of [true,false]){
+    const f=fill(costKnown),before=structuredClone(f),r=reconcileUsageEvidence(f.packet,f.trust);
+    assert.equal(r.status,'later-evidence-observed');
+    assert.deepEqual(r.original.usage,{input:20,output:10,cached:null});
+    assert.deepEqual(r.latest.usage,{input:20,output:10,cached:2});
+    assert.equal(r.latest.kind,'late-observation');assert.deepEqual(f,before);immutable(r);
+  }
+  const partial=fill(false);partial.packet.observations[0].costEvidence='unknown';
+  partial.packet.observations[0].costMicrosUsd=null;pin(partial);
+  const unresolved=reconcileUsageEvidence(partial.packet,partial.trust);
+  assert.equal(unresolved.reason,'LATEST_USAGE_OR_COST_UNKNOWN');assert.equal(unresolved.latest.usage.cached,2);immutable(unresolved);
+  const root=mkdtempSync(join(tmpdir(),'usage-cached-late-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const p=join(root,'packet.json'),k=join(root,'trust.json'),cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const known=fill();writeFileSync(p,JSON.stringify(known.packet));writeFileSync(k,JSON.stringify(known.trust));
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath,[cli,'receipt','reconcile-usage',p,k],{encoding:'utf8'})),
+    reconcileUsageEvidence(known.packet,known.trust));
+  // The only new eligible path fills a previously absent dimension, never
+  // changes known counts, deletes known usage, or silently corrects cost.
+  for(const edit of [
+    f=>{f.packet.observations[0].usage.input++;},
+    f=>{f.packet.observations[0].usage.output++;},
+    f=>{f.packet.original.usage.cached=1;},
+    f=>{f.packet.observations[0].costMicrosUsd++;},
+    f=>{f.packet.observations[0].costEvidence='estimated';},
+    f=>{f.packet.observations[0].usage.cached=null;}
+  ]){
+    const f=fill();edit(f);f.packet.observations[0].previousSha256=digest(f.packet.original);pin(f);
+    const r=reconcileUsageEvidence(f.packet,f.trust);
+    assert.equal(r.reason,'CORRECTION_REQUIRED');assert.equal(r.latest,null);immutable(r);
+  }
+  const f=fill(),a=f.packet.observations[0];
+  f.packet.observations.push({...structuredClone(a),sequence:2,previousSha256:digest(a),observedAtMs:120,
+    receiptSha256:h('second-late'),usage:{...a.usage,cached:3}});
+  pin(f);assert.equal(reconcileUsageEvidence(f.packet,f.trust).reason,'CORRECTION_REQUIRED');
+  f.packet.observations[1].kind='correction';pin(f);
+  assert.equal(reconcileUsageEvidence(f.packet,f.trust).latest.usage.cached,3);
+});
