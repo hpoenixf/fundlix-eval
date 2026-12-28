@@ -19,7 +19,7 @@ try {
     'evidence/berkshire-liquidity/filing-facts', 'evidence/berkshire-liquidity/cases',
     'evidence/berkshire-liquidity/wrong-basis', 'evidence/sofr-release-vintage/cases'];
   const calibrationScript = 'examples/evidence/paired-calibration/packet.mjs';
-  const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs', 'custody/release-receipt.mjs', 'custody/native-release-bindings.mjs', 'custody/release-receipt.d.ts', 'custody/release-receipt.md',
+  const allowed = new Set(['LICENSE', 'README.md', 'README.zh-CN.md', 'index.d.ts', 'core.d.ts', 'index.mjs', 'custody/release-receipt.mjs', 'custody/native-release-bindings.mjs', 'custody/usage-reconciliation.mjs', 'custody/release-receipt.d.ts', 'custody/release-receipt.md',
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
@@ -50,6 +50,10 @@ try {
   assert.equal(importedReceipt.trim(),'true');
   const importedNative=run(process.execPath,'--input-type=module','-e',"import {rebuildNativeReceiptBindings} from '@fundlix/eval/receipt';console.log(typeof rebuildNativeReceiptBindings)");
   assert.equal(importedNative.trim(),'function');
+  const importedUsage=run(process.execPath,'--input-type=module','-e',"import {reconcileUsageEvidence} from '@fundlix/eval/receipt';console.log(typeof reconcileUsageEvidence)");
+  assert.equal(importedUsage.trim(),'function');
+  assert.match(cli('--help'),/receipt reconcile-usage/);
+  assert.throws(()=>cli('receipt','reconcile-usage','missing-packet.json','missing-trust.json'),e=>e.status===1&&!e.stdout);
   assert.match(cli('--help'),/receipt native-bindings/);
   assert.throws(()=>cli('receipt','native-bindings','missing-native-run','missing-context.json'),e=>e.status===1&&!e.stdout);
   const factory=run(process.execPath,'--input-type=module','-e',"import {sharedStudyReservation} from '@fundlix/eval/ordinary'; import {isManagedStudyReservation} from './node_modules/@fundlix/eval/integrations/study.mjs'; const reserve=sharedStudyReservation({registeredStudies:()=>[],studyRoot:process.cwd(),pricePolicyFile:'not-read',dayOffsetMinutes:480,confirmWireBound:()=>null,verifiedExternalExposure:()=>null}); console.log(isManagedStudyReservation(reserve))");

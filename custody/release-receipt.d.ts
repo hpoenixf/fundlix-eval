@@ -55,3 +55,34 @@ export interface NativeReceiptBindings {
   externalArtifactActivationVerified:false;releaseEligible:false;
 }
 export function rebuildNativeReceiptBindings(directory:string,context:NativeReceiptContext):Promise<NativeReceiptBindings>;
+
+/** Synthetic retained usage identity; hashes are not provider authentication. */
+export interface UsageIdentity {
+  candidateSha:string;planSha256:Sha256;runId:string;attemptSha256:Sha256;requestSha256:Sha256;providerRequestSha256:Sha256|null;
+}
+export interface UsageValue {
+  usage:{input:number;output:number;cached:number|null}|null;
+  costEvidence:'unknown'|'synthetic'|'estimated';costMicrosUsd:number|null;
+}
+export interface OriginalUsage extends UsageValue {
+  schema:'fundlix-eval-usage-original@1';namespace:'synthetic-fixture';identity:UsageIdentity;observedAtMs:number;receiptSha256:Sha256|null;
+}
+export interface UsageObservation extends UsageValue {
+  schema:'fundlix-eval-usage-observation@1';namespace:'synthetic-fixture';identity:UsageIdentity;
+  sequence:number;previousSha256:Sha256;observedAtMs:number;receiptSha256:Sha256;kind:'late-observation'|'correction';
+}
+export interface UsageReconciliationPacket {
+  schema:'fundlix-eval-usage-reconciliation-packet@1';namespace:'synthetic-fixture';original:OriginalUsage;observations:UsageObservation[];
+}
+export interface IndependentUsageTrust {
+  schema:'fundlix-eval-usage-reconciliation-trust@1';namespace:'synthetic-fixture';originalSha256:Sha256;observationSha256s:Sha256[];
+}
+export interface UsageEvidenceSummary extends UsageValue {sha256:Sha256;observedAtMs:number;receiptSha256:Sha256|null}
+export interface UsageHistoryRow extends UsageEvidenceSummary {sequence:number;kind:'late-observation'|'correction';previousSha256:Sha256}
+export interface UsageReconciliation {
+  schema:'fundlix-eval-usage-reconciliation@1';namespace:'synthetic-fixture';identity:UsageIdentity;
+  original:UsageEvidenceSummary;history:UsageHistoryRow[];latest:UsageHistoryRow|null;status:'unknown'|'no-later-evidence'|'later-evidence-observed';reason:string|null;
+  sourceAuthentication:'synthetic-digest-consistency-only';providerExecution:'unverified';actualBillVerified:false;
+  budgetHoldReleased:false;ledgerChanged:false;replayedRequests:0;releaseEligible:false;
+}
+export function reconcileUsageEvidence(packet:UsageReconciliationPacket,trust:IndependentUsageTrust):UsageReconciliation;

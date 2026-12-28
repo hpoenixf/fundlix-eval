@@ -48,6 +48,7 @@ Synthetic signed release evidence (offline only; never release-eligible):
 fundlix-eval receipt fixture
 fundlix-eval receipt canonicalize STATEMENT.json
 fundlix-eval receipt native-bindings NATIVE_DIR INDEPENDENT_CONTEXT.json
+fundlix-eval receipt reconcile-usage PACKET.json INDEPENDENT_TRUST.json
 fundlix-eval receipt verify ENVELOPE.json TRUST.json
 
 Optional semantic Judge (advisory only; explicit live admission):

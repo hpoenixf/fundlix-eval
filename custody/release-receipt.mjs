@@ -3,6 +3,8 @@
 import {createHash,createPublicKey,verify,sign,generateKeyPairSync} from 'node:crypto';
 import {selectionJson} from '../src/selection-plan.mjs';
 import {readLocalJson} from '../src/read-local-json.mjs';
+import {reconcileUsageEvidence} from './usage-reconciliation.mjs';
+export {reconcileUsageEvidence};
 
 const namespace='synthetic-fixture';
 const check=(ok,code)=>{if(!ok)throw Error(code);};
@@ -168,6 +170,12 @@ export async function releaseReceiptCli(args){
   try{
     const [mode,...files]=args;
     if(mode==='fixture'&&!files.length){process.stdout.write(selectionJson(releaseReceiptFixture()));return;}
+    if(mode==='reconcile-usage'&&files.length===2){
+      const [packet,trust]=await Promise.all(files.map(f=>readLocalJson(f,1_000_000,{rejectDuplicateKeys:true})));
+      const result=reconcileUsageEvidence(packet,trust);process.stdout.write(selectionJson(result));
+      if(result.status==='unknown')process.exitCode=2;
+      return;
+    }
     if(mode==='native-bindings'&&files.length===2){
       const context=await readLocalJson(files[1],1_000_000,{rejectDuplicateKeys:true});
       process.stdout.write(selectionJson(await rebuildNativeReceiptBindings(files[0],context)));return;
@@ -178,7 +186,7 @@ export async function releaseReceiptCli(args){
     const result=verifyReleaseReceipt(envelope,trust);process.stdout.write(selectionJson(result));
     if(!result.policySatisfied)process.exitCode=2;
   }catch(e){
-    const code=e?.message==='JSON_INPUT_DUPLICATE_KEY'?'RECEIPT_DUPLICATE_JSON_KEY':typeof e?.message==='string'&&/^(?:NATIVE_)?RECEIPT_[A-Z_]+$/.test(e.message)?e.message:'RECEIPT_UNCONFIRMED';
+    const code=e?.message==='JSON_INPUT_DUPLICATE_KEY'?'RECEIPT_DUPLICATE_JSON_KEY':typeof e?.message==='string'&&/^(?:(?:NATIVE_)?RECEIPT|USAGE)_[A-Z_]+$/.test(e.message)?e.message:'RECEIPT_UNCONFIRMED';
     process.stderr.write(code+'\n');process.exitCode=1;
   }
 }
