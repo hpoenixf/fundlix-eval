@@ -64,7 +64,7 @@ export async function collect(directory) {
   const { doc:book, sha256: casebookSha256 } = await loadBook(version);
   const selectionFile=join(directory,'selection.json');
   let selection;
-  try { selection=(await readJson(selectionFile)).doc; }
+  try { selection=(await readJson(selectionFile,{rejectDuplicateKeys:true})).doc; }
   catch(e) { if (e?.code!=='ENOENT') throw e; }
   const cases=selection===undefined?book.cases:verifySelection(selection,book);
   require(doc.cases.length === cases.length, 'INVALID_SUBMISSION_MANIFEST');
@@ -106,7 +106,7 @@ export async function seal(directory, outputName = 'manifest.ready.json') {
 async function main([command, directory, ...rest]) {
   require(directory, 'USAGE');
   if (command==='prepare-frozen' && rest.length===2) {
-    const selection=(await readJson(rest[1])).doc;
+    const selection=(await readJson(rest[1],{rejectDuplicateKeys:true})).doc;
     require(['1','2'].includes(selection?.rubricVersion),'INVALID_FROZEN_SELECTION');
     const {tasks,casebookSha256}=await prepare(directory,rest[0],undefined,selection.rubricVersion,'operator-capture',selection);
     console.log('Prepared '+tasks.length+' frozen selections. casebook SHA-256: '+casebookSha256+'. No model was called.');

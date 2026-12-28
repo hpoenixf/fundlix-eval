@@ -6,6 +6,8 @@
 
 从仓库运行 `npm pack --ignore-scripts`，在消费项目中执行 `npm install /绝对路径/生成的包.tgz`。在仓库内也可直接用 `node bin/fundlix-eval.mjs` 代替下文的 `npx fundlix-eval`。
 
+冻结题包、分层配置和选择清单的 JSON 必须无歧义：普通或转义等价的重复字段都会在生成冻结证明/交接前拒绝。离线工作台使用同一输入规则，合法输入的规范化哈希不变。
+
 - **准备题库**。用 `npx fundlix-eval --example cases` 导出题库，编辑题面或规则时分别递增题目或规则版本。每份输入文件最多 2 MiB，题库含 1 到 200 题。
 - **交给答题方**。运行 `npx fundlix-eval questions cases.json` 或调用 `questions(book)`。两者都先校验整份题库，只返回含 `caseId`、`caseVersion`、`rubricVersion`、`prompt` 的数组。题库和参考答案由评测方保管。用 `batch freeze` 抽题后，运行 `npx fundlix-eval questions cases.json selection.json > selected-questions.json`，只把选中的题面交给答题方，顺序与横评矩阵的题目 ID 一致。输出前会核对冻结清单和完整题库；省略清单仍按题库原顺序导出全部题面。
 - **收回答复**。用 `npx fundlix-eval --example answers` 查看格式。保留三个标识字段，移除 prompt，填写 status。completed 需要 answer，failed 需要 reason，pending 不加其他字段。缺行记 missing。重复、未知或版本不符会拒绝整批。

@@ -77,3 +77,30 @@ export function planFromSelection(selection) {
 }
 
 export function assertSelectionMatch(matches) { require(matches,'FROZEN_SELECTION_MISMATCH'); }
+
+// JSON.parse accepts repeated object members, keeping the last value. For
+// evidence and frozen-selection inputs, reject that cross-parser ambiguity. Call only after
+// JSON.parse succeeds; then string tokens followed by a colon are object keys.
+export function rejectDuplicateJsonKeys(text) {
+  const levels=[];
+  for(const token of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}\[\]]/gu)){
+    const value=token[0];
+    if(value==='{')levels.push(new Set());
+    else if(value==='[')levels.push(null);
+    else if(value==='}'||value===']')levels.pop();
+    else{
+      let next=token.index+value.length;
+      while(next<text.length&&/[ \t\r\n]/u.test(text[next]))next++;
+      if(text[next]!==':')continue;
+      const keys=levels.at(-1),key=JSON.parse(value);
+      if(!keys||keys.has(key))throw Error('JSON_INPUT_DUPLICATE_KEY');
+      keys.add(key);
+    }
+  }
+}
+
+export function parseUnambiguousJson(text) {
+  const doc=JSON.parse(text);
+  rejectDuplicateJsonKeys(text);
+  return doc;
+}

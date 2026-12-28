@@ -3,6 +3,7 @@ import { prepareSelection, selectedCases, selectionJson, planFromSelection, asse
 import { frozenPlan, scorePlan, buildMatrixPlan, prepareMatrixScore, captureRecord, matrixMarkdown } from './scored-plan.mjs';
 import { questions, reviewRequirements } from './evaluate.mjs';
 export { scorePlan, questions, selectionJson, matrixMarkdown, reviewRequirements };
+export {parseUnambiguousJson} from './selection-plan.mjs';
 export { compareEnvironments } from './environment-comparison.mjs';
 import {auditPasses as auditCore} from './pass-audit.mjs';
 const sha = async text => {

@@ -6,7 +6,7 @@ import { frozenPlan, scorePlan } from './scored-plan.mjs';
 import { readLocalJson } from './read-local-json.mjs';
 
 const maxBytes = 2 * 1024 * 1024;
-const readJson = path => readLocalJson(path, maxBytes);
+const readJson = path => readLocalJson(path, maxBytes,{rejectDuplicateKeys:true});
 
 const example = name => readJson(new URL('../examples/' + name + '.json', import.meta.url));
 

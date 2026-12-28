@@ -3,26 +3,8 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 
-// JSON.parse accepts repeated object members, keeping the last value. For
-// signed protocol inputs, reject that cross-parser ambiguity. Call only after
-// JSON.parse succeeds; then string tokens followed by a colon are object keys.
-export function rejectDuplicateJsonKeys(text) {
-  const levels=[];
-  for(const token of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"|[{}\[\]]/gu)){
-    const value=token[0];
-    if(value==='{')levels.push(new Set());
-    else if(value==='[')levels.push(null);
-    else if(value==='}'||value===']')levels.pop();
-    else{
-      let next=token.index+value.length;
-      while(next<text.length&&/[ \t\r\n]/u.test(text[next]))next++;
-      if(text[next]!==':')continue;
-      const keys=levels.at(-1),key=JSON.parse(value);
-      if(!keys||keys.has(key))throw Error('JSON_INPUT_DUPLICATE_KEY');
-      keys.add(key);
-    }
-  }
-}
+import {rejectDuplicateJsonKeys} from './selection-plan.mjs';
+export {rejectDuplicateJsonKeys};
 
 export async function readLocalJson(path, maxBytes, {rejectDuplicateKeys=false}={}) {
   // Keep existing support for explicit local symlink paths; check the opened

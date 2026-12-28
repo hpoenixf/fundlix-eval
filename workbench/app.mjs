@@ -1,5 +1,5 @@
 import packets,{crossedExample,auditExample} from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments, auditPasses } from './browser-plan.mjs';
+import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments, auditPasses, parseUnambiguousJson } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -15,8 +15,8 @@ function invalidate(){planGeneration++;frozen=null;invalidateMatrix();el('matrix
 async function readJsonFile(file) {
   if(!file) throw Error('请先选取 JSON 文件。');
   if(file.size>2*1024*1024) throw Error('单个文件不能超过 2 MiB。');
-  try { return JSON.parse(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())); }
-  catch { throw Error('文件不是有效的 UTF-8 JSON。'); }
+  try { return parseUnambiguousJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())); }
+  catch(error) { throw Error(error?.message==='JSON_INPUT_DUPLICATE_KEY'?'JSON 文件存在重复字段。':'文件不是有效的 UTF-8 JSON。'); }
 }
 const readFile=input=>readJsonFile(input.files[0]);
 function changeSource(){

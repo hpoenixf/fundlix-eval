@@ -55,7 +55,7 @@ async function persistReports(directory, files) {
 async function score(directory) {
   const { manifest, reportHashes, casebookSha256, version, selectionFile } = await collect(directory);
   const nativeBook = '../examples/native/v1.4-cli-cases' + (version==='2'?'-v2':'') + '.json';
-  const selection = selectionFile===undefined?undefined:(await readJson(selectionFile)).sha256;
+  const selection = selectionFile===undefined?undefined:(await readJson(selectionFile,{rejectDuplicateKeys:true})).sha256;
   const fingerprint = hash(json({manifest,casebookSha256,reportHashes,...(selection?{selection}:{})}));
   const manifestFile = join(directory,'manifest.'+fingerprint.slice(0,40)+'.json');
   await exactFile(manifestFile,json(manifest));
@@ -176,13 +176,13 @@ async function main(args) {
     return;
   }
   if (mode==='matrix' && (args.length===4 || args.length===5 && args[4]==='--markdown')) {
-    const [book,selection,config] = await Promise.all([readJson(base),readJson(manifestName),readJson(seed)]);
+    const [book,selection,config] = await Promise.all([readJson(base,{rejectDuplicateKeys:true}),readJson(manifestName,{rejectDuplicateKeys:true}),readJson(seed,{rejectDuplicateKeys:true})]);
     const plan = planMatrix(book.doc,selection.doc,config.doc);
     process.stdout.write(args[4]==='--markdown' ? matrixMarkdown(plan) : json(plan));
     return;
   }
   if (mode==='freeze' && args.length===4) {
-    const [book,plan] = await Promise.all([readJson(base),readJson(manifestName)]);
+    const [book,plan] = await Promise.all([readJson(base,{rejectDuplicateKeys:true}),readJson(manifestName,{rejectDuplicateKeys:true})]);
     process.stdout.write(selectionJson(freezeSelection(book.doc,plan.doc,seed)));
     return;
   }

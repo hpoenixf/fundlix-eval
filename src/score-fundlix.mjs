@@ -13,7 +13,7 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const builtIn = file => fileURLToPath(new URL('../examples/' + file, import.meta.url));
 
 export async function scoreFundlix(casesFile, manifestFile, v2CasesFile, selectionFile) {
-  const { doc: book, sha256: casebookSha256 } = await readJson(casesFile);
+  const { doc: book, sha256: casebookSha256 } = await readJson(casesFile,{rejectDuplicateKeys:selectionFile!==undefined});
   const { answerJson, provenanceJson } = await adaptManifest(manifestFile);
   const source = JSON.parse(provenanceJson);
   const answers = JSON.parse(answerJson);
@@ -28,7 +28,7 @@ export async function scoreFundlix(casesFile, manifestFile, v2CasesFile, selecti
   const originalResultJson = scoredBatch(original, selectedIds);
   let resultJson = originalResultJson, appliedBookHash = casebookSha256, appliedBook=book, regrade;
   if (v2CasesFile !== undefined) {
-    const { doc: v2, sha256: v2Hash } = await readJson(v2CasesFile);
+    const { doc: v2, sha256: v2Hash } = await readJson(v2CasesFile,{rejectDuplicateKeys:selectionFile!==undefined});
     // This operation changes only the declared punctuation policy; the cases,
     // thresholds, allowed lines and red lines must remain exactly the same.
     if (book.cases.some(c => c.rubric.version !== '1')) throw Error('REGRADE_REQUIRES_V1');
@@ -48,7 +48,7 @@ export async function scoreFundlix(casesFile, manifestFile, v2CasesFile, selecti
   }
 
   const selection = selectionFile===undefined ? undefined
-    : selectionProof((await readJson(selectionFile)).doc,book,appliedBook,source.records);
+    : selectionProof((await readJson(selectionFile,{rejectDuplicateKeys:true})).doc,book,appliedBook,source.records);
   const provenance = { ...source, casebookSha256: appliedBookHash, resultSha256: hash(resultJson),
     promptBinding: 'operator-manifest', ...(regrade ? { regrade } : {}), ...(selection?{selection}:{}) };
   const explanation = source.sourceType === 'synthetic-fixture'

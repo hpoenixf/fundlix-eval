@@ -56,6 +56,28 @@ test('GUI and installed-command entry produce the same frozen selection, scoped 
     await assert.rejects(gui.freeze(book,tooMany,'bad'),/MISSING_STRATUM_COVERAGE/);
   }
 });
+test('built workbench input parser and frozen CLI reject duplicate keys without changing valid proof',async t=>{
+  const {dir,out}=await workspace(t),gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
+  const {default:packets}=await import(pathToFileURL(join(out,'packets.mjs')));
+  const book=packets[0].book,raw=JSON.stringify(book);
+  const strata={schema:'fundlix-eval-strata@1',strata:[{id:'workbench',count:1,candidates:book.cases.map(c=>c.id)}]};
+  const cases=join(dir,'book.json'),plan=join(dir,'strata.json'),selectionFile=join(dir,'selection.json');
+  await writeFile(cases,raw);await writeFile(plan,JSON.stringify(strata));
+  const frozen=(await gui.freeze(gui.parseUnambiguousJson(raw),strata,'wire-check')).selection;
+  const exact=gui.selectionJson(frozen);
+  assert.equal(await call('batch','freeze',cases,plan,'wire-check'),exact);
+  const duplicate=raw.replace(/"prompt":/,'"prompt":"alternate fictional prompt","pr'+String.fromCharCode(92)+'u006fmpt":');
+  assert.throws(()=>gui.parseUnambiguousJson(duplicate),/JSON_INPUT_DUPLICATE_KEY/);
+  await writeFile(cases,duplicate);
+  await assert.rejects(call('batch','freeze',cases,plan,'wire-check'),e=>e.stderr.includes('INPUT_DUPLICATE_JSON_KEY')&&e.stdout==='');
+  await writeFile(cases,raw);
+  const duplicateSelection=exact.replace(/"seed":/,'"seed":"different", "seed":');
+  assert.throws(()=>gui.parseUnambiguousJson(duplicateSelection),/JSON_INPUT_DUPLICATE_KEY/);
+  await writeFile(selectionFile,duplicateSelection);
+  await assert.rejects(call('questions',cases,selectionFile),e=>e.stderr.includes('JSON_INPUT_DUPLICATE_KEY')&&e.stdout==='');
+  await writeFile(selectionFile,exact);
+  assert.deepEqual(JSON.parse(await call('questions',cases,selectionFile)),gui.questions((await gui.reopen(book,frozen)).plan.book));
+});
 test('browser matrix plan and scored original captures byte-match existing CLI', async t=>{
   const {dir,out}=await workspace(t),gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
   const {default:packets}=await import(pathToFileURL(join(out,'packets.mjs')));

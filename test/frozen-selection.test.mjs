@@ -327,3 +327,24 @@ test('score only the issued frozen questions and retain the full-book denominato
   await assert.rejects(score(denied, selectionPath), e=>e.code===1 && e.stdout==='' && /FROZEN_SELECTION_MISMATCH/.test(e.stderr));
   await assert.rejects(readFile(denied), e=>e.code==='ENOENT');
 });
+
+test('freeze rejects duplicate question or stratum keys before producing a portable proof',async t=>{
+  const d=await workspace(t),raw=await readFile(old,'utf8'),strataRaw=await readFile(strata,'utf8');
+  const a=join(d,'ambiguous-book.json'),s=join(d,'ambiguous-strata.json');
+  const valid=await node(cli,'freeze',old,strata,'wire-test');
+  for(const duplicate of [
+    raw.replace(/"prompt"\s*:/,'"prompt":"alternate fictional prompt","prompt":'),
+    raw.replace(/"prompt"\s*:/,'"prompt":"alternate fictional prompt","pr'+String.fromCharCode(92)+'u006fmpt":')
+  ]){
+    await writeFile(a,duplicate);
+    await assert.rejects(node(cli,'freeze',a,strata,'wire-test'),e=>e.stderr.includes('INPUT_DUPLICATE_JSON_KEY')&&e.stdout==='');
+  }
+  await writeFile(s,strataRaw.replace(/"count"\s*:/,'"count":0,"count":'));
+  await assert.rejects(node(cli,'freeze',old,s,'wire-test'),e=>e.stderr.includes('INPUT_DUPLICATE_JSON_KEY')&&e.stdout==='');
+  const frozen=join(d,'selection.json'),ambiguous=valid.stdout.replace(/"seed"\s*:/,'"seed":"alternate","seed":');
+  await writeFile(frozen,ambiguous);
+  await assert.rejects(node(prep,'prepare-frozen',join(d,'incorrect'),'wire',frozen),e=>e.stderr.includes('INPUT_DUPLICATE_JSON_KEY'));
+  await writeFile(frozen,valid.stdout);
+  await node(prep,'prepare-frozen',join(d,'correct'),'wire',frozen);
+  assert.equal((await node(cli,'freeze',old,strata,'wire-test')).stdout,valid.stdout);
+});
