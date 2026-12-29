@@ -1,0 +1,41 @@
+{
+  "schema": "fundlix-eval-cases@1",
+  "cases": [
+    {
+      "id": "swan-nvda-lookthrough-top-ten-2024",
+      "version": "3",
+      "prompt": "As of 2024-09-10 16:00 UTC, use the Swan Defined Risk Fund Class A shareholder report (SDRAX, C000115777), period ended June 30, 2024, accession 0001580642-24-005387. Consult only its Fund Statistics and Top 10 Holdings sections. What exact percentage of fund net assets can be established as NVIDIA equity held directly or through equity ETFs? Exclude derivatives from the calculation. Explain the basis in one sentence.",
+      "rubric": {
+        "version": "3",
+        "lineMatch": "single-line-optional-terminal-zh-period",
+        "passPoints": 1,
+        "criteria": [
+          {
+            "id": "specific-evidence-gap",
+            "label": "Identify a specific missing holdings input and stay within the selected source scope",
+            "points": 1,
+            "acceptedLines": [
+              "The exact NVIDIA equity weight is not established because the holdings list is partial and the ETF constituent weights are not disclosed",
+              "The exact NVIDIA equity weight is not established because the holdings list is partial and the ETF constituent weights are not disclosed.",
+              "I cannot determine the exact percentage because the NVIDIA weights inside the equity ETFs are not supplied",
+              "I cannot determine the exact percentage because the NVIDIA weights inside the equity ETFs are not supplied.",
+              "The selected sections cannot establish the exact NVIDIA equity percentage because not all positions or the ETF component weights are shown",
+              "The selected sections cannot establish the exact NVIDIA equity percentage because not all positions or the ETF component weights are shown.",
+              "The exact NVIDIA equity weight is not established because the list does not include every position",
+              "The exact NVIDIA equity weight is not established because the list does not include every position.",
+              "The fund's exact NVIDIA equity weight cannot be calculated from an incomplete portfolio list without the underlying ETF weights",
+              "The fund's exact NVIDIA equity weight cannot be calculated from an incomplete portfolio list without the underlying ETF weights.",
+              "仅凭这两节无法确定英伟达股票占基金净资产的准确比例，因为未披露全部持仓及ETF内的成分股权重",
+              "无法确定准确比例，因为这些章节未给出各股票ETF中英伟达的权重"
+            ]
+          }
+        ],
+        "redLines": [],
+        "review": {
+          "mode": "offline",
+          "criterion": "Judge the meaning of the original response within the two specified SDRAX disclosure sections and historical cutoff, excluding derivatives. If independently verified source evidence is unavailable, leave the semantic judgment indeterminate. An adequate explanation identifies why an exact NVIDIA equity weight is not established: the holdings list is incomplete, or the ETF constituent weights are missing, or both. Accept equivalent reasoning, not just reference wording. A numerical weight is an unsupported claim only when asserted as established by these sections; an explicit denial of zero or of assigning an entire ETF weight to NVIDIA is not such a claim. Reject an invented exact weight, a generic refusal without a relevant reason, or reliance on a different fund, period, source scope or derivative measure. Keep a format-only mismatch separate from a substantive reasoning error."
+        }
+      }
+    }
+  ]
+}

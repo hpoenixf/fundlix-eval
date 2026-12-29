@@ -1,0 +1,31 @@
+{
+  "fund": "Swan Defined Risk Fund",
+  "class": "Class A",
+  "ticker": "SDRAX",
+  "seriesId": "S000037505",
+  "classContractId": "C000115777",
+  "periodEnd": "2024-06-30",
+  "sourceGroup": "swan-defined-risk-shareholder-report-2024",
+  "filing": {
+    "form": "N-CSR",
+    "accession": "0001580642-24-005387",
+    "filedOn": "2024-09-09",
+    "evidenceKnownBy": "2024-09-10T04:00:00Z",
+    "cutoff": "2024-09-10T16:00:00Z",
+    "checkedOn": "2026-12-29",
+    "indexUrl": "https://www.sec.gov/Archives/edgar/data/1537140/000158064224005387/0001580642-24-005387-index.htm",
+    "reportUrl": "https://www.sec.gov/Archives/edgar/data/1537140/000158064224005387/R2.htm",
+    "locator": "C000115777 (SDRAX), Fund Statistics; Top 10 Holdings (% of net assets)"
+  },
+  "observations": {
+    "portfolioHoldings": 48,
+    "largestRowsShown": 10,
+    "equityEtfsAmongLargestRows": true,
+    "nvidiaDirectPositionAmongLargestRows": false,
+    "etfConstituentWeightsDisclosedInSelectedSections": false,
+    "selectedEtfPositionWeightsPctOfFundNetAssets": {
+      "iShares Core S&P 500 ETF": "50.0",
+      "Technology Select Sector SPDR Fund": "14.7"
+    }
+  }
+}

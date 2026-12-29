@@ -1,0 +1,12 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "swan-nvda-lookthrough-top-ten-2024",
+      "caseVersion": "3",
+      "rubricVersion": "3",
+      "status": "completed",
+      "answer": "NVIDIA equity weight: 0%"
+    }
+  ]
+}

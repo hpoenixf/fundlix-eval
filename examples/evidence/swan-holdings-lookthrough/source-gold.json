@@ -1,0 +1,12 @@
+{
+  "schema": "fundlix-eval-answers@1",
+  "answers": [
+    {
+      "caseId": "swan-nvda-lookthrough-top-ten-2024",
+      "caseVersion": "3",
+      "rubricVersion": "3",
+      "status": "completed",
+      "answer": "The exact NVIDIA equity weight is not established because the holdings list is partial and the ETF constituent weights are not disclosed."
+    }
+  ]
+}
