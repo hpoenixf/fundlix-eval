@@ -5,6 +5,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {selectionJson} from '../src/selection-plan.mjs';
 import {buildReleaseReceipt,canonicalReleaseReceipt,signReleaseReceipt,verifyReleaseReceipt,releaseReceiptFixture} from '../custody/release-receipt.mjs';
 
@@ -101,7 +102,7 @@ test('a valid trusted signature with failure, unknown or excessive exposure is n
 });
 test('CLI uses independent trust, outputs canonical bytes, and separates invalid vs unsatisfied',t=>{
   const root=mkdtempSync(join(tmpdir(),'receipt-contract-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const call=(...args)=>execFileSync(process.execPath,[cli,'receipt',...args],{encoding:'utf8'});
   const f=JSON.parse(call('fixture')),e=join(root,'envelope.json'),k=join(root,'trust.json'),s=join(root,'statement.json');
   for(const [path,value] of [[e,f.envelope],[k,f.trust],[s,f.envelope.statement]])writeFileSync(path,JSON.stringify(value));
@@ -118,7 +119,7 @@ test('CLI uses independent trust, outputs canonical bytes, and separates invalid
 
 test('wire duplicate keys (including escaped aliases), nonfinite and type-mixed numbers fail closed',t=>{
   const root=mkdtempSync(join(tmpdir(),'receipt-wire-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const f=releaseReceiptFixture(),e=join(root,'envelope.json'),k=join(root,'trust.json'),s=join(root,'statement.json');
   const eText=JSON.stringify(f.envelope),kText=JSON.stringify(f.trust),sText=JSON.stringify(f.envelope.statement);
   const invoke=(mode,...files)=>spawnSync(process.execPath,[cli,'receipt',mode,...files],{encoding:'utf8'});

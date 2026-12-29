@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {selectionJson} from '../src/selection-plan.mjs';
 import {reconcileUsageEvidence} from '../custody/release-receipt.mjs';
@@ -129,7 +130,7 @@ test('conflicting revision, receipt reuse, chain gap/clock drift and unauthorize
 
 test('CLI projects same independent inputs, distinct unknown/bad exits and rejects duplicate keys',t=>{
   const root=mkdtempSync(join(tmpdir(),'usage-receipt-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const p=join(root,'packet.json'),k=join(root,'trust.json'),cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const p=join(root,'packet.json'),k=join(root,'trust.json'),cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const f=setup(),raw=JSON.stringify(f.packet);writeFileSync(p,raw);writeFileSync(k,JSON.stringify(f.trust));
   const call=()=>spawnSync(process.execPath,[cli,'receipt','reconcile-usage',p,k],{encoding:'utf8'});
   assert.deepEqual(JSON.parse(execFileSync(process.execPath,[cli,'receipt','reconcile-usage',p,k],{encoding:'utf8'})),
@@ -163,7 +164,7 @@ test('late evidence may fill missing cached tokens without changing known usage 
   const unresolved=reconcileUsageEvidence(partial.packet,partial.trust);
   assert.equal(unresolved.reason,'LATEST_USAGE_OR_COST_UNKNOWN');assert.equal(unresolved.latest.usage.cached,2);immutable(unresolved);
   const root=mkdtempSync(join(tmpdir(),'usage-cached-late-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
-  const p=join(root,'packet.json'),k=join(root,'trust.json'),cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const p=join(root,'packet.json'),k=join(root,'trust.json'),cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const known=fill();writeFileSync(p,JSON.stringify(known.packet));writeFileSync(k,JSON.stringify(known.trust));
   assert.deepEqual(JSON.parse(execFileSync(process.execPath,[cli,'receipt','reconcile-usage',p,k],{encoding:'utf8'})),
     reconcileUsageEvidence(known.packet,known.trust));

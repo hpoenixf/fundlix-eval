@@ -4,6 +4,7 @@ import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync,readdirSync,symlinkSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {prepare} from '../src/prepare-cli-smoke.mjs';
 import {fingerprint,grade} from '../integrations/candidate.mjs';
@@ -136,7 +137,7 @@ test('writer or moved path is not an independent stable snapshot',async t=>{
 test('installed-command route emits only the same safe bindings, never reads envelope',async t=>{
   const f=await setup(t);f.dispatch(0);f.arrive(0);
   const expected=await rebuildNativeReceiptBindings(f.dir,f.context),ctx=join(f.dir,'independent-context.json');save(ctx,f.context);
-  const cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const out=execFileSync(process.execPath,[cli,'receipt','native-bindings',f.dir,ctx],{encoding:'utf8'});
   assert.deepEqual(JSON.parse(out),expected);
   save(ctx,{...f.context,signature:'not a context'});
@@ -159,7 +160,7 @@ test('non-synthetic source is rejected before reading its bank, and raw duplicat
 
 test('native receipt rejects nonregular or oversized frozen inputs without blocking',async t=>{
   const f=await setup(t),ctx=join(f.dir,'independent-context.json');save(ctx,f.context);
-  const cli=new URL('../bin/fundlix-eval.mjs',import.meta.url).pathname;
+  const cli=fileURLToPath(new URL('../bin/fundlix-eval.mjs',import.meta.url));
   const invoke=()=>spawnSync(process.execPath,[cli,'receipt','native-bindings',f.dir,ctx],{encoding:'utf8',timeout:2500});
   for(const input of [join(f.dir,'project/project.json'),join(f.batch,f.tasks[0].questionFile)]){
     const original=readFileSync(input);rmSync(input);
