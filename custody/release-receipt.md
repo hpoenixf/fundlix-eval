@@ -32,6 +32,27 @@ Hashes sign pointers to evidence; they do not prove a genuine provider response,
 
 中文说明：此接口只验证合成签名、冻结计划与独立提供的证据摘要，以及批次计数/门禁规则；不证明真实模型调用、费用、权限或证据保管，也不能作为发版凭据。真正接入前必须独立核对原答与账本、签发身份和当前环境；禁止从待验文件自取公钥或可信摘要，不重新派发未知请求。
 
+## Freeze before actual activation / 实际激活前冻结
+
+[DevOps #42](https://github.com/hpoenixf/fundlix-devops/blob/3c15fa0db47dbdecfa0280d91f90bf3ff5fc67e9/protocol/ACCEPTANCE-EVIDENCE.md) pins the evaluation plan in the deployment request *before* observing the new runtime activation. The existing signed Eval plan contains that activation, so its full receipt `planSha256` cannot serve as the pre-launch pin. Do not predict the activation hash or change a signed deployment request afterwards.
+
+Before authorizing a **new** deployment, prepare the complete existing plan with only `environment.activationSha256: null`. The SDK's `preactivationPlanSha256(pendingPlan)` returns SHA-256 over the existing recursively ordered UTF-8 JSON encoding of `{schema:"fundlix-eval-preactivation-plan@1",plan:pendingPlan}`. All existing candidate, question/run/rubric, policy, ledger and validity fields are included; the null is allowed only here, not in a signed receipt. Put that exact digest (opaque to DevOps) in the approved deployment evaluation policy. Replacing any non-activation field changes the pin.
+
+After launch, independently observe the actual activation, construct the complete original Eval plan and collect independently verified original-answer/usage/ledger evidence as before. Sign the existing full statement (including its unchanged, **different** full-plan digest) and retain the original registration and full trust outside the replaceable transport. The verifier callback can now normalize it for DevOps without launching Eval:
+
+```js
+import {preactivationPlanSha256, verifyDeliveryReceipt} from '@fundlix/eval/receipt';
+// Before authorizing: freeze the independently prepared pending plan.
+const preactivationPin = preactivationPlanSha256(pendingPlan);
+// After launch: use the original pin from the approved request,
+// independently observed actual activation, enrolled key and original evidence.
+const report = verifyDeliveryReceipt(signedEnvelope, independentTrust, preactivationPin);
+```
+
+This report matches `deploy-evidence-verification@1`: it projects the candidate/environment, verified actual activation and pre-launch plan pin, original canonical row digest, independently expected terminal-ledger digest, exact original signed statement digest, original observation time and counts including the frozen denominator. The existing full signature, full-plan/actual activation, original rows and ledger checks all run first; the projected digest is **not** a substitute for any of them. The installed caller must also pin the original envelope bytes and registration digest, enforce their original validity window and retain them across restart as in DevOps #42. Never reconstruct the pre-launch pin or trusted registration from the supplied result, use this adapter to re-admit historical evidence, or interpret a satisfied synthetic policy as authorization. The output always has `providerExecution:"unverified"` and `releaseEligible:false`. No real issuer, new ledger, dispatch, credential or live publisher is included.
+
+中文说明：启动前仅允许实际激活身份为空，其他冻结字段全部纳入独立域摘要；启动后仍验证原有完整签名计划、独立观察的实际激活、原答/用量及账本。新摘要只供预先批准的 DevOps 计划绑定，不替代原签名、不追认历史回执、不授权发版。
+
 ## Native original evidence adapter / 原生原件只读核对
 
 [#284](https://github.com/hpoenixf/fundlix-eval/issues/284) adds:

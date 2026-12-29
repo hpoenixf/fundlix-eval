@@ -43,6 +43,20 @@ export function signReleaseReceipt(statement:ReceiptStatement, signBytes:(bytes:
 export function verifyReleaseReceipt(envelope:SignedReleaseReceipt,trust:IndependentReceiptTrust):ReleaseReceiptVerification;
 export function releaseReceiptFixture():{envelope:SignedReleaseReceipt;trust:IndependentReceiptTrust};
 
+/** Freeze before deployment; activation identity is the only intentionally unresolved field. */
+export type PreactivationReleasePlan = Omit<SyntheticReleasePlan,'environment'> & {environment:{id:'stage';activationSha256:null}};
+export function preactivationPlanSha256(plan:PreactivationReleasePlan):Sha256;
+/** Read-only synthetic projection for the DevOps independent evidence contract. */
+export interface DeliveryReceiptVerification {
+  schema:'deploy-evidence-verification@1';
+  binding:{namespace:'synthetic-fixture';issuer:{id:string;keyId:string};
+    candidate:{revision:string;tree:string;artifactSha256:Sha256};environment:'stage';
+    activationSha256:Sha256;planSha256:Sha256;rowsSha256:Sha256;ledgerSha256:Sha256;statementSha256:Sha256};
+  observedAt:number;signatureVerified:true;bindingsVerified:true;policySatisfied:boolean;
+  providerExecution:'unverified';releaseEligible:false;counts:ReleaseCounts & {total:number};
+}
+export function verifyDeliveryReceipt(envelope:SignedReleaseReceipt,trust:IndependentReceiptTrust,expectedPreactivationSha256:Sha256):DeliveryReceiptVerification;
+
 export function releaseRowsDigest(plan:SyntheticReleasePlan,rows:ReleaseSlotEvidence[]):Sha256;
 export interface NativeReceiptContext {
   plan:SyntheticReleasePlan; nativeFrozenSha256:Sha256; requestSha256:Sha256;

@@ -22,11 +22,12 @@ const unique=x=>new Set(x).size===x.length;
 const fields=['sent','originals','qualified','unknown','redline','unscored','runtimeFaults','flowFaults','usageUnknown'];
 const count=(rows,p)=>rows.filter(p).length;
 
-function validatePlan(p){
+function validatePlan(p,preactivation=false){
   check(shape(p,['schema','namespace','batchId','version','candidate','environment','casebookSha256','selectionSha256','tasksSha256','evalRevision','dataRevision','modelRevision','policy','ledgerBefore','validFrom','validUntil','slots'])&&
     p.schema==='fundlix-eval-release-plan@1'&&p.namespace===namespace&&id(p.batchId)&&version(p.version)&&
     shape(p.candidate,['commit','tree','artifactSha256'])&&hex(p.candidate.commit,40)&&hex(p.candidate.tree,40)&&hex(p.candidate.artifactSha256)&&
-    shape(p.environment,['id','activationSha256'])&&p.environment.id==='stage'&&hex(p.environment.activationSha256)&&
+    shape(p.environment,['id','activationSha256'])&&p.environment.id==='stage'&&
+    (preactivation?p.environment.activationSha256===null:hex(p.environment.activationSha256))&&
     [p.casebookSha256,p.selectionSha256,p.tasksSha256].every(v=>hex(v))&&[p.evalRevision,p.dataRevision,p.modelRevision].every(revision)&&
     integer(p.validFrom)&&integer(p.validUntil)&&p.validUntil>p.validFrom&&
     shape(p.policy,['questionCount','minimumQualified','maxRequestsPerVersion'])&&
@@ -142,6 +143,35 @@ export function verifyReleaseReceipt(envelope,trust){
   return {schema:'fundlix-eval-release-receipt-verification@1',namespace,signatureVerified:true,bindingsVerified:true,
     statementSha256:hash(bytes),counts:structuredClone(c),policySatisfied:reasons.length===0,reasons,
     providerExecution:'unverified',releaseEligible:false};
+}
+
+// The coordinator freezes this digest before dispatching the deployment. The
+// one unknown field is activation; the complete original plan remains signed
+// after launch, using the existing receipt schema and canonical bytes.
+export function preactivationPlanSha256(plan){
+  const pending=structuredClone(plan);
+  validatePlan(pending,true);
+  return digest({schema:'fundlix-eval-preactivation-plan@1',plan:pending});
+}
+
+// Narrow DevOps #42 report projection, not a release admission. The caller
+// independently retains the preactivation pin from the approved deployment
+// policy, exact original trust/registration and observed runtime identity.
+export function verifyDeliveryReceipt(envelope,trust,expectedPreactivationSha256){
+  check(hex(expectedPreactivationSha256),'RECEIPT_PREACTIVATION_PIN_INVALID');
+  const received=structuredClone(envelope),expected=structuredClone(trust);
+  const verified=verifyReleaseReceipt(received,expected);
+  const s=received.statement,p=s.plan;
+  const frozen=preactivationPlanSha256({...p,environment:{...p.environment,activationSha256:null}});
+  check(frozen===expectedPreactivationSha256,'RECEIPT_PREACTIVATION_PLAN_MISMATCH');
+  return {schema:'deploy-evidence-verification@1',
+    binding:{namespace:s.namespace,issuer:{id:s.signer.id,keyId:s.signer.keyId},
+      candidate:{revision:p.candidate.commit,tree:p.candidate.tree,artifactSha256:p.candidate.artifactSha256},
+      environment:p.environment.id,activationSha256:p.environment.activationSha256,planSha256:frozen,
+      rowsSha256:digest(s.rows),ledgerSha256:s.ledgerAfter.sha256,statementSha256:verified.statementSha256},
+    observedAt:s.observedAt,signatureVerified:verified.signatureVerified,bindingsVerified:verified.bindingsVerified,
+    policySatisfied:verified.policySatisfied,providerExecution:verified.providerExecution,
+    releaseEligible:verified.releaseEligible,counts:{total:p.policy.questionCount,...verified.counts}};
 }
 
 // Explicitly synthetic disposable fixture. No private key is exported.

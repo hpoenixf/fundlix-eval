@@ -144,3 +144,87 @@ test('wire duplicate keys (including escaped aliases), nonfinite and type-mixed 
   const badTrust=structuredClone(f.trust);badTrust.publicKeyPem+='\n';
   assert.throws(()=>verifyReleaseReceipt(f.envelope,badTrust),/RECEIPT_SIGNATURE_INVALID/);
 });
+
+test('delivery evidence freezes the complete plan before activation and verifies the original signed plan after launch',async()=>{
+  const {preactivationPlanSha256,verifyDeliveryReceipt}=await import('../custody/release-receipt.mjs');
+  const {envelope,trust}=fixture();
+  const s=envelope.statement,plan=s.plan;
+  const pendingPlan={...plan,environment:{...plan.environment,activationSha256:null}};
+  const pin=preactivationPlanSha256(pendingPlan);
+  assert.match(pin,/^[a-f0-9]{64}$/);
+  assert.notEqual(pin,s.planSha256);
+  assert.equal(pin,digest({schema:'fundlix-eval-preactivation-plan@1',plan:pendingPlan}));
+  assert.throws(()=>preactivationPlanSha256(plan),/RECEIPT_PLAN_INVALID/);
+  assert.throws(()=>canonicalReleaseReceipt({...s,plan:pendingPlan,planSha256:digest(pendingPlan)}),/RECEIPT_PLAN_INVALID/);
+
+  // Same casebook and policy, a different observed child identity. The existing
+  // signed full-plan digest must change, but the independently pre-frozen
+  // digest must not. The verifier still requires the new actual activation.
+  const next=fixture(p=>{p.plan.environment.activationSha256=newHash('new-activation');});
+  assert.notEqual(next.envelope.statement.planSha256,s.planSha256);
+  assert.equal(preactivationPlanSha256({...next.trust.plan,environment:{...next.trust.plan.environment,activationSha256:null}}),pin);
+  const first=verifyDeliveryReceipt(envelope,trust,pin),second=verifyDeliveryReceipt(next.envelope,next.trust,pin);
+  assert.deepEqual(first,{
+    schema:'deploy-evidence-verification@1',
+    binding:{namespace:'synthetic-fixture',issuer:{id:s.signer.id,keyId:s.signer.keyId},
+      candidate:{revision:plan.candidate.commit,tree:plan.candidate.tree,artifactSha256:plan.candidate.artifactSha256},
+      environment:'stage',activationSha256:plan.environment.activationSha256,planSha256:pin,
+      rowsSha256:digest(s.rows),ledgerSha256:s.ledgerAfter.sha256,statementSha256:digest(s)},
+    observedAt:s.observedAt,signatureVerified:true,bindingsVerified:true,policySatisfied:true,
+    providerExecution:'unverified',releaseEligible:false,counts:{total:plan.policy.questionCount,...s.counts}
+  });
+  assert.equal(second.binding.planSha256,first.binding.planSha256);
+  assert.notEqual(second.binding.activationSha256,first.binding.activationSha256);
+  assert.notEqual(second.binding.statementSha256,first.binding.statementSha256);
+  assert.throws(()=>verifyDeliveryReceipt(next.envelope,{...next.trust,currentActivationSha256:trust.currentActivationSha256},pin),/RECEIPT_EXPECTED_PLAN_OR_ACTIVATION/);
+  assert.throws(()=>verifyDeliveryReceipt(envelope,trust,s.planSha256),/RECEIPT_PREACTIVATION_PLAN_MISMATCH/);
+});
+
+test('delivery bridge refuses changed freeze, original rows, signer and usage even with a valid new signature',async()=>{
+  const {preactivationPlanSha256,verifyDeliveryReceipt}=await import('../custody/release-receipt.mjs');
+  const {envelope,trust,privateKey}=fixture();
+  const pending=structuredClone(trust.plan);pending.environment.activationSha256=null;
+  const pin=preactivationPlanSha256(pending);
+  for(const edit of [
+    p=>{p.candidate.commit=newHash('commit').slice(0,40);},
+    p=>{p.candidate.tree=newHash('tree').slice(0,40);},
+    p=>{p.candidate.artifactSha256=newHash('artifact');},
+    p=>{p.casebookSha256=newHash('book');},p=>{p.selectionSha256=newHash('selection');},
+    p=>{p.tasksSha256=newHash('tasks');},p=>{p.evalRevision='changed-eval';},
+    p=>{p.dataRevision='changed-data';},p=>{p.modelRevision='changed-model';},
+    p=>{p.policy.minimumQualified--;},p=>{p.policy.maxRequestsPerVersion++;},
+    p=>{p.ledgerBefore.sent++;},p=>{p.ledgerBefore.unknown++;},p=>{p.ledgerBefore.sha256=newHash('ledger');},
+    p=>{p.slots[0].rubricSha256=newHash('rubric');},p=>{p.slots[0].runId='another-run';},
+    p=>{p.validUntil++;},p=>{p.validFrom--;},p=>{p.batchId='another-batch';},p=>{p.version='0.0.2';}
+  ]){
+    const changed=structuredClone(pending);edit(changed);
+    assert.notEqual(preactivationPlanSha256(changed),pin);
+  }
+  const changed=fixture(p=>{p.plan.tasksSha256=newHash('other frozen tasks');});
+  const signed=verifyReleaseReceipt(changed.envelope,changed.trust);
+  assert.equal(signed.policySatisfied,true);
+  assert.throws(()=>verifyDeliveryReceipt(changed.envelope,changed.trust,pin),/RECEIPT_PREACTIVATION_PLAN_MISMATCH/);
+  for(const edit of [
+    s=>{s.rows[0].answerSha256=newHash('other answer');},
+    s=>{s.rows[0].usage.receiptSha256=newHash('other usage');},
+    s=>{s.ledgerAfter.sha256=newHash('other ledger');}
+  ]){
+    const updated=structuredClone(envelope.statement);edit(updated);
+    const reSigned=signReleaseReceipt(updated,b=>sign(null,b,privateKey));
+    assert.throws(()=>verifyDeliveryReceipt(reSigned,trust,pin),/RECEIPT_EXPECTED_EVIDENCE/);
+  }
+  assert.throws(()=>verifyDeliveryReceipt(envelope,{...trust,publicKeyPem:changed.trust.publicKeyPem},pin),/RECEIPT_SIGNATURE_INVALID/);
+  assert.throws(()=>verifyDeliveryReceipt(envelope,trust,null),/RECEIPT_PREACTIVATION_PIN_INVALID/);
+  const unresolved=fixture(p=>{p.rows[0].usage=null;});
+  const observed=verifyDeliveryReceipt(unresolved.envelope,unresolved.trust,pin);
+  assert.equal(observed.counts.usageUnknown,1);
+  assert.equal(observed.policySatisfied,false);assert.equal(observed.releaseEligible,false);
+  assert.equal(observed.providerExecution,'unverified');
+  const lost=fixture(p=>{
+    Object.assign(p.rows[0],{dispatch:'unknown',captureSha256:null,answerSha256:null,evidenceSha256:null,score:null,usage:null});
+    p.ledgerAfter.sent--;p.ledgerAfter.unknown++;
+  });
+  const unknown=verifyDeliveryReceipt(lost.envelope,lost.trust,pin);
+  assert.equal(unknown.counts.unknown,1);assert.equal(unknown.counts.total,30);
+  assert.equal(unknown.policySatisfied,false);assert.equal(unknown.releaseEligible,false);
+});
