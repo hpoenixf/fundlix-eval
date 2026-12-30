@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { auditHoldoutOverlap } from '../calibration/overlap.mjs';
 import { example } from '../calibration/example.mjs';
 import { calibrate } from '../calibration/report.mjs';
@@ -94,4 +99,79 @@ test('Chinese prompt light edits share character evidence and no raw text is ret
     {developmentId:'dev-a',holdoutId:'test-a',reason:'near-question-wording'}
   ]);
   assert.doesNotMatch(JSON.stringify(result),/家庭|学费|可用现金/);
+});
+
+test('native published casebook is compared without extracting or repinning only its cases', () => {
+  const {plan} = fixture();
+  const book = JSON.parse(readFileSync(new URL('../examples/cases.json', import.meta.url), 'utf8'));
+  plan.items.forEach((item, i) => { item.id = item.family = book.cases[i].id; });
+  const flat = auditHoldoutOverlap(plan,book.cases,digest(book.cases));
+  const before = JSON.stringify(book);
+  const result = auditHoldoutOverlap(plan,book,digest(book));
+  assert.deepEqual(result.coverage,{plannedPairs:4,comparedPairs:4,missingIds:[]});
+  assert.deepEqual(result.findings,flat.findings);
+  assert.equal(result.status,flat.status);
+  assert.equal(result.casebookSha256,digest(book));
+  assert.notEqual(result.casebookSha256,flat.casebookSha256);
+  assert.equal(JSON.stringify(book),before);
+  assert.throws(() => auditHoldoutOverlap(plan,book,digest(book.cases)),/OVERLAP_BOOK_BINDING/);
+  assert.throws(() => auditHoldoutOverlap(plan,book.cases,digest(book)),/OVERLAP_BOOK_BINDING/);
+
+  // The exact same prompt pair yields the same advisory signal, but a rubric
+  // revision changes the complete native identity even if the prompts agree.
+  book.cases[2].prompt=book.cases[0].prompt;
+  const pin=digest(book);
+  const repeated=auditHoldoutOverlap(plan,book,pin);
+  assert.ok(repeated.findings.some(x=>x.developmentId===book.cases[0].id &&
+    x.holdoutId===book.cases[2].id && x.reason==='normalized-question-match'));
+  book.cases[0].rubric.criteria[0].acceptedLines[0]='fictional revised rubric line';
+  assert.throws(() => auditHoldoutOverlap(plan,book,pin),/OVERLAP_BOOK_BINDING/);
+  const revised=auditHoldoutOverlap(plan,book,digest(book));
+  assert.deepEqual(revised.findings,repeated.findings);
+  assert.doesNotMatch(JSON.stringify(revised),/fictional revised rubric line|fictional workshop/);
+});
+
+test('native envelope uses the existing strict case validator; flat inputs retain coverage semantics', () => {
+  const {plan} = fixture();
+  const book = JSON.parse(readFileSync(new URL('../examples/cases.json', import.meta.url), 'utf8'));
+  plan.items.forEach((item, i) => { item.id = item.family = book.cases[i].id; });
+  for (const edit of [
+    x=>{x.schema='fundlix-eval-cases@2';},
+    x=>{x.extra='unexpected';},
+    x=>{x.cases=[];},
+    x=>{x.cases[1].id=x.cases[0].id;},
+    x=>{x.cases[0].id='';},
+    x=>{delete x.cases[0].prompt;},
+    x=>{x.cases[0].extra='unexpected';},
+    x=>{x.cases[0].rubric.passPoints=999;},
+  ]) {
+    const invalid=structuredClone(book);edit(invalid);
+    assert.throws(() => auditHoldoutOverlap(plan,invalid,digest(invalid)),/OVERLAP_BOOK_ROW/);
+  }
+  const oversized={...book,cases:Array(201).fill(book.cases[0])};
+  assert.throws(() => auditHoldoutOverlap(plan,oversized,digest(oversized)),/OVERLAP_BOOK_LIMIT/);
+  assert.equal(auditHoldoutOverlap(plan,[],digest([])).status,'coverage-incomplete');
+  const long=structuredClone(book);
+  long.cases[0].prompt='x'.repeat(4001);
+  const partial=auditHoldoutOverlap(plan,long,digest(long));
+  assert.equal(partial.coverage.comparedPairs,2);
+  assert.deepEqual(partial.coverage.missingIds,[long.cases[0].id]);
+});
+
+test('CLI compares the original casebook file and rejects an extracted-array digest', t => {
+  const {plan}=fixture();
+  const caseFile=fileURLToPath(new URL('../examples/cases.json',import.meta.url));
+  const book=JSON.parse(readFileSync(caseFile,'utf8'));
+  plan.items.forEach((item,i)=>{item.id=item.family=book.cases[i].id;});
+  const dir=mkdtempSync(join(tmpdir(),'fundlix-casebook-overlap-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const planFile=join(dir,'plan.json');writeFileSync(planFile,JSON.stringify(plan));
+  const cli=fileURLToPath(new URL('../calibration/overlap.mjs',import.meta.url));
+  const run=pin=>spawnSync(process.execPath,[cli,planFile,caseFile,pin],{encoding:'utf8',timeout:10000});
+  const good=run(digest(book));
+  assert.equal(good.status,0,good.stderr);
+  assert.deepEqual(JSON.parse(good.stdout),auditHoldoutOverlap(plan,book,digest(book)));
+  const bad=run(digest(book.cases));
+  assert.equal(bad.status,1);
+  assert.equal(bad.stdout,'');
 });

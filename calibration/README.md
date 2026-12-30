@@ -21,7 +21,7 @@ node --test test/calibration.test.mjs
 
 ## 冻结前检查可疑跨组改写（仅公开或合成材料）
 
-协调人可在把材料交给独立审阅者之前，运行一个额外的本地提示检查。输入仍用上面同一份合成 calibration plan，以及含 `id`、`prompt` 的公开或合成 casebook（例如现有 review casebook 字段）；编号必须能对应，第三个参数是协调人独立封存的该 casebook 的 `selectionJson` SHA-256，不是从待查文件中抄出的自报摘要。不要使用真实私人材料或把本地题库、答案及报告上传给服务。
+协调人可在把材料交给独立审阅者之前，运行一个额外的本地提示检查。输入仍用上面同一份合成 calibration plan，以及公开或合成 casebook：可直接使用标准 `fundlix-eval-cases@1` 题库（沿用普通 Eval 的题库校验），也支持含 `id`、`prompt` 的原有 review casebook 数组。编号必须能对应，第三个参数是协调人独立封存的完整输入的 `selectionJson` SHA-256，不是从待查文件中抄出的自报摘要；不要把标准题库转成数组来核对原摘要，二者身份不同。不要使用真实私人材料或把本地题库、答案及报告上传给服务。
 
 ```sh
 node calibration/overlap.mjs plan.json public-casebook.json "$frozenCasebookSha256"

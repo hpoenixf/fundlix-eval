@@ -5,6 +5,7 @@ import { check, digest } from '../pilot/freeze.mjs';
 import { readLocalJson } from '../src/read-local-json.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { validatePlan } from '../src/calibration-rows.mjs';
+import { questions } from '../src/evaluate.mjs';
 
 const MAX_ITEMS = 200;
 const MAX_PROMPT = 4000;
@@ -30,11 +31,19 @@ export function auditHoldoutOverlap(plan, book, frozenBookSha256) {
   check(plan?.population === 'synthetic-fixture', 'PUBLIC_SYNTHETIC_ONLY');
   check(Array.isArray(plan.items) && plan.items.length <= MAX_ITEMS, 'OVERLAP_PLAN_LIMIT');
   const ids = validatePlan(plan);
-  check(Array.isArray(book) && book.length <= MAX_ITEMS, 'OVERLAP_BOOK_LIMIT');
+  const native = !Array.isArray(book);
+  const caseRows = native ? book?.cases : book;
+  check(Array.isArray(caseRows) && caseRows.length <= MAX_ITEMS, 'OVERLAP_BOOK_LIMIT');
+  // Bind the complete input before projecting its prompts. The native
+  // envelope and an extracted array are distinct frozen materials.
   check(typeof frozenBookSha256 === 'string' && /^[a-f0-9]{64}$/.test(frozenBookSha256) &&
     digest(book) === frozenBookSha256, 'OVERLAP_BOOK_BINDING');
+  if (native) {
+    // Reuse the regular Eval casebook validator, without running any answer.
+    try { questions(book); } catch { throw Error('OVERLAP_BOOK_ROW'); }
+  }
   const prompts = new Map(), seen = new Set();
-  for (const row of book) {
+  for (const row of caseRows) {
     check(row && typeof row === 'object' && !Array.isArray(row) && id(row.id) &&
       !seen.has(row.id), 'OVERLAP_BOOK_ROW');
     seen.add(row.id);
