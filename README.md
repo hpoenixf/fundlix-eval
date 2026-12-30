@@ -45,6 +45,8 @@ To keep the per-case report, run these commands in that same directory:
 
 The six synthetic cases include one pass, one failure to meet the rubric, one veto and three unscored cases (failed, pending, missing). Open `reports/result.md` for details. After editing the casebook, regenerate `questions.json` and share only that file with the respondent. Keep the original text and version fields as in the answers example, then score into a fresh directory.
 
+A native macOS ARM64 smoke check of the published 0.8.0 package (Node 26.11.1, npm 11.20.0, fresh cache) matched all six synthetic outcomes across the CLI, root SDK and core SDK, preserved an existing output directory, and kept all three absent native Data observations unknown. This is an offline package check, not a full platform or live-agent qualification. The published 0.8.0 tarball has no `receipt` command or `@fundlix/eval/receipt` export; the [signed receipt guide](https://github.com/hpoenixf/fundlix-eval/blob/main/custody/release-receipt.md) describes newer source only.
+
 Looking for the input rather than the grader? [Fundlix](https://github.com/hpoenixf/fundlix) can export a saved answer; [Fundlix Data](https://github.com/hpoenixf/fundlix-data) provides dated observations. To check whether a code change has supporting files, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is required for this example.
 
 </details>
