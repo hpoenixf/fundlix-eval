@@ -45,6 +45,8 @@ cli=./node_modules/.bin/fundlix-eval
 
 六道合成题中，1 道通过，1 道答错，1 道触发红线，另有失败、待处理、缺失各 1 道。打开 `reports/result.md` 查看原因。换成自己的题库后，重新导出 `questions.json`，只把这份文件交给答题方。按样例保存原答和版本号，再用新目录评分。
 
+已发布的 0.8.0 安装包在原生 macOS ARM64（Node 26.11.1、npm 11.20.0、全新缓存）完成离线抽验：CLI、根 SDK 与 core SDK 的六题结果完全一致；已有输出目录未被覆盖；无原件的三项原生 Data 观测仍为未知。这不是全平台或真实 Agent 资格证明。已发布的 0.8.0 tarball 不含 `receipt` 命令和 `@fundlix/eval/receipt` 导出；[签名回执指南](https://github.com/hpoenixf/fundlix-eval/blob/main/custody/release-receipt.md) 描述较新的源码能力。
+
 已有研究原答，可以从 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md) 导出后再评，不必重发问题；想取带来源和日期的数据，用 [Fundlix Data](https://github.com/hpoenixf/fundlix-data/blob/main/README.zh-CN.md)；要核对研发工单有没有验收文件，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。以上离线样例只需 Eval。
 
 </details>
