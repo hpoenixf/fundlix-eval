@@ -189,3 +189,76 @@ test('late evidence may fill missing cached tokens without changing known usage 
   f.packet.observations[1].kind='correction';pin(f);
   assert.equal(reconcileUsageEvidence(f.packet,f.trust).latest.usage.cached,3);
 });
+
+test('separate late receipts fill usage, cached tokens and cost without corrections or replay',()=>{
+  const f=setup(),[first,second]=f.packet.observations;
+  Object.assign(first,{usage:{input:30,output:11,cached:null},costEvidence:'unknown',costMicrosUsd:null});
+  Object.assign(second,{kind:'late-observation',previousSha256:digest(first),
+    usage:{input:30,output:11,cached:2},costEvidence:'unknown',costMicrosUsd:null});
+  const third={...structuredClone(second),sequence:3,previousSha256:digest(second),observedAtMs:130,
+    receiptSha256:h('late-cost-receipt'),costEvidence:'estimated',costMicrosUsd:70};
+  // The intermediate useful evidence remains incomplete until cost arrives.
+  pin(f);
+  const incomplete=reconcileUsageEvidence(f.packet,f.trust);
+  assert.equal(incomplete.status,'unknown');
+  assert.equal(incomplete.reason,'LATEST_USAGE_OR_COST_UNKNOWN');
+  assert.equal(incomplete.latest.usage.cached,2);
+  assert.equal(incomplete.latest.costMicrosUsd,null);
+  f.packet.observations.push(third);pin(f);
+  const before=structuredClone(f),r=reconcileUsageEvidence(f.packet,f.trust);
+  assert.equal(r.status,'later-evidence-observed');
+  assert.deepEqual(r.history.map(x=>[x.kind,x.usage.cached,x.costMicrosUsd]),[
+    ['late-observation',null,null],['late-observation',2,null],['late-observation',2,70]
+  ]);
+  assert.deepEqual([r.original.usage,r.original.costMicrosUsd],[null,null]);
+  assert.deepEqual(f,before);immutable(r);
+  assert.deepEqual(reconcileUsageEvidence({...f.packet,observations:[third,first,second,first]},f.trust),r);
+});
+
+test('later gap filling does not change or drop facts already learned',()=>{
+  for(const [edit,expected] of [
+    [row=>{row.usage.input++;},'CORRECTION_REQUIRED'],
+    [row=>{row.usage.output++;},'CORRECTION_REQUIRED'],
+    [row=>{row.usage.cached=3;},'CORRECTION_REQUIRED'],
+    [row=>{row.usage.cached=null;},'CORRECTION_REQUIRED'],
+    [row=>{row.usage=null;row.costEvidence='unknown';row.costMicrosUsd=null;},'CORRECTION_REQUIRED'],
+  ]){
+    const f=setup(),[a,b]=f.packet.observations;
+    Object.assign(a,{costEvidence:'unknown',costMicrosUsd:null});
+    Object.assign(b,{kind:'late-observation',previousSha256:digest(a),usage:structuredClone(a.usage)});
+    edit(b);pin(f);
+    const r=reconcileUsageEvidence(f.packet,f.trust);
+    assert.equal(r.reason,expected);assert.equal(r.latest,null);immutable(r);
+  }
+  for(const edit of [
+    x=>{x.costMicrosUsd++;},
+    x=>{x.costEvidence='synthetic';},
+    x=>{x.costEvidence='unknown';x.costMicrosUsd=null;}
+  ]){
+    const f=setup(),[a,b]=f.packet.observations;
+    a.usage.cached=null;
+    Object.assign(b,{kind:'late-observation',previousSha256:digest(a),usage:{...a.usage,cached:2},
+      costEvidence:a.costEvidence,costMicrosUsd:a.costMicrosUsd});
+    edit(b);pin(f);
+    const r=reconcileUsageEvidence(f.packet,f.trust);
+    assert.equal(r.reason,'CORRECTION_REQUIRED');assert.equal(r.latest,null);immutable(r);
+  }
+});
+
+test('cost may arrive before cached accounting; a correction becomes the next known baseline',()=>{
+  const f=setup(),[first,second]=f.packet.observations;
+  first.usage.cached=null;
+  Object.assign(second,{kind:'late-observation',previousSha256:digest(first),
+    usage:{...first.usage,cached:2},costEvidence:first.costEvidence,costMicrosUsd:first.costMicrosUsd});
+  pin(f);const r=reconcileUsageEvidence(f.packet,f.trust);
+  assert.equal(r.status,'later-evidence-observed');assert.equal(r.latest.usage.cached,2);immutable(r);
+  // Explicit correction raises the known input total but leaves cost unknown.
+  Object.assign(second,{kind:'correction',usage:{input:first.usage.input+1,output:first.usage.output,cached:2},
+    costEvidence:'unknown',costMicrosUsd:null});
+  const late={...structuredClone(second),sequence:3,previousSha256:digest(second),observedAtMs:130,
+    receiptSha256:h('correction-late-cost'),kind:'late-observation',costEvidence:'estimated',costMicrosUsd:99};
+  f.packet.observations.push(late);pin(f);
+  const corrected=reconcileUsageEvidence(f.packet,f.trust);
+  assert.equal(corrected.status,'later-evidence-observed');assert.equal(corrected.latest.usage.input,31);
+  assert.equal(corrected.latest.costMicrosUsd,99);immutable(corrected);
+});

@@ -82,18 +82,16 @@ export function reconcileUsageEvidence(packet,trust){
     if(!isDeepStrictEqual(row.identity,original.identity))return unresolved('ORIGIN_IDENTITY_CHANGED');
     if(row.sequence!==i+1||row.previousSha256!==previousSha||row.observedAtMs<=previous.observedAtMs||receipts.has(row.receiptSha256))
       return unresolved('OBSERVATION_CHAIN_CONFLICT');
-    // A late observation fills an original gap; it is not a correction to
-    // an already known value. Further revisions must explicitly name their
-    // predecessor as corrections. A conflicting "late" value is unqualified.
+    // A late observation fills a gap in the latest retained value; tokens,
+    // cached tokens and cost can arrive in separate receipts. Changing or
+    // dropping an already known value still needs an explicit correction.
     if(row.kind==='late-observation'){
-      // Cached-token accounting can arrive later than input/output totals.
-      // Filling a missing cached count is not a correction to known totals.
-      const before=original.usage,after=row.usage;
+      const before=previous.usage,after=row.usage;
       const cachedFilled=before!==null&&after!==null&&before.cached===null&&after.cached!==null;
       const usageCompatible=before===null||after!==null&&before.input===after.input&&
         before.output===after.output&&(before.cached===null||before.cached===after.cached);
-      if(i!==0||!(unknownValue(original)||cachedFilled)||!usageCompatible||
-        (original.costEvidence!=='unknown'&&(original.costEvidence!==row.costEvidence||original.costMicrosUsd!==row.costMicrosUsd)))
+      if(!(unknownValue(previous)||cachedFilled)||!usageCompatible||
+        (previous.costEvidence!=='unknown'&&(previous.costEvidence!==row.costEvidence||previous.costMicrosUsd!==row.costMicrosUsd)))
         return unresolved('CORRECTION_REQUIRED');
     }else if(i===0&&original.usage===null&&original.costEvidence==='unknown'){
       return unresolved('ORIGINAL_OBSERVATION_REQUIRED');
