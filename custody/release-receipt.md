@@ -4,6 +4,8 @@ This first slice of [#282](https://github.com/hpoenixf/fundlix-eval/issues/282) 
 
 ## SDK and CLI / SDK 与命令行
 
+**Availability / 版本边界:** The npm registry's published `@fundlix/eval@0.8.0` does not contain the receipt subpath or CLI command. The examples below describe the newer source; use the reviewed source checkout and a locally packed tarball that includes these exports, not the published 0.8.0 tarball. The existing synthetic fixture was checked on native macOS ARM64 (Node 26.11.1) at [32ff3cfb](https://github.com/hpoenixf/fundlix-eval/tree/32ff3cfb186e3924c65f5fb4f1ce88782bdf6fdc): SDK and direct CLI handler agreed (signature verified, policy satisfied, releaseEligible false). This did not check the full installed command or production signing. 已发布的 0.8.0 不含签名回执接口；以下是较新源码的合成验证示例，不代表正式 npm 能力或真实发版资格。
+
 ```js
 import {releaseReceiptFixture,verifyReleaseReceipt} from '@fundlix/eval/receipt';
 const {envelope,trust}=releaseReceiptFixture(); // disposable in-memory keys, fictional data
