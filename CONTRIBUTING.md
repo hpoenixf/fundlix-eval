@@ -19,6 +19,22 @@ Prioritize real evaluation tasks: freeze questions, capture original answers, sc
 
 **CLI 与 GUI 是同一套测评的两个入口。** 选题、冻结、评分、执行、预算与重试策略只在共享核心或既有执行器维护；GUI 只处理输入、展示及端侧 I/O。改动这些路径须用同一题包、回答与种子比较 CLI/GUI 回执；离线回放不算模型实测，更不等于发布验收。Both interfaces must retain the same denominator, missing-answer semantics and immutable evidence.
 
+## Grow a contribution / 从练习走向正式能力
+
+You do not have to start over with a larger PR when a starter is useful. There are three possible next steps:
+
+| Contribution | Where it belongs | Evidence |
+| --- | --- | --- |
+| Practice or a self-contained example | `examples/contrib/` and its test | A specific learner task and offline positive/negative examples |
+| Reusable regression or maintenance guide | Existing tests or documentation | A demonstrated gap and the smallest reusable check against an existing interface |
+| Maintained product capability | An existing CLI/SDK or shared core, when needed | A real general user need, compatible contract, regression and rejection cases, package allowlist and types as applicable, anonymous consumer installation, and an agreed maintenance owner |
+
+For example, [PR #309](https://github.com/hpoenixf/fundlix-eval/pull/309) adds a standalone coverage example and [four focused tests](test/contrib-coverage-by-stratum.test.mjs). Three eligible fruit cases, two selected, one graded: the example preserves that distinction and rejects missing, foreign or repeated IDs even when the row count looks correct. Run `node --test test/contrib-coverage-by-stratum.test.mjs`. This is a reusable review example, **not** a public package command. If a real evaluation workflow needs the same information, first check existing report coverage, then propose the smallest integration rather than duplicating the scorer.
+
+有价值的新人贡献可以继续深化：独立练习留在 `examples/contrib/` 与其测试；可复现的常见缺口转为既有测试或维护文档；确有通用需求才讨论进入正式 CLI、SDK 或共享核心。正式能力需明确兼容契约、正反例、按需更新发布清单及类型、匿名安装验证和维护责任。#309 的 3 个候选、2 个计划、1 个已评分示例，以及缺失/外来/重复 ID 拒绝，是完整小贡献的参考，不代表已纳入 npm。
+
+When proposing a follow-on issue, name the real user task, existing interface, smallest change, acceptance examples, and offline command; explain which of the three levels it targets. / 提后续 Issue 时，写清真实用户任务、已有入口、最小范围、验收正反例与离线命令，并说明对应哪一层。合入练习不自动授予角色、仓库权限或正式发布资格，不改变现有认领规则或安全边界。
+
 ## Open your PR from a fork / 从自己的 fork 提 PR
 
 1. For a starter issue, wait for the claim confirmation above. Then [fork Fundlix Eval](https://github.com/hpoenixf/fundlix-eval/fork) to your own account. If you already have a fork, sync it instead of creating another. / 新手题先等认领确认，再 [Fork 本仓库](https://github.com/hpoenixf/fundlix-eval/fork) 到自己的账号；已有 fork 就同步，不需要重复创建。
