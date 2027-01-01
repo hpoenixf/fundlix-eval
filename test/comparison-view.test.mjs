@@ -34,8 +34,10 @@ test('offline report is deterministic, separates all five populations and counts
       missing
     );
   }
+  const star='<a class="github-star" href="https://github.com/hpoenixf/fundlix-eval" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="在 GitHub 给 Fundlix Eval 点亮 Star（新标签页）"><span aria-hidden="true">★</span> GitHub Star</a>';
+  assert.equal(html.split('</header>')[0].split(star).length,2);
   assert.doesNotMatch(
-    html,
+    html.replace(star,''),
     /<script src|fetch\(|innerHTML|localStorage|https?:\/\/|sk-proj-|\/Users\//i
   );
 });

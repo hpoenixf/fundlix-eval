@@ -18,7 +18,10 @@ test('served workbench uses only named public assets; no uploads or remote resou
   assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','calibration-rows.mjs','environment-comparison.mjs','evaluate.mjs','index.html','packets.mjs','pass-audit.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
   for(const name of ['scored-plan','selection-plan','evaluate','environment-comparison','pass-audit','calibration-rows'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
   const html=await readFile(join(out,'index.html'),'utf8');
-  assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/https?:\/\//);
+  assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);
+  const star='<a class="github-star" href="https://github.com/hpoenixf/fundlix-eval" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="在 GitHub 给 Fundlix Eval 点亮 Star（新标签页）"><span aria-hidden="true">★</span> GitHub Star</a>';
+  assert.equal(html.split('</header>')[0].split(star).length,2,'the only external URL is an explicit user-clicked Star link');
+  assert.doesNotMatch(html.replace(star,''),/https?:\/\//);
   await assert.rejects(build(out),{code:'EEXIST'});
 });
 test('GUI and installed-command entry produce the same frozen selection, scoped JSON and Markdown bytes', async t=>{

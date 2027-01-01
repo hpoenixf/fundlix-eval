@@ -19,6 +19,17 @@ test('the exact PR/main artifact entry seals the shared canonical asset set and 
   const out=await workspace(t);await buildArtifact(out);
   assert.deepEqual((await readdir(out)).sort(),['SHA256SUMS',...names].sort());
   assert.equal(await readFile(join(out,'comparison.html'),'utf8'),render());
+  for(const name of ['index.html','comparison.html']){
+    const html=await readFile(join(out,name),'utf8');
+    const header=html.split('</header>')[0];
+    const stars=[...header.matchAll(/<a class="github-star" href="([^"]+)"[^>]*>/g)];
+    assert.equal(stars.length,1,name);
+    assert.equal(stars[0][1],'https://github.com/hpoenixf/fundlix-eval');
+    assert.match(stars[0][0],/target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"/);
+    assert.match(stars[0][0],/Fundlix Eval 点亮 Star/);
+    assert.match(html,/default-src 'none'/);
+    assert.doesNotMatch(header,/<(?:script|img|iframe)[^>]+(?:src|href)="https?:/i);
+  }
   const manifest=await readFile(join(out,'SHA256SUMS'),'utf8');
   const sums=await Promise.all(names.map(async name=>createHash('sha256').update(await readFile(join(out,name))).digest('hex')+'  '+name));
   assert.equal(manifest,sums.join('\n')+'\n');

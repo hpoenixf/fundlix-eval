@@ -7,6 +7,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
     />
+    <meta name="referrer" content="no-referrer" />
     <title>Fundlix Eval · 金融研究横评</title>
     <style>
       :root {
@@ -63,6 +64,33 @@
       header {
         padding: 22px 0;
         border-bottom: 1px solid var(--rule);
+      }
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .github-star {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid var(--accent);
+        border-radius: 7px;
+        padding: 5px 10px;
+        color: var(--accent);
+        background: var(--paper);
+        font-weight: 700;
+        font-size: 13px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .github-star:hover {
+        background: var(--pale);
+      }
+      .github-star:focus-visible {
+        outline: 3px solid #277aa6;
+        outline-offset: 3px;
       }
       .logo {
         display: flex;
@@ -667,7 +695,8 @@
       @media print {
         nav,
         .filters,
-        .actions {
+        .actions,
+        .github-star {
           display: none;
         }
         body {
@@ -691,7 +720,10 @@
           <path d="M7 23V7H24L21 11H11V14H19L16 18H11V23Z" fill="white" /></svg
         >Fundlix <span>Eval</span>
       </div>
-      <mark>FINANCE / V1</mark>
+      <div class="header-actions">
+        <mark>FINANCE / V1</mark>
+        <a class="github-star" href="https://github.com/hpoenixf/fundlix-eval" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" aria-label="在 GitHub 给 Fundlix Eval 点亮 Star（新标签页）"><span aria-hidden="true">★</span> GitHub Star</a>
+      </div>
     </header>
     <main>
       <section class="head">
