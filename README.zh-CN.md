@@ -2,11 +2,15 @@
 
 [English](README.md) · [开发者文档](https://fundlix.net/zh-CN/developers/eval/) · [CLI 操作指南](docs/cli.zh-CN.md) · [参与贡献](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [路线图](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
-**给保存的原答评分，逐题看哪些命中、哪些触发红线，不重发原问题。**
+**评分规则改了，要把整套题再问一遍吗？**
+
+用 Fundlix Eval 给保存的原始回答重新打分，就能逐题检查哪些答对了、哪些触发了红线。**无需再调用模型。**
 
 ## 先离线跑一次
 
-Node.js 22+。在空目录运行；初次从 npm 下载，评分不联网，不用 Key、模型、账号或 Fundlix 主程序。下方 0.9.0 安装命令在受保护的 npm 发布完成后可用；尚未发布时，使用下文的已审查源码本地安装包。
+准备好 Node.js 22+，在空目录运行下面的命令。首次从 npm 下载需要联网。评分在本地完成，无需密钥、模型、账号或 Fundlix 主程序。
+
+0.9.0 完成受保护的 npm 发布后才能使用这条命令。发布前，请按下文说明用已审查的源码制作本地安装包。
 
 ```sh
 npx --yes --ignore-scripts @fundlix/eval@0.9.0
@@ -17,6 +21,8 @@ npx --yes --ignore-scripts @fundlix/eval@0.9.0
 ```text
 Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 ```
+
+这 6 道题里，1 道通过，1 道没通过，1 道遇到阻碍，另外 3 道尚未评分。读结果时，别把后四道都算成答错。
 
 [Fundlix 2.0 题库](docs/roadmap-2.0.md)含 64 道可自动判分题和 8 道开放复核题。安装后可从 `node_modules/@fundlix/eval/examples/roadmap/` 离线导出全量问题，或按 3 + 3 + 4 冻结十题。
 
