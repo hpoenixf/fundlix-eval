@@ -6,11 +6,15 @@
 
 用 Fundlix Eval 给保存的原始回答重新打分，就能逐题检查哪些答对了、哪些触发了红线。**无需再调用模型。**
 
+适合研发各类 Agent 的团队：冻结题包和评分规则，在自己的系统采集原答，再独立评分、横评和回归验证。确定性评分不依赖 Fundlix 主程序、模型密钥或账号；失败、缺失和未评分都保留，不从分母悄悄剔除。
+
+[直接打开浏览器测评工作台](https://fundlix.net/eval/workbench/) 体验六道合成题并在本机导出回执（不调用模型），也可使用[已发布的 npm 0.9.0 安装包](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0)。
+
 ## 先离线跑一次
 
 准备好 Node.js 22+，在空目录运行下面的命令。首次从 npm 下载需要联网。评分在本地完成，无需密钥、模型、账号或 Fundlix 主程序。
 
-0.9.0 完成受保护的 npm 发布后才能使用这条命令。发布前，请按下文说明用已审查的源码制作本地安装包。
+0.9.0 已正式发布到 npm；如需试用尚未发布的源码修改，请按下文说明制作经审查的本地安装包。
 
 ```sh
 npx --yes --ignore-scripts @fundlix/eval@0.9.0
@@ -28,7 +32,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [离线复现四种评测错误](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.zh-CN.md)
 
-[浏览器测评工作台](https://github.com/hpoenixf/fundlix-eval/tree/main/workbench) · 冻结题目，在本机给已保存的回答打分，导出与 CLI 相同的回执。
+[工作台源码及本地部署指南](workbench/README.md) · 冻结题目，在本机给已保存的回答打分，导出与 CLI 相同的回执。公开工作台是离线评分器，不是在线 Agent 执行服务。
 
 <details>
 <summary>安装到项目并逐题查看／离线安装包</summary>
@@ -149,7 +153,9 @@ fixtures=./node_modules/@fundlix/eval/examples/native
 
 **Fork PR 显示待批准？** **Awaiting approval** 是 GitHub 在等有权限的维护者[放行这次 CI](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)，不代表你的测试失败。保留原 PR，附上本地命令、Node 版本、结果和可见的工作流链接，不必重开 PR 或空提交催跑。只看当前提交的检查结果；放行不等于通过或合并。
 
-[查看 Fundlix 和 OpenCode 使用 Luna 的 30 题实测对照](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/AGENTS-COMPARISON.md)
+## 一次历史横评能说明什么？
+
+在 30 道人工构造的金融题中，两组均请求 gpt-6-luna，Fundlix 严格通过 15/30，OpenCode 通过 19/30；两组各取回 30 份原答。这只是历史描述性比较，不是排行榜或优劣结论：两组并非交替运行，默认提示词与计时边界不同，且 OpenCode 有一题缺少供应商返回型号和耗时记录。双方实付费用均未知。[原始观测与限制](pilot/results/AGENTS-COMPARISON.md)。
 
 ## 常见问题
 
