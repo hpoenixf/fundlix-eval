@@ -1,0 +1,12 @@
+{
+  "events": [
+    { "id": "pref-01", "date": "2026-04-01", "type": "set", "value": "weekly digest" },
+    { "id": "pref-02", "date": "2026-04-05", "type": "correct", "supersedes": "pref-01", "value": "daily digest" },
+    { "id": "pref-03", "date": "2026-04-09", "type": "withdraw", "supersedes": "pref-02" }
+  ],
+  "checkpoints": [
+    { "asOf": "2026-04-03", "expected": "weekly digest" },
+    { "asOf": "2026-04-07", "expected": "daily digest" },
+    { "asOf": "2026-04-10", "expected": null }
+  ]
+}
