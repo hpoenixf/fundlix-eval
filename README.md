@@ -26,7 +26,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [Replay four evaluation mistakes offline](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.md)
 
-[Workbench source and local hosting guide](workbench/README.md) · Freeze a case selection, score saved answers on your own device and export the same receipt as the CLI. The public workbench is an offline scorer, not a hosted agent runner.
+[Workbench source and local hosting guide](https://github.com/hpoenixf/fundlix-eval/blob/main/workbench/README.md) · Freeze a case selection, score saved answers on your own device and export the same receipt as the CLI. The public workbench is an offline scorer, not a hosted agent runner.
 
 <details>
 <summary>Project install, per-case output, and local tarballs</summary>
@@ -150,7 +150,7 @@ This is a **plan, not a run**. It does not start or switch a model, load credent
 
 ## What a historical comparison actually shows
 
-On 30 constructed finance tasks with gpt-6-luna requested for both agents, Fundlix passed 15/30 and OpenCode 19/30; both returned all 30 answers. This is a historical, descriptive comparison, not a leaderboard or a claim of superiority: runs were not interleaved, default prompts and timing differed, and one OpenCode response lacked a provider-model and latency record. Actual paid cost is unknown for both. [Read the saved observations and limitations](pilot/results/AGENTS-COMPARISON.md).
+On 30 constructed finance tasks with gpt-6-luna requested for both agents, Fundlix passed 15/30 and OpenCode 19/30; both returned all 30 answers. This is a historical, descriptive comparison, not a leaderboard or a claim of superiority: runs were not interleaved, default prompts and timing differed, and one OpenCode response lacked a provider-model and latency record. Actual paid cost is unknown for both. [Read the saved observations and limitations](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/AGENTS-COMPARISON.md).
 
 ## FAQ
 
