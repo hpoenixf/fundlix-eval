@@ -77,6 +77,9 @@ fundlix-eval observe once|watch DIR [--casebook BASENAME.json]
 fundlix-eval candidate freeze|status CHECKOUT PLAN_DIR [--gate (status only)]
 fundlix-eval candidate inspect CHECKOUT PLAN_DIR (read-only original Run IDs and progress)
 fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID (read-only, private verified original text)
+fundlix-eval candidate archive-inspect ARCHIVE_DIR REQUEST.json CANDIDATE_SHA REQUEST_SHA256 FROZEN_SHA256
+fundlix-eval candidate archive-evidence ARCHIVE_DIR REQUEST.json CANDIDATE_SHA REQUEST_SHA256 FROZEN_SHA256 CASE_ID
+  (offline historical read only; requires independently registered digests, no gate)
 fundlix-eval candidate first|next|all CHECKOUT PLAN_DIR (live, may incur charges)
 Use --example instead of PLAN_DIR for the bundled b79f836 plan.`;
 
@@ -100,6 +103,9 @@ if (['help', '-h', '--help'].includes(command)) {
   // so a stop signal reaches it instead of abandoning the gateway owner.
   const { agentsCli } = await import('../src/agents.mjs');
   await agentsCli(args);
+} else if (command === 'candidate' && ['archive-inspect','archive-evidence'].includes(args[0])) {
+  const { archiveCli } = await import('../integrations/candidate-archive.mjs');
+  await archiveCli(args);
 } else if (command === 'candidate') {
   const { candidateCli } = await import('../integrations/candidate.mjs');
   await candidateCli(args);

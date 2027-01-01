@@ -4,9 +4,10 @@ import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const cwd = mkdtempSync(join(tmpdir(), 'fundlix consumer '));
 const run = (file, ...args) => execFileSync(file, args, { cwd, encoding: 'utf8', stdio: 'pipe' });
@@ -23,7 +24,7 @@ try {
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
-    'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
+    'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/candidate-archive.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
     'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, 'examples/environment-comparison.mjs', 'examples/pass-audit.mjs', 'src/pass-audit.mjs', 'src/calibration-rows.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);
@@ -233,6 +234,31 @@ try {
 
 
   assert.match(cli('--help'), /candidate first\|next\|all/);
+  assert.match(cli('--help'), /candidate archive-inspect/);
+  assert.match(cli('--help'), /candidate archive-evidence/);
+  // Exercise the installed CLI with a retained synthetic original-format
+  // archive in a standalone consumer, without an Agent checkout or Git.
+  const archiveRoot=realpathSync(cwd),archive=join(archiveRoot,'historical-archive');mkdirSync(archive);mkdirSync(join(archive,'project'));
+  const archiveBatch=join(archive,'batch');cli('prepare-v2',archiveBatch,'package-archive-fixture');
+  const archiveTasks=JSON.parse(readFileSync(join(archiveBatch,'tasks.json'))).tasks;
+  writeFileSync(join(archive,'plan.json'),JSON.stringify({schema:'fundlix-release-preflight-plan@2',cases:archiveTasks}));
+  writeFileSync(join(archive,'project/project.json'),'{}');
+  writeFileSync(join(archiveBatch,'release-casebook.json'),readFileSync(join(cwd,'node_modules/@fundlix/eval/examples/native/v1.4-cli-cases-v2.json')));
+  const archivedCommit='a'.repeat(40),archiveRequest=join(archiveRoot,'archive-request.json');
+  writeFileSync(archiveRequest,JSON.stringify({candidateSha:archivedCommit,version:'9.0.3'}));
+  const archiveFingerprint=(await import(pathToFileURL(join(cwd,'node_modules/@fundlix/eval/integrations/candidate.mjs')).href)).fingerprint(archive);
+  const archiveRequestSha=createHash('sha256').update(readFileSync(archiveRequest)).digest('hex');
+  writeFileSync(join(archive,'freeze.json'),JSON.stringify({candidateSha:archivedCommit,request:archiveRequestSha,frozen:archiveFingerprint}));
+  const archiveArgs=['candidate','archive-inspect',archive,archiveRequest,archivedCommit,archiveRequestSha,archiveFingerprint];
+  const archiveHome=join(archiveRoot,'archive-home'),archivePath=join(archiveRoot,'archive-empty-path');
+  mkdirSync(archiveHome);mkdirSync(archivePath);
+  const archiveCli=(...args)=>execFileSync(process.execPath,[join(archiveRoot,'node_modules/@fundlix/eval/bin/fundlix-eval.mjs'),...args],{cwd:archiveRoot,encoding:'utf8',stdio:'pipe',env:{PATH:archivePath,HOME:archiveHome,USERPROFILE:archiveHome}});
+  const historical=JSON.parse(archiveCli(...archiveArgs));
+  assert.deepEqual(historical.summary,{planned:10,sent:0,retrieved:0,passed:0});
+  assert.ok(historical.slots.every(slot=>slot.state==='not-started'&&slot.verdict===null));
+  assert.throws(()=>archiveCli(...archiveArgs,'--gate'),e=>e.status===2&&!e.stdout);
+  assert.throws(()=>archiveCli(...archiveArgs.slice(0,-1)),e=>e.status===2&&!e.stdout);
+
   assert.throws(() => cli('candidate', 'first', '.', '--example', '--gate'),
     error => error.status === 2 && error.stderr.trim() === 'USAGE');
   run('git', 'init', '-q');

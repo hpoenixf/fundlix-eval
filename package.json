@@ -115,6 +115,7 @@
     "src/score-fundlix.mjs",
     "src/native-operator.mjs",
     "integrations/candidate.mjs",
+    "integrations/candidate-archive.mjs",
     "integrations/observe.mjs",
     "examples/release/request.json",
     "examples/release/changes.json",

@@ -158,4 +158,4 @@ This is a **plan, not a run**. It does not start or switch a model, load credent
 
 ### Optional live candidate check
 
-[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) with the installed CLI (Node 24+ for Fundlix). Run `npx fundlix-eval candidate status "$repo" --example` for an existing example batch. Only `first`, `next` and `all` can send prompts to the configured provider. The local release check is opt-in.
+[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) with the installed CLI (Node 24+ for Fundlix). Run `npx fundlix-eval candidate status "$repo" --example` for an existing example batch. Only `first`, `next` and `all` can send prompts to the configured provider. The local release check is opt-in. For historical readback after retiring the Agent checkout, the [archive reader](docs/candidate.md#retire-the-checkout-keep-the-original-private-archive) accepts the original private archive and independently registered digests; it cannot dispatch or qualify a release.

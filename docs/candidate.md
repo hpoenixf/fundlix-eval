@@ -55,3 +55,53 @@ From the Eval source checkout, run `node --test test/candidate.test.mjs` and `np
 ### Explicit original Q&A read (private)
 
 `fundlix-eval candidate evidence CHECKOUT PLAN_DIR CASE_ID` reads exactly one verified original frozen question and answer. It uses the same stored Run, hash-bound adapter and score reconciliation as `inspect`; no run child is launched, no files are written, no missing/unknown capture is replayed. Output is sensitive original text, not the default summary, and must stay in an authorized private session. Do not publish the JSON or store it in public artifacts/logs. The default `inspect` remains hashes only.
+
+
+## Retire the checkout, keep the original private archive
+
+A historical archive is **not** live candidate eligibility. Before removing the
+checkout, independently record the original candidate commit, SHA-256 of the
+exact registered `request.json` bytes and the frozen-input SHA-256 from that
+run's verified inspection. Keep those three values outside the archive under
+the existing operator's authorization. Do not declare trust by copying values
+from an unverified `freeze.json` after moving the archive.
+
+Copy the existing private version directory and original `request.json` to an
+explicit local location, keeping the bytes and directory layout unchanged. The
+version directory contains `freeze.json`, `plan.json`, `project/project.json`,
+`batch/manifest.json`, `batch/tasks.json`, `batch/release-casebook.json`, the
+original question files and any original attempt, submission, sent, readback,
+report, capture and score files. Preserve missing attempts and reports as
+missing. No other Agent source or checkout is required. Use a canonical local
+path and ordinary files; the historical reader checks bounded inputs and
+rejects moved/symlinked required files, wrong registered digests and invalid
+material.
+
+```sh
+fundlix-eval candidate archive-inspect "$archive" "$request_file" \
+  "$registered_commit" "$registered_request_sha256" "$registered_frozen_sha256"
+```
+
+This uses the same original read projection and scoring reconciliation as
+`candidate inspect`, including the same Run IDs, counts, threshold and frozen
+SHA-256. No Git, Agent CLI, HOME search, writer, model request, replay, generated
+score sidecar or `--gate` is used. Missing or changed original evidence is not a
+pass; an UNKNOWN remains unresolved. Exit 0 means the view was read, **not**
+that a batch qualified or a release passed. Setup/binding errors exit 2 without
+printing an answer. These local hashes bind the registered frozen inputs and
+reconcile recorded evidence; they do not independently attest mutable output
+markers, execution, cost or publication eligibility. The existing signed
+receipt and live dispatch flows are unchanged.
+
+Only for an explicitly authorized private original-text read:
+
+```sh
+fundlix-eval candidate archive-evidence "$archive" "$request_file" \
+  "$registered_commit" "$registered_request_sha256" "$registered_frozen_sha256" "$case_id"
+```
+
+It returns only the same verified one-case original projection as `candidate
+evidence`. Default `archive-inspect` contains hashes and status, not question
+or answer text. Never send originals to public logs or share a path from an
+untrusted client. Both operations are intended for a retained, stable archive,
+not a concurrently edited copy or a new release authority.

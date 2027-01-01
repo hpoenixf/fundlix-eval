@@ -48,8 +48,11 @@ export function fingerprint(dir,{bounded=false}={}) {
   );
 }
 
-export async function grade(dir, index, frozen, { persist = true, onVerifiedAnswer, sourceType = 'operator-capture' } = {}) {
-  const bounded=sourceType==='synthetic-fixture';
+export async function grade(dir, index, frozen, { persist = true, onVerifiedAnswer, sourceType = 'operator-capture', boundedArchive = false } = {}) {
+  // Archive inspection is a read-only use of the existing grader. Its
+  // bounded reads do not change live capture or scoring defaults.
+  check(!boundedArchive||!persist,'ARCHIVE_READ_ONLY');
+  const bounded=sourceType==='synthetic-fixture'||boundedArchive;
   const read=bounded?path=>readBoundedNativeJson(path).doc:json;
   check(fingerprint(dir,{bounded}) === frozen, 'FROZEN_INPUT_CHANGED');
   const batch = join(dir, 'batch'),
@@ -63,7 +66,7 @@ export async function grade(dir, index, frozen, { persist = true, onVerifiedAnsw
   if (!existsSync(join(batch, report))) return null;
   if (persist && !existsSync(file)) save(file, single);
   const expected = hash(JSON.stringify(single) + '\n');
-  const options={rejectDuplicateKeys:sourceType==='synthetic-fixture'};
+  const options={rejectDuplicateKeys:bounded};
   const { answerJson, provenanceJson } = existsSync(file) ? await adaptManifest(file,options) : await adaptDerivedManifest(batch,single,options);
   const provenance = JSON.parse(provenanceJson);
   check(provenance.manifestSha256 === expected, 'CAPTURE_CHANGED');
@@ -142,17 +145,26 @@ export function gateExit(summary, enabled = false, rule = legacyRule) {
       summary.minPassRateBps !== rule.minPassRateBps || summary.blocked !== 0 || summary.unscored !== 0))) ? 1 : 0;
 }
 
-function verifyPin(dir,pin,{candidateSha,requestPath}) {
-  check(pin.candidateSha===candidateSha && pin.request===hash(readFileSync(requestPath)) &&
-    fingerprint(dir)===pin.frozen,'FROZEN_INPUT_CHANGED');
+function verifyPin(dir,pin,{candidateSha,requestPath,requestSha256,frozenSha256,boundedArchive=false}) {
+  check(!boundedArchive||(typeof candidateSha==='string'&&/^[a-f0-9]{40}$/.test(candidateSha)&&
+    typeof requestSha256==='string'&&/^[a-f0-9]{64}$/.test(requestSha256)&&
+    typeof frozenSha256==='string'&&/^[a-f0-9]{64}$/.test(frozenSha256)), 'INVALID_ARCHIVE_REGISTRATION');
+  const read=boundedArchive?readBoundedNativeBytes:readFileSync;
+  check(pin.candidateSha===candidateSha &&
+    (requestSha256===undefined||pin.request===requestSha256) &&
+    (frozenSha256===undefined||pin.frozen===frozenSha256) &&
+    pin.request===hash(read(requestPath)) &&
+    fingerprint(dir,{bounded:boundedArchive})===pin.frozen &&
+    (!boundedArchive||isDeepStrictEqual(readBoundedNativeJson(join(dir,'freeze.json')).doc,pin)),
+    'FROZEN_INPUT_CHANGED');
 }
 
-async function currentSlot(dir,index,task,frozen,{persist,onVerifiedAnswer}) {
+async function currentSlot(dir,index,task,frozen,{persist,onVerifiedAnswer,boundedArchive=false}) {
   const marker=s=>join(dir,task.caseId+'.'+s);
   const attempt=existsSync(marker('attempt')),readback=existsSync(marker('readback')),confirmed=existsSync(marker('sent'));
   let score=null,unverified=false;
   if(attempt && readback) {
-    try {score=await grade(dir,index,frozen,{persist,onVerifiedAnswer});}
+    try {score=await grade(dir,index,frozen,{persist,onVerifiedAnswer,boundedArchive});}
     catch {unverified=true;}
   }
   return {sent:!!score||confirmed,attempt,readback,confirmed,score,unverified};
@@ -160,17 +172,18 @@ async function currentSlot(dir,index,task,frozen,{persist,onVerifiedAnswer}) {
 
 // Protected operator port. Caller selects an enrolled directory and pinned request, never a client path.
 // Reads the original writer's immutable markers. Does not dispatch, recover or create files.
-async function inspectSlot(dir,pin,plan,t,i,onVerifiedAnswer){
+async function inspectSlot(dir,pin,plan,t,i,{onVerifiedAnswer,boundedArchive=false}={}){
+  const read=boundedArchive?path=>readBoundedNativeJson(path).doc:json;
   check(t.caseId===plan.cases[i].caseId && /^[a-z][a-z0-9-]{0,63}$/.test(t.caseId) &&
     validRunId(t.runId),'INVALID_BATCH');
   const marker=s=>join(dir,t.caseId+'.'+s);
   const present=s=>{
     if(!existsSync(marker(s)))return false;
-    check(json(marker(s))===t.runId,'RUN_MARKER_MISMATCH');
+    check(read(marker(s))===t.runId,'RUN_MARKER_MISMATCH');
     return true;
   };
   const reserved=present('reserved'), submitted=present('submitted');
-  const proof=await currentSlot(dir,i,t,pin.frozen,{persist:false,onVerifiedAnswer});
+  const proof=await currentSlot(dir,i,t,pin.frozen,{persist:false,onVerifiedAnswer,boundedArchive});
   if(proof.attempt) present('attempt');
   if(proof.confirmed) present('sent');
   check((!submitted||reserved) && (!proof.attempt||submitted) &&
@@ -184,15 +197,23 @@ async function inspectSlot(dir,pin,plan,t,i,onVerifiedAnswer){
   return {proof,slot};
 }
 
-export async function inspectRun(dir,expected) {
-  const pin=json(join(dir,'freeze.json'));
+function inspectionInputs(dir,expected) {
+  const read=expected.boundedArchive?path=>readBoundedNativeJson(path).doc:json;
+  const pin=read(join(dir,'freeze.json'));
+  // Bound an archived plan's number of fingerprint inputs before reading them.
+  if(expected.boundedArchive)candidateRule(read(join(dir,'plan.json')));
   verifyPin(dir,pin,expected);
-  const plan=json(join(dir,'plan.json')), rule=candidateRule(plan);
-  const {tasks}=json(join(dir,'batch/tasks.json'));
+  const plan=read(join(dir,'plan.json')), rule=candidateRule(plan);
+  const {tasks}=read(join(dir,'batch/tasks.json'));
   check(Array.isArray(tasks)&&tasks.length===rule.planned,'INVALID_BATCH');
+  return {pin,plan,rule,tasks};
+}
+
+export async function inspectRun(dir,expected) {
+  const {pin,plan,rule,tasks}=inspectionInputs(dir,expected);
   const slots=[],rows=[];
   for(const [i,t] of tasks.entries()) {
-    const {proof,slot}=await inspectSlot(dir,pin,plan,t,i);
+    const {proof,slot}=await inspectSlot(dir,pin,plan,t,i,{boundedArchive:expected.boundedArchive});
     rows.push(proof);slots.push(slot);
   }
   verifyPin(dir,pin,expected);
@@ -202,17 +223,14 @@ export async function inspectRun(dir,expected) {
 
 // Explicit one-case original reader. No aggregate, no native child, no write.
 export async function inspectEvidence(dir, expected, caseId) {
-  const pin=json(join(dir,'freeze.json'));
-  verifyPin(dir,pin,expected);
-  const plan=json(join(dir,'plan.json')), rule=candidateRule(plan);
-  const {tasks}=json(join(dir,'batch/tasks.json'));
-  check(Array.isArray(tasks)&&tasks.length===rule.planned,'INVALID_BATCH');
+  const {pin,plan,tasks}=inspectionInputs(dir,expected);
   const index=tasks.findIndex(task=>task.caseId===caseId);
   check(index>=0,'EVIDENCE_NOT_VERIFIED');
   let answer;
-  const {proof,slot}=await inspectSlot(dir,pin,plan,tasks[index],index,v=>{answer=v;});
+  const {proof,slot}=await inspectSlot(dir,pin,plan,tasks[index],index,{onVerifiedAnswer:v=>{answer=v;},boundedArchive:expected.boundedArchive});
   check(slot.state==='scored'&&proof.score&&typeof answer==='string','EVIDENCE_NOT_VERIFIED');
-  const question=new TextDecoder('utf-8',{fatal:true}).decode(readFileSync(join(dir,'batch/questions',caseId+'.txt')));
+  const read=expected.boundedArchive?readBoundedNativeBytes:readFileSync;
+  const question=new TextDecoder('utf-8',{fatal:true}).decode(read(join(dir,'batch/questions',caseId+'.txt')));
   verifyPin(dir,pin,expected);
   const {source,verdict,points,maximum}=proof.score;
   return originalAnswerView({frozenSha256:pin.frozen,source,question,answer,verdict,points,maximum});
