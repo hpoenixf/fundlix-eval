@@ -32,7 +32,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [离线复现四种评测错误](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.zh-CN.md)
 
-[工作台源码及本地部署指南](workbench/README.md) · 冻结题目，在本机给已保存的回答打分，导出与 CLI 相同的回执。公开工作台是离线评分器，不是在线 Agent 执行服务。
+[工作台源码及本地部署指南](https://github.com/hpoenixf/fundlix-eval/blob/main/workbench/README.md) · 冻结题目，在本机给已保存的回答打分，导出与 CLI 相同的回执。公开工作台是离线评分器，不是在线 Agent 执行服务。
 
 <details>
 <summary>安装到项目并逐题查看／离线安装包</summary>
@@ -155,7 +155,7 @@ fixtures=./node_modules/@fundlix/eval/examples/native
 
 ## 一次历史横评能说明什么？
 
-在 30 道人工构造的金融题中，两组均请求 gpt-6-luna，Fundlix 严格通过 15/30，OpenCode 通过 19/30；两组各取回 30 份原答。这只是历史描述性比较，不是排行榜或优劣结论：两组并非交替运行，默认提示词与计时边界不同，且 OpenCode 有一题缺少供应商返回型号和耗时记录。双方实付费用均未知。[原始观测与限制](pilot/results/AGENTS-COMPARISON.md)。
+在 30 道人工构造的金融题中，两组均请求 gpt-6-luna，Fundlix 严格通过 15/30，OpenCode 通过 19/30；两组各取回 30 份原答。这只是历史描述性比较，不是排行榜或优劣结论：两组并非交替运行，默认提示词与计时边界不同，且 OpenCode 有一题缺少供应商返回型号和耗时记录。双方实付费用均未知。[原始观测与限制](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/AGENTS-COMPARISON.md)。
 
 ## 常见问题
 
