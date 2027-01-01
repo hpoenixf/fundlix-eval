@@ -6,11 +6,25 @@
 
 For teams developing any agent: freeze a casebook and rubric, collect original answers in your own system, then score and compare them independently. Deterministic scoring works without Fundlix, a model key or an account. Results retain failed, missing and unscored cases rather than quietly dropping them.
 
-[Open the browser workbench](https://fundlix.net/eval/workbench/) to try six synthetic questions and export a receipt locally (no model calls), or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
+[Open the browser workbench](https://fundlix.net/eval/workbench/) to compare saved synthetic answers locally, or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
 
 ## Try it offline
 
-Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. Version 0.9.0 is published. For unpublished source changes, use a reviewed local tarball (see below).
+**Already have saved answers from two versions or tool policies? Compare them under the same frozen rules without calling a model again.**
+
+- **Browser, about a minute:** [Open the workbench](https://fundlix.net/eval/workbench/), select `美国 CPI · 同一数字的不同口径` (US CPI), keep all four questions, and click `预检并冻结题目` (freeze). Keep `公开 CPI 预制对照答案` (saved synthetic pair) as the comparison source; click `生成对照计划` (plan) and `对照评分` (score). The same frozen set gives **4/4 vs 0/4**, with four vetoes, not four missing answers. Expand `逐题判定` (per-case verdicts) and export the comparison JSON to keep the case IDs and plan digest.
+- **See what missing answers do:** Without changing the frozen question set, choose `两个自定义方案` (two custom candidates), create the plan, import no captures and score. Both candidates still have four planned cases, all eight slots are unscored, and all four pairs are unmatched. No model is run and no answers are uploaded.
+
+**Terminal alternative (published 0.9.0), after one download:** In an empty directory with Node.js 22+:
+
+```sh
+npm install --save-exact --ignore-scripts @fundlix/eval@0.9.0
+node node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs demo > comparison.json
+```
+
+This separate three-question synthetic example freezes both arms (question-only / matched evidence): 0/3 vs 2/3 correct, with one failed and one missing answer in the first arm. Only one pair is complete; even an answer with a verified citation can be wrong. Reproduce the result from saved JSON in the paired calibration example below. A rule pass means the frozen checks passed, not that every claim is true. Neither fixture measures a live model, establishes causal improvement, or qualifies a release.
+
+For the six-case single-score demo, run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. Version 0.9.0 is published. For unpublished source changes, use a reviewed local tarball (see below).
 
 ```sh
 npx --yes --ignore-scripts @fundlix/eval@0.9.0
@@ -92,11 +106,12 @@ Use the package from the project-install instructions above. The one-line npx de
 
 ```sh
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
-node "$example" demo
-node "$example" packet
+node "$example" packet > frozen.json
+node --input-type=module -e 'import { demoObservations } from "./node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs"; console.log(JSON.stringify(demoObservations()))' > saved.json
+node "$example" score saved.json > replayed-comparison.json
 ```
 
-The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results (current source guide)](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
+The public sample exports authored synthetic observations; scoring re-reads `saved.json` and checks its packet digest against the same plan exported in `frozen.json`. Inspect `replayed-comparison.json` for per-arm counts and per-case prompt digests; it reproduces the demo without overwriting the earlier report. The original observations stay in `saved.json`. The demo uses authored synthetic receipts for three questions (BLS CPI-U, a Berkshire 10-K, and the SOFR release calendar). It preserves all six planned rows, including one failed and one missing row. It compares question-only prompts with prompts given the same frozen evidence, without calling a model or fetching data. It does not test retrieval or measure model accuracy. [How to read the results (current source guide)](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration).
 
 ### Try memory use and paired latency offline
 
@@ -164,4 +179,4 @@ On 30 constructed finance tasks with gpt-6-luna requested for both agents, Fundl
 
 ### Optional live candidate check
 
-[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) with the installed CLI (Node 24+ for Fundlix). Run `npx fundlix-eval candidate status "$repo" --example` for an existing example batch. Only `first`, `next` and `all` can send prompts to the configured provider. The local release check is opt-in. For historical readback after retiring the Agent checkout, the [archive reader](docs/candidate.md#retire-the-checkout-keep-the-original-private-archive) accepts the original private archive and independently registered digests; it cannot dispatch or qualify a release.
+[Freeze a Fundlix candidate and score each same-Run answer](docs/candidate.md) with the installed CLI (Node 24+ for Fundlix). Run `npx fundlix-eval candidate status "$repo" --example` for an existing example batch. Only `first`, `next` and `all` can send prompts to the configured provider. The local release check is opt-in. For historical readback after retiring the Agent checkout, the current source (not the published 0.9.0 package) includes an [archive reader](docs/candidate.md#retire-the-checkout-keep-the-original-private-archive) that accepts the original private archive and independently registered digests; it cannot dispatch or qualify a release.

@@ -8,11 +8,25 @@
 
 适合研发各类 Agent 的团队：冻结题包和评分规则，在自己的系统采集原答，再独立评分、横评和回归验证。确定性评分不依赖 Fundlix 主程序、模型密钥或账号；失败、缺失和未评分都保留，不从分母悄悄剔除。
 
-[直接打开浏览器测评工作台](https://fundlix.net/eval/workbench/) 体验六道合成题并在本机导出回执（不调用模型），也可使用[已发布的 npm 0.9.0 安装包](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0)。
+[直接打开浏览器测评工作台](https://fundlix.net/eval/workbench/) 在本机对照两组已保存的合成答案，也可使用[已发布的 npm 0.9.0 安装包](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0)。
 
 ## 先离线跑一次
 
-准备好 Node.js 22+，在空目录运行下面的命令。首次从 npm 下载需要联网。评分在本地完成，无需密钥、模型、账号或 Fundlix 主程序。
+**已有新旧版本或两种工具策略的原答？不用再调用模型，先按同一冻结口径比较。**
+
+- **浏览器，大约一分钟：** [打开工作台](https://fundlix.net/eval/workbench/)，选「美国 CPI · 同一数字的不同口径」，保留全部四题，点「预检并冻结题目」。保持方案来源为「公开 CPI 预制对照答案」，点「生成对照计划」→「对照评分」。同一冻结题集得到 **4/4 对 0/4**；右边是四道红线，不是四道缺答。展开「逐题判定」，导出对照报告 JSON，即可回查题号和计划摘要。
+- **看看缺答如何计数：** 不改变冻结题集，切到「两个自定义方案」，重新生成计划，不导入原答，再评分。两组各有四道计划题，共八个未评分结果、四个未配对。这不会运行模型或上传回答。
+
+**用终端体验也可以（正式 npm 0.9.0，仅首次下载）：** 准备 Node.js 22+，在空目录运行：
+
+```sh
+npm install --save-exact --ignore-scripts @fundlix/eval@0.9.0
+node node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs demo > comparison.json
+```
+
+这组独立的三题合成例冻结两组（只给问题／配套证据），正确数为 0/3 对 2/3；第一组有一条失败和一条缺失，只有一对完整可比。即使引用核对通过，答案也可能错误。下文的离线配对校准可以用保存的 JSON 重放。规则通过只表示满足冻结规则，不证明每项事实都正确。浏览器与终端示例均不衡量真实模型表现、不证明因果提升或发布资格。
+
+如果想体验四态单次评分，在空目录运行下面的命令。首次从 npm 下载需要联网。评分在本地完成，无需密钥、模型、账号或 Fundlix 主程序。
 
 0.9.0 已正式发布到 npm；如需试用尚未发布的源码修改，请按下文说明制作经审查的本地安装包。
 
@@ -98,11 +112,12 @@ cli=./node_modules/.bin/fundlix-eval
 
 ```sh
 example=node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs
-node "$example" demo
-node "$example" packet
+node "$example" packet > frozen.json
+node --input-type=module -e 'import { demoObservations } from "./node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs"; console.log(JSON.stringify(demoObservations()))' > saved.json
+node "$example" score saved.json > replayed-comparison.json
 ```
 
-这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。安装完成后不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果（当前源码指南）](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
+以上先导出公开合成观测，再用评分命令重读 `saved.json`，校验其题包摘要与 `frozen.json` 所导出的计划一致。打开 `replayed-comparison.json` 查看各组计数及逐题提示词摘要；它复现前面演示的结果，不覆盖原报告。原始观测仍在 `saved.json`。这个演示用合成回执比较三题（美国 CPI-U、伯克希尔年报、SOFR 发布时间）：一组只给问题，另一组给同一问题和固定证据。六个计划结果都保留，其中一条失败、一条缺失。安装完成后不联网、不调用模型，不衡量检索效果或模型准确率。[怎么看结果（当前源码指南）](https://github.com/hpoenixf/fundlix-eval/tree/main/examples/evidence/paired-calibration)。
 
 ### 离线评测记忆与配对耗时
 
@@ -169,4 +184,4 @@ fixtures=./node_modules/@fundlix/eval/examples/native
 
 ### 可选的候选版本真测
 
-安装 npm 包后，使用 Node 24 或更高版本，按[候选版本操作指南](docs/candidate.md)冻结题组（旧示例十题；新计划按 10/20/30 题及冻结通过率），先跑一题，再逐题取回同一 Run 的原答并评分。已有示例批次可用 `npx fundlix-eval candidate status "$repo" --example` 查看。只有 `first`、`next`、`all` 会请求模型。发布门禁默认关闭。旧 Agent checkout 退出后，可按[历史归档只读指南](docs/candidate.md#retire-the-checkout-keep-the-original-private-archive)使用原私有目录、请求原件和独立登记的三个摘要核对；无需 Git 或 Agent，不能触发执行或取得发布资格。
+安装 npm 包后，使用 Node 24 或更高版本，按[候选版本操作指南](docs/candidate.md)冻结题组（旧示例十题；新计划按 10/20/30 题及冻结通过率），先跑一题，再逐题取回同一 Run 的原答并评分。已有示例批次可用 `npx fundlix-eval candidate status "$repo" --example` 查看。只有 `first`、`next`、`all` 会请求模型。发布门禁默认关闭。当前源码（尚未进入正式 npm 0.9.0）支持旧 Agent checkout 退出后的只读回顾，可按[历史归档只读指南](docs/candidate.md#retire-the-checkout-keep-the-original-private-archive)使用原私有目录、请求原件和独立登记的三个摘要核对；无需 Git 或 Agent，不能触发执行或取得发布资格。
