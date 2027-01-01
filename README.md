@@ -2,11 +2,15 @@
 
 [简体中文](README.zh-CN.md) · [Developer docs](https://fundlix.net/developers/eval/) · [CLI guide](docs/cli.md) · [Contribute](https://github.com/hpoenixf/fundlix-eval/blob/main/CONTRIBUTING.md) · [Roadmap](https://github.com/hpoenixf/fundlix-eval/issues/14)
 
-**Score saved answers case by case, with failures and vetoes visible, without asking the same question again.**
+**Evaluate your own agent, replay saved answers and review regressions without calling the model again.**
+
+For teams developing any agent: freeze a casebook and rubric, collect original answers in your own system, then score and compare them independently. Deterministic scoring works without Fundlix, a model key or an account. Results retain failed, missing and unscored cases rather than quietly dropping them.
+
+[Open the browser workbench](https://fundlix.net/eval/workbench/) to try six synthetic questions and export a receipt locally (no model calls), or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
 
 ## Try it offline
 
-Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. The 0.9.0 install commands below apply after the protected npm publication; before publication, use a reviewed local tarball (see below).
+Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. Version 0.9.0 is published. For unpublished source changes, use a reviewed local tarball (see below).
 
 ```sh
 npx --yes --ignore-scripts @fundlix/eval@0.9.0
@@ -22,7 +26,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 
 [Replay four evaluation mistakes offline](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/teaching-risk-cases.md)
 
-[Browser workbench](https://github.com/hpoenixf/fundlix-eval/tree/main/workbench) · Freeze a case selection, score saved answers on your own device and export the same receipt as the CLI.
+[Workbench source and local hosting guide](workbench/README.md) · Freeze a case selection, score saved answers on your own device and export the same receipt as the CLI. The public workbench is an offline scorer, not a hosted agent runner.
 
 <details>
 <summary>Project install, per-case output, and local tarballs</summary>
@@ -144,7 +148,9 @@ This is a **plan, not a run**. It does not start or switch a model, load credent
 
 **Fork PR waiting for CI?** GitHub’s **Awaiting approval** means that an authorized maintainer needs to [approve the workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks), not that your test failed. Keep the same PR open and include your local command, Node version, result, and the workflow link if available. No need to reopen the PR or push just to get CI moving. Read the result for the current commit: approval starts the check; it does not pass or merge the PR.
 
-[Compare the saved Fundlix and OpenCode results on 30 Luna questions](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/AGENTS-COMPARISON.md)
+## What a historical comparison actually shows
+
+On 30 constructed finance tasks with gpt-6-luna requested for both agents, Fundlix passed 15/30 and OpenCode 19/30; both returned all 30 answers. This is a historical, descriptive comparison, not a leaderboard or a claim of superiority: runs were not interleaved, default prompts and timing differed, and one OpenCode response lacked a provider-model and latency record. Actual paid cost is unknown for both. [Read the saved observations and limitations](pilot/results/AGENTS-COMPARISON.md).
 
 ## FAQ
 
