@@ -165,7 +165,7 @@ test('candidate status reads a frozen 20-slot plan and does not dispatch a model
   writeFileSync(join(run,'freeze.json'),JSON.stringify({candidateSha,request:hash(request),frozen:fingerprint(run)}));
   const cli=fileURLToPath(new URL('../integrations/candidate.mjs',import.meta.url));
   const args=[cli,'status',repo,example];
-  const env={PATH:process.env.PATH,HOME:home};
+  const env={PATH:process.env.PATH,HOME:home,USERPROFILE:home};
   const result=spawnSync(process.execPath,args,{encoding:'utf8',env});
   assert.equal(result.status,0,result.stderr);
   assert.deepEqual(JSON.parse(result.stdout),{planned:20,sent:0,retrieved:0,passed:0,minQualified:18,minPassRateBps:9000,blocked:0,unscored:20});
