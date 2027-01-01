@@ -333,7 +333,7 @@ fundlix-eval report-ci output/result.json summary >> "$GITHUB_STEP_SUMMARY"
 
 ## 可选语义评审（独立参考）
 
-开发分支新增对已有原答的一次显式授权 OpenAI Responses 语义评审。它不重跑原题，不自动修改确定性得分或发布红线。先冻结题目、原答、限定来源、版本化判据与评审指令，再明确启动。
+0.9.0 安装包支持对已有原答的一次显式授权 OpenAI Responses 语义评审。它不重跑原题，不自动修改确定性得分或发布红线。先冻结题目、原答、限定来源、版本化判据与评审指令，再明确启动。
 
 ```sh
 fundlix-eval judge prompt
@@ -345,7 +345,7 @@ fundlix-eval judge run-one PRIVATE_DIR ITEM_ID --live --confirm-preview PREVIEW_
 fundlix-eval judge inspect PRIVATE_DIR ITEM_ID --private
 ```
 
-预览、读取和原离线命令无需 Key。真实调用要求显式模型修订版本、现有专用 `FUNDLIX_EVAL_OPENAI_KEY`（显式 `--provider-env` 才使用 `OPENAI_API_KEY`）和本地可信额度保留模块；模块由现有可信宿主一次配置，普通使用者无需自行编写；必须真正使用宿主共享普通测评预算，不允许冒用发版额度。缺少授权绑定时保留待评状态，不假装通过、不改原得分。具体输入、回执和边界见[原始协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution)。这是开发分支能力，不代表之前已发布的 0.8.0 或服务器已部署。
+预览、读取和原离线命令无需 Key。真实调用要求显式模型修订版本、现有专用 `FUNDLIX_EVAL_OPENAI_KEY`（显式 `--provider-env` 才使用 `OPENAI_API_KEY`）和本地可信额度保留模块；模块由现有可信宿主一次配置，普通使用者无需自行编写；必须真正使用宿主共享普通测评预算，不允许冒用发版额度。缺少授权绑定时保留待评状态，不假装通过、不改原得分。具体输入、回执和边界见[原始协议](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md#direct-single-item-execution)。该能力不在此前的 0.8.0 安装包中；0.9.0 纳入安装包也不代表服务器已部署或真实供应商调用已验收。
 
 ### 出题时声明评审能力
 

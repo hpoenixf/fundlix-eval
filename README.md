@@ -6,10 +6,10 @@
 
 ## Try it offline
 
-Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout.
+Node.js 22+. Run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. The 0.9.0 install commands below apply after the protected npm publication; before publication, use a reviewed local tarball (see below).
 
 ```sh
-npx --yes --ignore-scripts @fundlix/eval@0.8.0
+npx --yes --ignore-scripts @fundlix/eval@0.9.0
 ```
 
 Excerpt from the actual synthetic scorecard:
@@ -30,7 +30,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 No checkout is needed. To review an unpublished version, run `npm pack --ignore-scripts` in the reviewed source checkout, then install the resulting tarball in the consumer directory and use the same commands below.
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.8.0
+npm install --save-exact --ignore-scripts @fundlix/eval@0.9.0
 cli=./node_modules/.bin/fundlix-eval
 ```
 
@@ -45,7 +45,7 @@ To keep the per-case report, run these commands in that same directory:
 
 The six synthetic cases include one pass, one failure to meet the rubric, one veto and three unscored cases (failed, pending, missing). Open `reports/result.md` for details. After editing the casebook, regenerate `questions.json` and share only that file with the respondent. Keep the original text and version fields as in the answers example, then score into a fresh directory.
 
-A native macOS ARM64 smoke check of the published 0.8.0 package (Node 26.11.1, npm 11.20.0, fresh cache) matched all six synthetic outcomes across the CLI, root SDK and core SDK, preserved an existing output directory, and kept all three absent native Data observations unknown. This is an offline package check, not a full platform or live-agent qualification. The published 0.8.0 tarball has no `receipt` command or `@fundlix/eval/receipt` export; the [signed receipt guide](https://github.com/hpoenixf/fundlix-eval/blob/main/custody/release-receipt.md) describes newer source only.
+A native macOS ARM64 smoke check of the published 0.8.0 package (Node 26.11.1, npm 11.20.0, fresh cache) matched all six synthetic outcomes across the CLI, root SDK and core SDK, preserved an existing output directory, and kept all three absent native Data observations unknown. This is an offline package check, not a full platform or live-agent qualification. The published 0.8.0 tarball has no `receipt` command or `@fundlix/eval/receipt` export. The 0.9.0 package adds both for [offline synthetic signed receipt verification](custody/release-receipt.md); these fixtures never establish live release eligibility. See [the 0.9.0 release notes](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/releases/0.9.0.md) for scope and limitations.
 
 Looking for the input rather than the grader? [Fundlix](https://github.com/hpoenixf/fundlix) can export a saved answer; [Fundlix Data](https://github.com/hpoenixf/fundlix-data) provides dated observations. To check whether a code change has supporting files, use [Agent Engineering Suite](https://github.com/hpoenixf/agent-engineering-suite). None is required for this example.
 
@@ -112,7 +112,7 @@ To check local routing, download and verify Magpie with `npx fundlix-eval agents
 | Step | Available today / planned |
 | --- | --- |
 | **1. Run the real agent.** Freeze cases and rubrics; save the original answer and its Run ID. | Run in your own system and retain versioned answers. The optional Fundlix adapter also checks reports against the submission manifest. |
-| **2. Check rules and ask a model judge.** Use deterministic checks for exact contracts and a separate judge for evidence and meaning. | The deterministic scorer never calls a judge. The development branch also provides a [separate optional Judge workflow](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md) with explicit per-question mode, independent failure review and the existing shared ordinary-budget host adapter; preview with `node bin/fundlix-eval.mjs judge workflow PRIVATE_DIR`. Live execution requires that host's existing authorization, not a new user-managed service. |
+| **2. Check rules and ask a model judge.** Use deterministic checks for exact contracts and a separate judge for evidence and meaning. | The deterministic scorer never calls a judge. The 0.9.0 package also provides a [separate optional Judge workflow](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md) with explicit per-question mode, independent failure review and the existing shared ordinary-budget host adapter; preview with `"$cli" judge workflow PRIVATE_DIR`. Live execution requires that host's existing authorization, not a new user-managed service. |
 | **3. Have a human decide.** Review the same answer and evidence independently; keep both judgments and their reasons when they differ. | The [blind form and calibration report](https://github.com/hpoenixf/fundlix-eval/blob/main/calibration/README.md) retain disagreements and flag unstable verdicts. The public holdout example uses synthetic votes. Independent human validation remains open. |
 | **4. Turn failures into regression cases.** Review what changed, then rescore the same evidence or compare a new candidate on the same frozen set. | Compare the [30 frozen tasks](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/README.md) and the [published architecture pilot](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/README.md). Keep regrades separate from new executions. |
 

@@ -6,10 +6,10 @@
 
 ## 先离线跑一次
 
-Node.js 22+。在空目录运行；初次从 npm 下载，评分不联网，不用 Key、模型、账号或 Fundlix 主程序。
+Node.js 22+。在空目录运行；初次从 npm 下载，评分不联网，不用 Key、模型、账号或 Fundlix 主程序。下方 0.9.0 安装命令在受保护的 npm 发布完成后可用；尚未发布时，使用下文的已审查源码本地安装包。
 
 ```sh
-npx --yes --ignore-scripts @fundlix/eval@0.8.0
+npx --yes --ignore-scripts @fundlix/eval@0.9.0
 ```
 
 实际评分节选（合成题）：
@@ -30,7 +30,7 @@ Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3
 不需要克隆仓库。使用源码预览时，在已审查的检出目录运行 `npm pack --ignore-scripts`，然后在消费目录安装生成的 tarball，后续命令不变。
 
 ```sh
-npm install --save-exact --ignore-scripts @fundlix/eval@0.8.0
+npm install --save-exact --ignore-scripts @fundlix/eval@0.9.0
 cli=./node_modules/.bin/fundlix-eval
 ```
 
@@ -45,7 +45,7 @@ cli=./node_modules/.bin/fundlix-eval
 
 六道合成题中，1 道通过，1 道答错，1 道触发红线，另有失败、待处理、缺失各 1 道。打开 `reports/result.md` 查看原因。换成自己的题库后，重新导出 `questions.json`，只把这份文件交给答题方。按样例保存原答和版本号，再用新目录评分。
 
-已发布的 0.8.0 安装包在原生 macOS ARM64（Node 26.11.1、npm 11.20.0、全新缓存）完成离线抽验：CLI、根 SDK 与 core SDK 的六题结果完全一致；已有输出目录未被覆盖；无原件的三项原生 Data 观测仍为未知。这不是全平台或真实 Agent 资格证明。已发布的 0.8.0 tarball 不含 `receipt` 命令和 `@fundlix/eval/receipt` 导出；[签名回执指南](https://github.com/hpoenixf/fundlix-eval/blob/main/custody/release-receipt.md) 描述较新的源码能力。
+已发布的 0.8.0 安装包在原生 macOS ARM64（Node 26.11.1、npm 11.20.0、全新缓存）完成离线抽验：CLI、根 SDK 与 core SDK 的六题结果完全一致；已有输出目录未被覆盖；无原件的三项原生 Data 观测仍为未知。这不是全平台或真实 Agent 资格证明。已发布的 0.8.0 tarball 不含 `receipt` 命令和 `@fundlix/eval/receipt` 导出。0.9.0 安装包新增两者，用于[离线合成签名回执核验](custody/release-receipt.md)，不证明真实发版资格。完整范围与限制见 [0.9.0 版本说明](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/releases/0.9.0.md)。
 
 已有研究原答，可以从 [Fundlix](https://github.com/hpoenixf/fundlix/blob/main/README.zh-CN.md) 导出后再评，不必重发问题；想取带来源和日期的数据，用 [Fundlix Data](https://github.com/hpoenixf/fundlix-data/blob/main/README.zh-CN.md)；要核对研发工单有没有验收文件，用 [Agent 工程工具箱](https://github.com/hpoenixf/agent-engineering-suite/blob/main/README.zh-CN.md)。以上离线样例只需 Eval。
 
@@ -111,7 +111,7 @@ node "$example" packet
 | 步骤 | 现在能做什么 |
 | --- | --- |
 | **1. 执行真实 Agent。** 先定题和评分规则，保存原答、Run ID。 | 在自己的系统运行，保存版本和原答。使用 Fundlix 时还可校验原生报告和提交清单。 |
-| **2. 确定性核验 + 外部模型评判。** 精确的条件用规则查；涉及语义和证据时，再看模型怎么判。 | 规则评分器不调用模型。开发分支还支持[独立语义评审流程](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md)，按题配置、失败独立复核、共用原普通测评预算。源码免 Key 预览：`node bin/fundlix-eval.mjs judge workflow PRIVATE_DIR`；实际调用复用既有宿主授权，不另建服务。 |
+| **2. 确定性核验 + 外部模型评判。** 精确的条件用规则查；涉及语义和证据时，再看模型怎么判。 | 规则评分器不调用模型。0.9.0 安装包还支持[独立语义评审流程](https://github.com/hpoenixf/fundlix-eval/blob/main/docs/advisory-judge-pilot.md)，按题配置、失败独立复核、共用原普通测评预算。免 Key 预览：`"$cli" judge workflow PRIVATE_DIR`；实际调用复用既有宿主授权，不另建服务。 |
 | **3. 人工复核。** 独立看同一份原答和证据；如有分歧，保留模型和人工各自的判定与理由。 | [盲审表单和校准报告](https://github.com/hpoenixf/fundlix-eval/blob/main/calibration/README.md)保留分歧，标记顺序变化导致的不稳定判定。公开样例使用模拟票，尚待真人独立验证。 |
 | **4. 把错例留作回归。** 同份原答可以按新版规则重评分，也可以用同一组冻结题比较新旧 Agent。 | 查看[冻结的 30 题](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/README.md)和[已发布的单、双 Agent 实测](https://github.com/hpoenixf/fundlix-eval/blob/main/pilot/results/README.md)。重评分与新采集分开记录。 |
 
