@@ -247,3 +247,67 @@ test('built comparison UI uses frozen scope, retains missing evidence, and never
   const descriptions=field('rows').children.flatMap(x=>x.children.map(y=>y.textContent));
   assert.ok(descriptions.some(x=>x.includes('必须另做独立语义复核')));
 });
+
+test('English guided first run uses identical Chinese selection, real CLI receipts and missing-case counts',async t=>{
+  const {dir,out}=await workspace(t);
+  const gui=await import(pathToFileURL(join(out,'browser-plan.mjs')));
+  const {default:packets}=await import(pathToFileURL(join(out,'packets.mjs')));
+  const starter=packets.find(p=>p.id==='starter');
+  const html=await readFile(join(out,'first-use.en.html'),'utf8');
+  assert.match(html,/<html lang="en">/);
+  assert.match(html,/connect-src 'none'/);
+  assert.match(html,/form-action 'none'/);
+  assert.match(html,/role="status" aria-live="polite"/);
+  assert.match(html,/id="result-title" tabindex="-1"/);
+  assert.match(html,/href="\.\/".*lang="zh-CN"/);
+  assert.doesNotMatch(html,/<input\b|<form\b|https?:\/\//);
+  assert.match(await readFile(join(out,'index.html'),'utf8'),/href="\.\/first-use\.en\.html"/);
+  const page=new Map(),exports=new Map();
+  class Element{
+    children=[];dataset={};hidden=false;disabled=false;textContent='';focused=false;
+    append(...items){this.children.push(...items);}
+    replaceChildren(...items){this.children=items;}
+    focus(){this.focused=true;}
+  }
+  const field=id=>{if(!page.has(id))page.set(id,new Element());return page.get(id);};
+  field('score').disabled=true;field('results').hidden=true;
+  const doc={getElementById:field,createElement:()=>new Element()};
+  const {mountFirstUse}=await import(pathToFileURL(join(out,'first-use.en.mjs')));
+  mountFirstUse(doc,(name,body)=>exports.set(name,body));
+  field('score').onclick();field('export-json').onclick();assert.equal(exports.size,0);
+  await Promise.all([field('freeze').onclick(),field('freeze').onclick()]);
+  assert.equal(field('questions').children.length,6);
+  assert.equal(field('score').focused,true);
+  assert.equal(field('freeze').disabled,true);
+  field('score').onclick();assert.equal(field('result-title').focused,true);
+  assert.equal(field('results').hidden,false);
+  assert.equal(field('rows').children.length,6);
+  assert.match(field('denominator').textContent,/Planned: 6.*Completed answers: 3.*Execution failed: 1.*Pending: 1.*Missing: 1/);
+  assert.deepEqual(field('metrics').children.map(x=>[x.textContent,x.children[0].textContent]),[['Pass','1'],['Fail','1'],['Red-line block','1'],['Unscored','3']]);
+  const detailText=field('rows').children.flatMap(x=>x.children.map(y=>y.textContent));
+  assert.ok(detailText.some(x=>x.includes('Independent semantic review')&&x.includes('pending')));
+  assert.ok(detailText.some(x=>x.includes('Saved answer: Shortage: 18 tokens')));
+  assert.ok(detailText.some(x=>x.includes('grant is guaranteed')));
+  field('export-selection').onclick();field('export-json').onclick();field('export-md').onclick();
+  const cases=join(dir,'book.json'),strataFile=join(dir,'strata.json'),selectionFile=join(dir,'selection.json'),answers=join(dir,'answers.json'),reportDir=join(dir,'reports');
+  const strata=gui.workbenchStrata(starter.book,starter.book.cases.length);
+  // This is the exact unmodified default Chinese page's full starter scope.
+  assert.deepEqual(strata,{schema:'fundlix-eval-strata@1',strata:[{id:'workbench',count:6,candidates:starter.book.cases.map(c=>c.id)}]});
+  const zh=await gui.freeze(starter.book,strata,'trial-1');
+  const zhScore=gui.scorePlan(zh.plan,starter.samples[0].data);
+  assert.equal(exports.get('selection.json'),gui.selectionJson(zh.selection));
+  assert.equal(exports.get('result.json'),JSON.stringify(zhScore.receipt,null,2)+'\n');
+  assert.equal(exports.get('result.md'),zhScore.markdown);
+  await writeFile(cases,await call('--example','cases'));
+  await writeFile(answers,await call('--example','answers'));
+  await writeFile(strataFile,JSON.stringify(strata));
+  const cliSelection=await call('batch','freeze',cases,strataFile,'trial-1');
+  assert.equal(cliSelection,exports.get('selection.json'));
+  await writeFile(selectionFile,cliSelection);
+  await call('evaluate',cases,answers,reportDir,selectionFile);
+  assert.equal(await readFile(join(reportDir,'result.json'),'utf8'),exports.get('result.json'));
+  assert.equal(await readFile(join(reportDir,'result.md'),'utf8'),exports.get('result.md'));
+  const result=JSON.parse(exports.get('result.json'));
+  assert.equal(result.scope.releaseEligible,false);
+  assert.deepEqual(result.result.summary,{total:6,pass:1,fail:1,blocked:1,unscored:3});
+});

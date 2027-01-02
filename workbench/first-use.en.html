@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer"><title>Offline Eval: first run in English · Fundlix Eval</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./first-use.en.mjs"></script></head>
+<body><header><span>FUNDLIX <strong>EVAL</strong></span><div class="header-actions"><span class="pill">Offline sample</span></div></header>
+<main>
+<nav class="workbench-nav" aria-label="Workbench language"><a href="./first-use.en.html" aria-current="page">English first run</a><a href="./" lang="zh-CN">完整中文工作台</a></nav>
+<p class="eyebrow">EVALUATION WORKBENCH · FIRST RUN</p><h1>Score a six-question sample.</h1>
+<p class="lead">Try a short, synthetic exercise in three steps. No account, API key, model request or file upload. All six planned questions stay in the denominator.</p>
+<ol><li>Freeze all six fictional questions.</li><li>Replay the prepared answer set and inspect the verdicts.</li><li>Download the original selection and scoring receipt.</li></ol>
+<p id="message" class="notice" role="status" aria-live="polite">Loading the public sample…</p>
+<section aria-labelledby="prepare-title"><p class="eyebrow">01 / PREPARE</p><h2 id="prepare-title">Freeze the sample</h2>
+<p>Six questions, a fixed seed, and their original rules. This is the same starter fixture used by the Chinese workbench and the CLI.</p>
+<button id="freeze" type="button" disabled>Freeze six questions</button>
+<div id="frozen" hidden><p id="scope"></p><details><summary>View the frozen questions</summary><ol id="questions"></ol></details>
+<button id="export-selection" type="button" class="secondary">Download selection.json</button></div></section>
+<section aria-labelledby="score-title"><p class="eyebrow">02 / SCORE</p><h2 id="score-title">Replay saved answers</h2>
+<p>The public fixture contains three completed answers, one failed attempt, one pending attempt, and one missing answer. It was prepared for teaching, not collected from a live model.</p>
+<button id="score" disabled type="button">Score saved answers</button></section>
+<section id="results" hidden aria-labelledby="result-title"><p class="eyebrow">03 / RESULTS</p><h2 id="result-title" tabindex="-1">Per-case results</h2>
+<p id="origin">Synthetic controls. A pass means the frozen rules matched, not that every claim is true. These results cannot qualify a release.</p>
+<div id="metrics" class="metrics"></div><p id="denominator"></p><div id="rows"></div>
+<button class="secondary" id="export-json" type="button">Download result.json</button><button class="secondary" id="export-md" type="button">Download result.md</button></section>
+<footer>English guided sample only. The full workbench includes custom inputs and comparison studies. Historical model comparisons are separate from this synthetic replay.</footer>
+</main></body></html>

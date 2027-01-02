@@ -6,9 +6,17 @@
 
 For teams developing any agent: freeze a casebook and rubric, collect original answers in your own system, then score and compare them independently. Deterministic scoring works without Fundlix, a model key or an account. Results retain failed, missing and unscored cases rather than quietly dropping them.
 
-[Open the browser workbench](https://fundlix.net/eval/workbench/) to compare saved synthetic answers locally, or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
+[Open the full browser workbench (Chinese UI)](https://fundlix.net/eval/workbench/) to compare saved synthetic answers locally. The [English guided first run](workbench/README.md#english-first-run) is available in the source-built static workbench; the hosted English link follows the separate site publication. Or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
 
 ## Try it offline
+
+**Start with six cases:** in the English guided first run, freeze the sample, score the prepared answers, expand a per-case verdict and download the JSON receipt. Expected: 1 pass, 1 fail, 1 red-line block and 3 unscored (execution failed, pending and missing), all in the denominator of six. The same synthetic fixture is runnable in a terminal with Node.js 22+:
+
+```sh
+npx --yes --ignore-scripts @fundlix/eval@0.9.0
+```
+
+The first download uses npm; scoring is local. This command gives the same six verdicts, and the [frozen CLI replay](workbench/README.md#english-first-run) reproduces the exact selection and receipt bytes. Neither view calls a model or establishes a release qualification.
 
 **Already have saved answers from two versions or tool policies? Compare them under the same frozen rules without calling a model again.**
 
@@ -24,13 +32,7 @@ node node_modules/@fundlix/eval/examples/evidence/paired-calibration/packet.mjs 
 
 This separate three-question synthetic example freezes both arms (question-only / matched evidence): 0/3 vs 2/3 correct, with one failed and one missing answer in the first arm. Only one pair is complete; even an answer with a verified citation can be wrong. Reproduce the result from saved JSON in the paired calibration example below. A rule pass means the frozen checks passed, not that every claim is true. Neither fixture measures a live model, establishes causal improvement, or qualifies a release.
 
-For the six-case single-score demo, run in an empty directory. The first download needs npm; scoring needs no key, model, account, or Fundlix checkout. Version 0.9.0 is published. For unpublished source changes, use a reviewed local tarball (see below).
-
-```sh
-npx --yes --ignore-scripts @fundlix/eval@0.9.0
-```
-
-Excerpt from the actual synthetic scorecard:
+The six-case command above prints this scorecard (synthetic example):
 
 ```text
 Cases: 6 · Pass: 1 · Fail: 1 · Blocked: 1 · Unscored: 3

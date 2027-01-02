@@ -1,5 +1,5 @@
 import packets,{crossedExample,auditExample} from './packets.mjs';
-import { freeze, reopen, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments, auditPasses, parseUnambiguousJson } from './browser-plan.mjs';
+import { freeze, reopen, workbenchStrata, questions, scorePlan, selectionJson, planComparison, compareSaved, syntheticCapture, reviewRequirements, compareEnvironments, auditPasses, parseUnambiguousJson } from './browser-plan.mjs';
 const el=id=>document.getElementById(id);
 const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 const verdicts={pass:'通过',fail:'未通过',blocked:'红线拦截',unscored:'未评分'};
@@ -78,7 +78,7 @@ el('freeze').onclick=async()=>{
     const p=preset(),book=p?.book??await readFile(el('book-file'));
     const all=questions(book), count=el('count').value===''?all.length:el('count').valueAsNumber;
     const imported=el('selection-file').files.length>0;
-    const strata=imported?null:el('strata-file').files.length?await readFile(el('strata-file')):{schema:'fundlix-eval-strata@1',strata:[{id:'workbench',count,candidates:all.map(c=>c.caseId)}]};
+    const strata=imported?null:el('strata-file').files.length?await readFile(el('strata-file')):workbenchStrata(book,count);
     const value=imported?await reopen(book,await readFile(el('selection-file'))):await freeze(book,strata,el('seed').value);
     if(generation!==planGeneration)return;
     frozen={...value,book};const {scope}=value.plan;
