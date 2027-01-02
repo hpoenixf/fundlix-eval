@@ -66,13 +66,37 @@ function projectRows(rows) {
   );
 }
 
-function page(studies) {
+function page(studies, { publicReport = false } = {}) {
   const tasks = suite.evidence.map(({ caseId, group }) => {
     check(Object.hasOwn(names, caseId), 'UNLABELED_TASK');
     return { id: caseId, group, name: names[caseId] };
   });
   const json = JSON.stringify({ suiteSha256, tasks, studies }).replaceAll('<', '\\u003c');
-  return source('./viewer.html').replace('<!--STUDIES-->', () => json);
+  // The public evidence summary comes only from the approved, projected
+  // historical results. Local snapshots never contribute to page metadata.
+  const metadata = publicReport
+    ? '<meta name="description" content="基于 30 道同题与虚构财务资料，查看不同模型和 Agent 的严格评分、未评分题与耗时；公开历史批次的评分边界和数据来源可回查。">'
+    : '<meta name="robots" content="noindex">';
+  const title = publicReport ? '金融研究横评' : '本地横评';
+  const lede = publicReport
+    ? '30 道同题实测 · 虚构财务资料 · 原始严格评分'
+    : '本地快照 · 每组计划 30 题 · 原始严格评分';
+  let context = '此报告来自当前本地快照，仅供本地复核；不是公开历史试验。';
+  if (publicReport) {
+    const { fundlix, opencode } = studies.agents.series;
+    const passed = rows => rows.filter(row => row.verdict === 'pass').length;
+    const planned = tasks.length;
+    context = '公开历史对照：Fundlix 通过 ' + passed(fundlix) + '/' + planned +
+      ' 题，OpenCode 通过 ' + passed(opencode) + '/' + planned +
+      ' 题；双方指定 Luna，但系统提示、默认设置和采集时间不同，不能据此排名模型或推断总体表现。' +
+      ' 未评分题仍计入计划分母，实付成本未知。';
+  }
+  return source('./viewer.html')
+    .replace('<!--PAGE_METADATA-->', () => metadata)
+    .replaceAll('<!--PAGE_TITLE-->', () => title)
+    .replace('<!--PAGE_LEDE-->', () => lede)
+    .replace('<!--STATIC_CONTEXT-->', () => context)
+    .replace('<!--STUDIES-->', () => json);
 }
 
 export function render() {
@@ -89,7 +113,7 @@ export function render() {
     ),
     studySha256: history.studySha256
   };
-  return page(studies);
+  return page(studies, { publicReport: true });
 }
 
 // Reuse the collector's read-only path. Never load arbitrary report JSON as trusted HTML.

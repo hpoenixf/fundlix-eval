@@ -282,6 +282,13 @@ test('local viewer isolates requested arms and keeps missing rows without embedd
     });
   }
   const extract = (page) => {
+    const head = page.split('</head>')[0];
+    assert.match(head, /<title>Fundlix Eval · 本地横评<\/title>/);
+    assert.match(head, /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(head, /name="description"|rel="canonical"|terra|luna|fundlix\.net/i);
+    const visible = page.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    assert.match(visible, /仅供本地复核/);
+    assert.doesNotMatch(visible, /Fundlix 通过 15\/30 题|OpenCode 通过 19\/30 题/);
     assert.doesNotMatch(
       page,
       /107 USDm|test-only-credential|runId|reportSha256|answerSha256|\.report\.json/
