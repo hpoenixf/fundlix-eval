@@ -1,25 +1,21 @@
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { lstat, open } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from '../../src/is-main.mjs';
-import { readJson } from '../../src/native-report-adapter.mjs';
+import { readBoundedNativeBytes, readBoundedNativeJson, validCaseId, validRunId } from '../../src/native-report-adapter.mjs';
 
-const MAX_QUESTION = 1024 * 1024;
 const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-// Same shape as a Run ID of the prepare step; a Case ID here must also be safe as one file name.
-const isRunId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._:-]{0,127}$/.test(value);
-const isCaseId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(value);
 
 function must(ok, code) {
   if (!ok) throw Error(code);
 }
 
-async function readDocument(directory, name, invalid) {
+/** Runs one read. Any error of it becomes a fixed code, so that no path or system message gets out. */
+function read(action, missing, invalid = 'UNREADABLE_FILE') {
   try {
-    return (await readJson(join(directory, name), { rejectDuplicateKeys: true })).doc; // bounded, no symlink
+    return action();
   } catch (error) {
-    if (error?.code === 'ENOENT') throw Error('MISSING_FILE');
+    if (error?.code === 'ENOENT') throw Error(missing);
     throw Error(/^INPUT_(NOT_UTF8_JSON|DUPLICATE_JSON_KEY)$/.test(error?.message) ? invalid : 'UNREADABLE_FILE');
   }
 }
@@ -29,28 +25,12 @@ function bind(rows, invalid) {
   must(Array.isArray(rows) && rows.length > 0, invalid);
   const byCase = new Map(), runIds = new Set();
   for (const row of rows) {
-    must(isCaseId(row?.caseId) && isRunId(row.runId) && isDigest(row.promptSha256), invalid);
+    must(validCaseId(row?.caseId) && validRunId(row.runId) && isDigest(row.promptSha256), invalid);
     must(!byCase.has(row.caseId) && !runIds.has(row.runId), 'DUPLICATE_BINDING');
     byCase.set(row.caseId, row);
     runIds.add(row.runId);
   }
   return byCase;
-}
-
-async function questionSha256(path) {
-  let file;
-  try {
-    file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
-  } catch (error) {
-    throw Error(error?.code === 'ENOENT' ? 'MISSING_QUESTION' : 'UNREADABLE_FILE');
-  }
-  try {
-    const info = await file.stat();
-    must(info.isFile() && info.size <= MAX_QUESTION, 'UNREADABLE_FILE');
-    return createHash('sha256').update(await file.readFile()).digest('hex');
-  } finally {
-    await file.close();
-  }
 }
 
 /**
@@ -74,8 +54,11 @@ async function questionSha256(path) {
  */
 export async function auditTaskHandoff(directory) {
   must(typeof directory === 'string' && directory, 'INVALID_DIRECTORY');
-  const taskList = await readDocument(directory, 'tasks.json', 'INVALID_TASKS');
-  const manifest = await readDocument(directory, 'manifest.json', 'INVALID_MANIFEST');
+  // The bounded reader refuses a path with a symlink in it, so resolve the given directory once.
+  const root = read(() => realpathSync(directory), 'MISSING_FILE');
+  const json = (name, invalid) => read(() => readBoundedNativeJson(join(root, name)).doc, 'MISSING_FILE', invalid);
+  const taskList = json('tasks.json', 'INVALID_TASKS');
+  const manifest = json('manifest.json', 'INVALID_MANIFEST');
   must(manifest?.schema === 'fundlix-cli-report-manifest@1', 'INVALID_MANIFEST');
   must(manifest.sourceType === 'synthetic-fixture', 'NOT_SYNTHETIC');
   const tasks = bind(taskList?.tasks, 'INVALID_TASKS');
@@ -90,11 +73,9 @@ export async function auditTaskHandoff(directory) {
     must(task.questionFile === `questions/${caseId}.txt` && task.reportFile === `reports/${caseId}.report.json`, 'UNEXPECTED_PATH');
   }
 
-  const questions = await lstat(join(directory, 'questions')).catch(() => null);
-  must(questions, 'MISSING_QUESTION');
-  must(questions.isDirectory(), 'UNREADABLE_FILE');
   for (const [caseId, { promptSha256 }] of cases) {
-    must(await questionSha256(join(directory, 'questions', `${caseId}.txt`)) === promptSha256, 'QUESTION_BYTES_CHANGED');
+    const bytes = read(() => readBoundedNativeBytes(join(root, 'questions', `${caseId}.txt`)), 'MISSING_QUESTION');
+    must(createHash('sha256').update(bytes).digest('hex') === promptSha256, 'QUESTION_BYTES_CHANGED');
   }
   return { status: 'MATCH', cases: cases.size };
 }

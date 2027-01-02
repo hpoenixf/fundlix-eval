@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +86,33 @@ test('a question behind a symlink is refused', { skip: process.platform === 'win
   await rename(file, join(directory, 'elsewhere.txt'));
   await symlink(join(directory, 'elsewhere.txt'), file);
   await rejects(directory, 'UNREADABLE_FILE');
+});
+
+test('a Case ID that the manifest reader refuses is refused here too', async () => {
+  for (const caseId of ['Upper-case', '1-first', 'with.dot', 'a'.repeat(65)]) {
+    await rejects(await edited('tasks.json', rows => { rows[0].caseId = caseId; }), 'INVALID_TASKS');
+    await rejects(await edited('manifest.json', rows => { rows[0].caseId = caseId; }), 'INVALID_MANIFEST');
+  }
+});
+
+test('a file that cannot be read gives a fixed code, not a system message', async () => {
+  const large = await copy();
+  await writeFile(join(large, first.questionFile), Buffer.alloc(2 * 1024 * 1024 + 1));
+  await rejects(large, 'UNREADABLE_FILE');
+  for (const name of ['tasks.json', 'manifest.json', first.questionFile]) {
+    const directory = await copy();
+    await rm(join(directory, name));
+    await mkdir(join(directory, name));
+    await rejects(directory, 'UNREADABLE_FILE');
+  }
+  const noFolder = await copy();
+  await rm(join(noFolder, 'questions'), { recursive: true });
+  await rejects(noFolder, 'MISSING_QUESTION');
+  await writeFile(join(noFolder, 'questions'), '');
+  await assert.rejects(auditTaskHandoff(noFolder), { message: /^(UNREADABLE_FILE|MISSING_QUESTION)$/ });
+  await rejects(join(root, 'no-such-directory'), 'MISSING_FILE');
+  await rejects(join(original, 'tasks.json'), 'UNREADABLE_FILE');
+  await rejects('with\0null', 'UNREADABLE_FILE');
 });
 
 test('a batch that is not synthetic, or not a prepared batch, is refused', async () => {
