@@ -15,6 +15,7 @@ const digest = (v) => createHash('sha256').update(v).digest('hex');
 const sha = /^[a-f0-9]{64}$/;
 const caseId = /^[a-z][a-z0-9-]{0,63}$/;
 const runId = /^[a-z0-9][a-z0-9._:-]{0,127}$/;
+export const validCaseId = value => valid(value, caseId);
 export const validRunId = value => valid(value, runId);
 const version = /^[1-9][0-9]*$/;
 const kinds = new Set(['published-answer', 'degraded-answer', 'partial-answer', 'report']);
