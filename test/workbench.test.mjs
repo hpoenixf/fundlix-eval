@@ -15,7 +15,9 @@ async function workspace(t){
 }
 test('served workbench uses only named public assets; no uploads or remote resources', async t=>{
   const {out}=await workspace(t);
-  assert.deepEqual((await readdir(out)).sort(),['app.mjs','browser-plan.mjs','calibration-rows.mjs','environment-comparison.mjs','evaluate.mjs','index.html','packets.mjs','pass-audit.mjs','scored-plan.mjs','selection-plan.mjs','style.css']);
+  const declared=JSON.parse(await readFile(new URL('../workbench/public-assets.v1.json',import.meta.url),'utf8'));
+  assert.deepEqual((await readdir(out)).sort(),declared.filter(row=>row!=='generated/comparison.html')
+    .map(row=>row.split('/')[1]).sort());
   for(const name of ['scored-plan','selection-plan','evaluate','environment-comparison','pass-audit','calibration-rows'])assert.deepEqual(await readFile(join(out,name+'.mjs')),await readFile(new URL('../src/'+name+'.mjs',import.meta.url)));
   const html=await readFile(join(out,'index.html'),'utf8');
   assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);

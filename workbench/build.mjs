@@ -1,16 +1,38 @@
 // Build a zero-dependency, static offline workbench. Only these public sources may enter it.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isMain } from '../src/is-main.mjs';
 import { environmentExample } from '../examples/environment-comparison.mjs';
 import { passAuditExample } from '../examples/pass-audit.mjs';
 const source = path => new URL(path, import.meta.url);
 const load = async path => JSON.parse(await readFile(source('../examples/' + path + '.json'), 'utf8'));
-const publicSources = [
-  ...['index.html','style.css','app.mjs','browser-plan.mjs'].map(name=>['./'+name,name]),
-  ...['evaluate.mjs','selection-plan.mjs','scored-plan.mjs','environment-comparison.mjs','pass-audit.mjs','calibration-rows.mjs'].map(name=>['../src/'+name,name])
-];
-export const PUBLIC_WORKBENCH_ASSET_NAMES=Object.freeze([...publicSources.map(([,name])=>name),'packets.mjs']);
+export const PUBLIC_ASSETS_FILE='workbench/public-assets.v1.json';
+
+// A declaration is data. Only ordinary files in the two reviewed source
+// directories can be copied. Generated entries are produced below or by the seal.
+export function publicAssetPlan(rows) {
+  const invalid=()=>{throw Error('INVALID_WORKBENCH_ARTIFACT_ALLOWLIST');};
+  if(!Array.isArray(rows))invalid();
+  const names=new Set(),copies=[];
+  for(const entry of rows){
+    const match=typeof entry==='string' && /^(workbench|src|generated)\/([a-z0-9][a-z0-9._-]*\.(?:html|css|mjs))$/.exec(entry);
+    if(!match || match[2].includes('..') || names.has(match[2]))invalid();
+    const [,origin,name]=match;
+    names.add(name);
+    if(origin==='generated'){
+      if(name!=='packets.mjs' && name!=='comparison.html')invalid();
+    }else{
+      if(origin==='src' && !name.endsWith('.mjs'))invalid();
+      copies.push(['../'+entry,name]);
+    }
+  }
+  if(!rows.includes('workbench/index.html') || !rows.includes('generated/packets.mjs')
+      || !rows.includes('generated/comparison.html'))invalid();
+  return {copies,names:[...names]};
+}
+const plan=publicAssetPlan(JSON.parse(await readFile(source('../'+PUBLIC_ASSETS_FILE),'utf8')));
+export const PUBLIC_ARTIFACT_ASSET_NAMES=Object.freeze(plan.names);
+export const PUBLIC_WORKBENCH_ASSET_NAMES=Object.freeze(plan.names.filter(name=>name!=='comparison.html'));
 const navigationMarker='<!-- fundlix-operator-navigation -->';
 const privateNavigation='<nav class="workbench-nav" aria-label="测评工作台"><a href="../">已登记评测</a><a href="./" aria-current="page">本机离线评分</a></nav>';
 
@@ -27,7 +49,10 @@ export async function publicWorkbenchAssets({operatorNavigation=false}={}) {
       { label:'混淆口径的反例', data:await load('evidence/cpi-u-basis/wrong-basis') }] }
   ];
   const assets=new Map();
-  for (const [from,name] of publicSources) assets.set(name,await readFile(source(from)));
+  for(const [from,name] of plan.copies){
+    if(!(await lstat(source(from))).isFile())throw Error('WORKBENCH_SOURCE_NOT_REGULAR');
+    assets.set(name,await readFile(source(from)));
+  }
   assets.set('packets.mjs',Buffer.from('export default '+JSON.stringify(packets)+';\nexport const crossedExample='+JSON.stringify(await environmentExample())+';\nexport const auditExample='+JSON.stringify(await passAuditExample())+';\n'));
   if(operatorNavigation){
     const html=assets.get('index.html').toString('utf8');

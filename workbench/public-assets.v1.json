@@ -1,0 +1,14 @@
+[
+  "workbench/index.html",
+  "workbench/style.css",
+  "workbench/app.mjs",
+  "workbench/browser-plan.mjs",
+  "src/evaluate.mjs",
+  "src/selection-plan.mjs",
+  "src/scored-plan.mjs",
+  "src/environment-comparison.mjs",
+  "src/pass-audit.mjs",
+  "src/calibration-rows.mjs",
+  "generated/packets.mjs",
+  "generated/comparison.html"
+]
