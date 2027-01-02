@@ -8,7 +8,8 @@
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>Fundlix Eval · 金融研究横评</title>
+    <title>Fundlix Eval · <!--PAGE_TITLE--></title>
+    <!--PAGE_METADATA-->
     <style>
       :root {
         color-scheme: light;
@@ -728,11 +729,12 @@
     <main>
       <section class="head">
         <div>
-          <h1>金融研究横评</h1>
-          <p id="lede"></p>
+          <h1><!--PAGE_TITLE--></h1>
+          <p id="lede"><!--PAGE_LEDE--></p>
         </div>
         <div class="actions"><button id="print">打印当前视图</button></div>
       </section>
+      <p class="note"><!--STATIC_CONTEXT--></p>
       <nav aria-label="切换实验">
         <button data-study="models" aria-pressed="true">三模型横评</button>
         <button data-study="agents" aria-pressed="false">不同 Agent</button>

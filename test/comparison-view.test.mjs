@@ -41,6 +41,17 @@ test('offline report is deterministic, separates all five populations and counts
     /<script src|fetch\(|innerHTML|localStorage|https?:\/\/|sk-proj-|\/Users\//i
   );
 });
+test('public report exposes a factual stand-alone summary without JavaScript or a host', () => {
+  const html = render();
+  const visible = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+  assert.match(visible, /<meta name="description" content="[^"]+虚构财务资料[^"]+">/);
+  assert.match(visible, /<p id="lede">30 道同题实测 · 虚构财务资料 · 原始严格评分<\/p>/);
+  assert.match(visible, /Fundlix 通过 15\/30 题，OpenCode 通过 19\/30 题/);
+  assert.match(visible, /系统提示、默认设置和采集时间不同/);
+  assert.match(visible, /未评分题仍计入计划分母/);
+  assert.match(visible, /实付成本未知/);
+  assert.doesNotMatch(html, /rel="canonical"|fundlix\.net|name="robots"/);
+});
 test('projection drops private fields, rejects changed row types and mixed experiments', () => {
   const source = load('terra');
   const row = source.report.left.rows[0];
