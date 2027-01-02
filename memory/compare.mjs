@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
-import { check, digest, hash, hex } from '../pilot/freeze.mjs';
+import { check, digest, hash, hex } from '../src/evidence-identity.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { isMain } from '../src/is-main.mjs';
-import { check, hash } from '../pilot/freeze.mjs';
+import { check, hash } from '../src/evidence-identity.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { suiteSha256 } from './compare.mjs';
 

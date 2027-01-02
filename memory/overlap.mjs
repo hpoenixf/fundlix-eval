@@ -1,7 +1,7 @@
 // A value that appears in both stages is observable. Its causal source is not.
 import { isMain } from '../src/is-main.mjs';
 import { answerRevision, compare, gradeCapture } from './compare.mjs';
-import { check, digest } from '../pilot/freeze.mjs';
+import { check, digest } from '../src/evidence-identity.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 

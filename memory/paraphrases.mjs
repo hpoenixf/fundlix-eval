@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { check, hash } from '../pilot/freeze.mjs';
+import { check, hash } from '../src/evidence-identity.mjs';
 import { isMain } from '../src/is-main.mjs';
 import { keyword, withFixture } from './runtime.mjs';
 const bytes = readFileSync(new URL('./paraphrases-v1.json', import.meta.url));

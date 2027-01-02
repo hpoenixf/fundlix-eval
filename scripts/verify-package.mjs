@@ -24,7 +24,7 @@ try {
     'pilot/README.md', 'pilot/cli.mjs', 'pilot/freeze.mjs', 'pilot/evidence.mjs', 'pilot/report.mjs', 'pilot/readback.mjs',
     'pilot/luna-history.mjs', 'analysis/pair-stats.mjs', 'memory/compare.mjs', 'memory/fiction.json',
     'examples/agents/text.mjs', 'examples/roadmap/prepare.mjs', 'docs/roadmap-2.0.md',
-    'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/candidate-archive.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
+    'advisory/judge-execute.mjs', 'advisory/review-workflow.mjs', 'advisory/judge-reconcile.mjs', 'src/ordinary-budget.mjs', 'src/evidence-identity.mjs', 'integrations/agent-matrix.mjs', 'integrations/study.mjs', 'integrations/ordinary.mjs', 'integrations/candidate.mjs', 'integrations/candidate-archive.mjs', 'integrations/observe.mjs', 'docs/candidate.md', 'docs/cli.md', 'docs/cli.zh-CN.md',
     'package.json', 'bin/fundlix-eval.mjs', 'rules/native-data.mjs', 'rules/native-data-plan.json',
     'rules/native-data-temporal.mjs', 'rules/native-data-temporal-policy.json', calibrationScript, 'examples/environment-comparison.mjs', 'examples/pass-audit.mjs', 'src/pass-audit.mjs', 'src/calibration-rows.mjs', ...fixtures.map(name => 'examples/' + name + '.json')]);
   for (const path of allowed) assert.ok(pack.files.some(f => f.path === path), path);

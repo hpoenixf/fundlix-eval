@@ -89,6 +89,7 @@
     "src/agents-run.mjs",
     "src/agents-providers.mjs",
     "src/ordinary-budget.mjs",
+    "src/evidence-identity.mjs",
     "advisory/judge-execute.mjs",
     "advisory/review-workflow.mjs",
     "advisory/judge-reconcile.mjs",

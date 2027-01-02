@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
-import { check, digest } from '../pilot/freeze.mjs';
+import { check, digest } from '../src/evidence-identity.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 
 const text = (value) =>

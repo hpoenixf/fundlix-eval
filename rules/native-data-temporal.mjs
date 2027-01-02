@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
-import { check, digest } from '../pilot/freeze.mjs';
+import { check, digest } from '../src/evidence-identity.mjs';
 import { inspectNative, planSha256 } from './native-data.mjs';
 
 const policy = JSON.parse(readFileSync(new URL('./native-data-temporal-policy.json', import.meta.url), 'utf8'));

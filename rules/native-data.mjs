@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { isMain } from '../src/is-main.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
-import { check, digest, hash } from '../pilot/freeze.mjs';
+import { check, digest, hash } from '../src/evidence-identity.mjs';
 
 const plan = JSON.parse(readFileSync(new URL('./native-data-plan.json', import.meta.url), 'utf8'));
 export const planSha256 = digest(plan);

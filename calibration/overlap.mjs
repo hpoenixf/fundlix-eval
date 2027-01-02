@@ -1,7 +1,7 @@
 // Coordinator-only hygiene signal for explicit public/synthetic casebooks.
 // Lexical similarity is not semantic equivalence or proof of blinding.
 import { isMain } from '../src/is-main.mjs';
-import { check, digest } from '../pilot/freeze.mjs';
+import { check, digest } from '../src/evidence-identity.mjs';
 import { readLocalJson } from '../src/read-local-json.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { validatePlan } from '../src/calibration-rows.mjs';
