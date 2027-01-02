@@ -5,13 +5,11 @@ import {createHash} from 'node:crypto';
 import {constants} from 'node:fs';
 import {lstat,open,readdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {build,PUBLIC_WORKBENCH_ASSET_NAMES} from './build.mjs';
+import {build,PUBLIC_ARTIFACT_ASSET_NAMES,PUBLIC_ASSETS_FILE} from './build.mjs';
 import {render} from '../analysis/view.mjs';
 import {isMain} from '../src/is-main.mjs';
 
-const names=[...PUBLIC_WORKBENCH_ASSET_NAMES,'comparison.html'].sort();
-if(new Set(names).size!==names.length||names.some(name=>!/^[a-z0-9][a-z0-9.-]*$/.test(name)||name.toLowerCase()==='sha256sums'))
-  throw Error('INVALID_WORKBENCH_ARTIFACT_ALLOWLIST');
+const names=[...PUBLIC_ARTIFACT_ASSET_NAMES].sort();
 
 export async function sealArtifact(directory){
   if(!(await lstat(directory)).isDirectory())throw Error('INVALID_WORKBENCH_ARTIFACT_DIRECTORY');
@@ -37,6 +35,10 @@ export async function buildArtifact(directory){
 }
 
 if(isMain(import.meta)){
-  if(process.argv.length!==3)throw Error('usage: node workbench/artifact.mjs NEW_DIRECTORY');
-  await buildArtifact(process.argv[2]);
+  const args=process.argv.slice(2);
+  // Package announces the exact tracked input to independent consumers.
+  // A caller cannot substitute another file or a directory listing.
+  if(args.length===3 && args[0]==='--manifest' && args[1]===PUBLIC_ASSETS_FILE)args.splice(0,2);
+  if(args.length!==1 || args[0]==='--manifest')throw Error('usage: node workbench/artifact.mjs NEW_DIRECTORY');
+  await buildArtifact(args[0]);
 }
