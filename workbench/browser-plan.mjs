@@ -11,6 +11,10 @@ const sha = async text => {
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 };
 export const auditPasses=packet=>auditCore(packet,sha);
+// The full workbench and guided sample share one default selection scope.
+export function workbenchStrata(book,count) {
+  return {schema:'fundlix-eval-strata@1',strata:[{id:'workbench',count,candidates:questions(book).map(c=>c.caseId)}]};
+}
 export async function freeze(book,strata,seed) {
   const { inputs,finish }=prepareSelection(book,strata,seed);
   const selection=finish(await Promise.all(inputs.map(sha)));

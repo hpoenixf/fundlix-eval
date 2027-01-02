@@ -19,6 +19,28 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory eval-workbench
 
 公开仓库已有 Package 工作流在 main/tag 的 push 中保留与源提交对应的 `eval-workbench-<commit SHA>` 产物（七天）。产物只含上述工作台允许清单内静态资产、原公开历史比较页 `comparison.html` 及 `SHA256SUMS`。部署者核准官方仓库、提交、成功的 CI/制品与外层下载摘要，在同一个静态站点独立版本目录内校验允许清单内全部资产及历史比较页的摘要和字节，再原子切换目录。验收需核实际 HTTPS 页面及每份资源的正确 MIME/正文 SHA，浏览器离线评分流程与 CLI 保持一致。保留上一已验收版本供精确回滚。仅有制品、npm 发布或本地成功不代表自己的服务器已部署。 构建完整公开制品用 `node workbench/artifact.mjs NEW_DIRECTORY`：复用宿主的静态资产允许清单，加入历史比较页，拒绝额外文件、缺失文件和非普通文件后写入 SHA256SUMS。PR 与 main/tag 使用同一个组装入口；仅正式推送留存制品。
 
+## English first run
+
+The source-built workbench includes a small English guided entry at `first-use.en.html`. After starting the local static preview above, open `http://127.0.0.1:8080/first-use.en.html`. This is the six-case synthetic starter, not a fully translated operator console. It does not accept private files, execute a model, or send data. The full Chinese workbench remains at `/`.
+
+1. Select **Freeze six questions**. Keep all six questions, the fixed `trial-1` seed and the original frozen scope.
+2. Select **Score saved answers**. Inspect one pass, one fail, one red-line block and three unscored questions. Expand the failed, pending and missing rows; all six remain planned.
+3. Download `selection.json`, `result.json` or `result.md`. The casebook, selection, scoring engine and receipt format are shared with the Chinese workbench. A rule pass is not a model-quality judgment or release qualification.
+
+To compare exact receipt bytes with the CLI, run these commands in a new consumer directory (Node.js 22+; the first npm download requires internet):
+
+```sh
+npm install --save-exact --ignore-scripts @fundlix/eval@0.9.0
+cli=./node_modules/.bin/fundlix-eval
+"$cli" --example cases > cases.json
+"$cli" --example answers > answers.json
+node -e 'const b=require("./cases.json"); console.log(JSON.stringify({schema:"fundlix-eval-strata@1",strata:[{id:"workbench",count:b.cases.length,candidates:b.cases.map(c=>c.id)}]}))' > strata.json
+"$cli" batch freeze cases.json strata.json trial-1 > selection.json
+"$cli" evaluate cases.json answers.json reports selection.json
+```
+
+With the source preview, use the matching source checkout's `node bin/fundlix-eval.mjs` instead of the published CLI when scoring contracts or examples change. Compare the downloaded selection and receipts to those produced by the matching CLI. The public route may be linked from the English product page only after the official main/tag Package artifact has been verified and published through fundlix-site's independent source lock.
+
 ## 第一轮可以这样做
 
 1. 选「六道入门题」并冻结。第一次保留全部六题；要抽样就改题数、种子或导入已有 strata.json。修改范围必须重新冻结。已有 CLI 冻结清单时，在「使用 CLI 已有的冻结清单或分层计划」选择原 selection.json，并选同一份题包。页面验证种子、题序、规则与题本指纹，输入漂移会拒绝读入，不会另起一轮。查看题目并下载 selection.json，收原答时不要把带评分标准的完整题包交给被测方。

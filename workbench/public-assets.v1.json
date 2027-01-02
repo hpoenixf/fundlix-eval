@@ -1,5 +1,7 @@
 [
   "workbench/index.html",
+  "workbench/first-use.en.html",
+  "workbench/first-use.en.mjs",
   "workbench/style.css",
   "workbench/app.mjs",
   "workbench/browser-plan.mjs",
