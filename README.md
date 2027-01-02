@@ -6,7 +6,7 @@
 
 For teams developing any agent: freeze a casebook and rubric, collect original answers in your own system, then score and compare them independently. Deterministic scoring works without Fundlix, a model key or an account. Results retain failed, missing and unscored cases rather than quietly dropping them.
 
-[Open the full browser workbench (Chinese UI)](https://fundlix.net/eval/workbench/) to compare saved synthetic answers locally. The [English guided first run](workbench/README.md#english-first-run) is available in the source-built static workbench; the hosted English link follows the separate site publication. Or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
+[Open the full browser workbench (Chinese UI)](https://fundlix.net/eval/workbench/) to compare saved synthetic answers locally. The [English guided first run](https://github.com/hpoenixf/fundlix-eval/blob/main/workbench/README.md#english-first-run) is available in the source-built static workbench; the hosted English link follows the separate site publication. Or use the [published npm package 0.9.0](https://www.npmjs.com/package/@fundlix/eval/v/0.9.0).
 
 ## Try it offline
 
@@ -16,7 +16,7 @@ For teams developing any agent: freeze a casebook and rubric, collect original a
 npx --yes --ignore-scripts @fundlix/eval@0.9.0
 ```
 
-The first download uses npm; scoring is local. This command gives the same six verdicts, and the [frozen CLI replay](workbench/README.md#english-first-run) reproduces the exact selection and receipt bytes. Neither view calls a model or establishes a release qualification.
+The first download uses npm; scoring is local. This command gives the same six verdicts, and the [frozen CLI replay](https://github.com/hpoenixf/fundlix-eval/blob/main/workbench/README.md#english-first-run) reproduces the exact selection and receipt bytes. Neither view calls a model or establishes a release qualification.
 
 **Already have saved answers from two versions or tool policies? Compare them under the same frozen rules without calling a model again.**
 
