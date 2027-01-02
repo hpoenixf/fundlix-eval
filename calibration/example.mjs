@@ -1,5 +1,5 @@
 import { isMain } from '../src/is-main.mjs';
-import { digest, hash, check } from '../pilot/freeze.mjs';
+import { digest, hash, check } from '../src/evidence-identity.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 
 // Deliberately scripted values exercise accounting. No provider or people participated.

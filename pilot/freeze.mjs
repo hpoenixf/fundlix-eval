@@ -1,12 +1,9 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { freezeSelection, selectionJson, verifySelection } from '../src/frozen-selection.mjs';
+import { freezeSelection, verifySelection } from '../src/frozen-selection.mjs';
+import { check, digest, hash, hex } from '../src/evidence-identity.mjs';
 
-export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-export const digest = (data) => hash(selectionJson(data));
-export function check(ok, code) {
-  if (!ok) throw Error(code);
-}
+// Retain the historical public import path and exactly the same helper identities.
+export { check, digest, hash, hex };
 
 const data = JSON.parse(readFileSync(new URL('../examples/pilot/finance-v1.json', import.meta.url)));
 export const groups = ['lookup', 'calculation', 'gap'];
@@ -75,7 +72,6 @@ check(
   suiteSha256 === '001db2c7a2dd1d6dd9662ff2b77de7112f72302828c736c0aa77633e81fae823',
   'FROZEN_SUITE_CHANGED'
 );
-export const hex = (x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 export function plan(candidate) {
   check(
     candidate &&

@@ -2,7 +2,7 @@
 import { isMain } from '../src/is-main.mjs';
 import { stat } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { check } from '../pilot/freeze.mjs';
+import { check } from '../src/evidence-identity.mjs';
 import { readJson } from '../src/native-report-adapter.mjs';
 import { selectionJson } from '../src/frozen-selection.mjs';
 import { validatePacket } from './form.mjs';
